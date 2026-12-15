@@ -190,6 +190,7 @@
   "network.scan": "Escanear la red",
   "network.scanning": "Escaneando…",
   "network.scanningText": "Escaneando… puede tardar hasta un minuto.",
+  "network.progress": "{probed} de {hosts} direcciones revisadas · {found} con puertos abiertos",
   "network.interfaces": "Redes de este equipo:",
   "network.note": "Solo rangos privados (10.x, 172.16–31.x, 192.168.x, 100.64–127.x), hasta 1024 direcciones, puertos de desarrollo habituales. Escanea solo redes que sean tuyas o que tengas permiso para escanear.",
   "network.failed": "Error en el escaneo",

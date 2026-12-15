@@ -74,6 +74,7 @@ export async function runTui({ port, version }) {
         if (lines.length > MAX_LOG_LINES) lines.shift();
       }
     } else if (event === 'run') loaders.projects().catch(fail);
+    else if (event === 'scan' && s.scan?.running) s.scan.progress = data;
   }, abort.signal);
 
   async function loadLogs(run) {

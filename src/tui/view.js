@@ -215,7 +215,20 @@ function networkView(s, W, H, t) {
     const p = scan.progress;
     const fraction = p ? p.done / p.total : null;
     out.push(`  ${paint('yellow', spinner(t))} Scanning ${paint('bold', scan.cidr || 'local network')}  ${paint('gray', `${secs}s`)}`);
-    out.push(`  ${bar(fraction, Math.min(48, W - 24), t)}  ${p ? `${Math.round(fraction * 100)}%  ${p.found} open` : ''}`);
+    out.push(`  ${bar(fraction, Math.min(48, W - 24), t)}  ${p ? `${Math.round(fraction * 100)}%  ${p.found.length} with open ports` : ''}`);
+    if (!p) return out;
+    // One dot per address: checked addresses dim, addresses with open ports green.
+    out.push('');
+    const probed = Math.floor(p.done / p.perHost);
+    const found = new Set(p.found);
+    const perLine = Math.max(8, Math.min(64, W - 4));
+    for (let start = 0; start < p.hosts && out.length < H; start += perLine) {
+      let line = '  ';
+      for (let i = start; i < Math.min(p.hosts, start + perLine); i++) {
+        line += found.has(i) ? paint('green', '●') : i < probed ? paint('gray', '•') : paint('gray', '·');
+      }
+      out.push(line);
+    }
     return out;
   }
   if (scan.error) {

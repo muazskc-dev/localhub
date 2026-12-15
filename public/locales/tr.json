@@ -190,6 +190,7 @@
   "network.scan": "Ağı Tara",
   "network.scanning": "Taranıyor…",
   "network.scanningText": "Taranıyor… bu bir dakikaya kadar sürebilir.",
+  "network.progress": "{hosts} adresin {probed} tanesi tarandı · {found} adreste açık port",
   "network.interfaces": "Bu bilgisayarın ağları:",
   "network.note": "Yalnızca özel aralıklar (10.x, 172.16–31.x, 192.168.x, 100.64–127.x), en fazla 1.024 adres, yaygın dev portları. Yalnızca size ait ya da taramanıza izin verilen ağları tarayın.",
   "network.failed": "Tarama Başarısız",

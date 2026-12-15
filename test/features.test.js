@@ -119,8 +119,12 @@ test('scanHosts and healthCheck against local fixtures', async () => {
   const closed = await new Promise((r) => { const s = http.createServer().listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => r(port)); }); });
   try {
     const [okPort, stuckPort] = [ok.address().port, stuck.address().port];
-    const res = await net.scanHosts(['127.0.0.1'], [okPort, stuckPort, closed]);
+    const progress = [];
+    const res = await net.scanHosts(['127.0.0.1'], [okPort, stuckPort, closed], { onProgress: (p) => progress.push(p) });
     assert.deepEqual(res.map((h) => h.ports), [[okPort, stuckPort].sort((a, b) => a - b)]);
+    assert.equal(progress.length, 3, 'one progress report per probe');
+    assert.deepEqual(progress.at(-1), { done: 3, total: 3, found: 2, hosts: 1, index: 0, open: progress.at(-1).open });
+    assert.equal(progress.filter((p) => p.open).length, 2);
 
     assert.deepEqual((({ ok: o, status }) => ({ o, status }))(await net.healthCheck(okPort)), { o: true, status: 200 });
     assert.match((await net.healthCheck(stuckPort, { timeout: 500 })).error, /timeout/);

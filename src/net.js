@@ -100,9 +100,12 @@ async function scanHosts(hosts, ports, { concurrency = 128, timeout = 500, onPro
   let done = 0;
   const worker = async () => {
     while (next < jobs.length) {
-      const job = jobs[next++];
-      if (await probe(job.host, job.port, timeout)) open.push(job);
-      onProgress?.({ done: ++done, total: jobs.length, found: open.length });
+      const i = next++;
+      const job = jobs[i];
+      const isOpen = await probe(job.host, job.port, timeout);
+      if (isOpen) open.push(job);
+      // `index` is the host's position in `hosts`, so a UI can draw one dot per address.
+      onProgress?.({ done: ++done, total: jobs.length, found: open.length, hosts: hosts.length, index: Math.floor(i / ports.length), open: isOpen });
     }
   };
   await Promise.all(Array.from({ length: Math.min(concurrency, jobs.length) }, worker));
@@ -118,7 +121,8 @@ async function scanHosts(hosts, ports, { concurrency = 128, timeout = 500, onPro
 }
 
 let scanning = false;
-/** @param {{ cidr?: string, ports?: number[], onProgress?: (p: { done: number, total: number, found: number }) => void }} [options] */
+/** @typedef {{ done: number, total: number, found: number, hosts: number, index: number, open: boolean }} ScanProgress */
+/** @param {{ cidr?: string, ports?: number[], onProgress?: (p: ScanProgress) => void }} [options] */
 async function scanNetwork({ cidr, ports, onProgress } = {}) {
   if (scanning) throw Object.assign(new Error('A scan is already running'), { code: 'BUSY' });
   const target = cidr || localNetworks()[0]?.cidr;

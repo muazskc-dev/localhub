@@ -326,8 +326,17 @@ function createServer({ port, version }) {
       const body = await readJson(req);
       const ports = body.ports === undefined ? undefined : Array.isArray(body.ports) ? body.ports.map(toPort) : null;
       if (ports === null) throw new HttpError(400, 'ports must be an array');
+      // Progress goes to every open panel and terminal UI as 'scan' events, at most ten a second.
+      const found = new Set();
+      let sentAt = 0;
+      const onProgress = (p) => {
+        if (p.open) found.add(p.index);
+        if (p.done < p.total && !p.open && Date.now() - sentAt < 100) return;
+        sentAt = Date.now();
+        broadcast('scan', { done: p.done, total: p.total, hosts: p.hosts, perHost: p.total / p.hosts, found: [...found] });
+      };
       try {
-        return await scanNetwork({ cidr: body.cidr || undefined, ports });
+        return await scanNetwork({ cidr: body.cidr || undefined, ports, onProgress });
       } catch (err) {
         throw new HttpError(err.code === 'BUSY' ? 409 : 400, err.message);
       }

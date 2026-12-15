@@ -190,6 +190,7 @@
   "network.scan": "Analyser le réseau",
   "network.scanning": "Analyse…",
   "network.scanningText": "Analyse en cours… cela peut prendre jusqu’à une minute.",
+  "network.progress": "{probed} adresses vérifiées sur {hosts} · {found} avec des ports ouverts",
   "network.interfaces": "Réseaux de cet ordinateur :",
   "network.note": "Plages privées uniquement (10.x, 172.16–31.x, 192.168.x, 100.64–127.x), 1 024 adresses au maximum, ports de dev courants. N’analysez que des réseaux qui vous appartiennent ou que vous êtes autorisé à analyser.",
   "network.failed": "Échec de l’analyse",

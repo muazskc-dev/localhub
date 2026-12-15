@@ -79,6 +79,17 @@ test('projects screen lists scripts with their state', () => {
   assert.deepEqual(allRuns(s).map((r) => r.script), ['dev', 'test'], 'running first');
 });
 
+test('network screen shows live scan progress with one dot per address', () => {
+  const s = state();
+  s.tab = 'network';
+  s.networks = [{ cidr: '10.0.0.0/24', interface: 'eth0', address: '10.0.0.5' }];
+  s.scan = { running: true, cidr: '10.0.0.0/24', startedAt: T - 1500, progress: { done: 50, total: 100, hosts: 10, perHost: 10, found: [2] } };
+  const text = frame(s, 80, 20, T).join('\n');
+  assert.match(text, /Scanning 10\.0\.0\.0\/24 +1\.5s/);
+  assert.match(text, /50% +1 with open ports/);
+  assert.match(text, /^ +••●••····· *$/m, 'checked, found and pending addresses');
+});
+
 test('intro plays until the first ports arrive, then the dashboard shows', () => {
   const s = state();
   s.introAt = T;

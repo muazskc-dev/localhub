@@ -355,6 +355,41 @@ input[type="checkbox"] { width: 16px; height: 16px; margin: 0; accent-color: var
 .scan-list li { padding: var(--s2) 0; border-bottom: 1px solid var(--border-subtle); }
 #scan-results { margin-top: var(--s3); }
 
+/* ---------- live network scan ---------- */
+
+.scan-live { display: grid; grid-template-columns: auto 1fr; gap: var(--s5); align-items: center; }
+.radar {
+  position: relative; width: 176px; aspect-ratio: 1; border-radius: 50%; overflow: hidden;
+  border: 1px solid var(--border-strong);
+  background:
+    linear-gradient(var(--gray-alpha-200), var(--gray-alpha-200)) center / 1px 100% no-repeat,
+    linear-gradient(var(--gray-alpha-200), var(--gray-alpha-200)) center / 100% 1px no-repeat,
+    repeating-radial-gradient(circle, transparent 0 21px, var(--gray-alpha-200) 21px 22px),
+    var(--bg-200);
+}
+.radar-sweep {
+  position: absolute; inset: 0; border-radius: 50%;
+  background: conic-gradient(from 0deg, transparent 0deg 290deg, color-mix(in srgb, var(--green-900) 10%, transparent) 320deg, color-mix(in srgb, var(--green-900) 55%, transparent) 360deg);
+  animation: sweep 2.4s linear infinite;
+}
+@keyframes sweep { to { transform: rotate(1turn); } }
+.radar-blip {
+  position: absolute; width: 8px; height: 8px; margin: -4px 0 0 -4px; border-radius: 50%;
+  background: var(--green-900); box-shadow: 0 0 0 4px color-mix(in srgb, var(--green-900) 25%, transparent);
+  animation: blip-in 600ms ease-out both;
+}
+@keyframes blip-in { from { transform: scale(2.5); opacity: 0; } }
+.scan-side { display: grid; gap: var(--s2); min-width: 0; }
+.scan-head { display: flex; justify-content: space-between; gap: var(--s2); }
+.scan-bar { height: 4px; }
+.scan-bar > span { background: var(--green-900); transition: width 150ms linear; }
+.scan-text { margin: 0; color: var(--text-2); font-size: 0.8125rem; font-variant-numeric: tabular-nums; }
+.host-grid { display: grid; grid-template-columns: repeat(auto-fill, 8px); gap: 3px; margin-top: var(--s1); }
+.host-grid > i { width: 8px; height: 8px; border-radius: 2px; background: var(--gray-alpha-200); transition: background 200ms ease; }
+.host-grid > i.done { background: var(--gray-500); }
+.host-grid > i.found { background: var(--green-900); }
+@media (max-width: 560px) { .scan-live { grid-template-columns: 1fr; justify-items: center; } .scan-side { width: 100%; } }
+
 /* ---------- table ---------- */
 
 .table-wrap { position: relative; overflow-x: auto; border: 1px solid var(--border); border-radius: var(--radius); }

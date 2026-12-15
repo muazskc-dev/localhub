@@ -190,6 +190,7 @@
   "network.scan": "Scan Network",
   "network.scanning": "Scanning…",
   "network.scanningText": "Scanning… this can take up to a minute.",
+  "network.progress": "{probed} of {hosts} addresses checked · {found} with open ports",
   "network.interfaces": "This computer’s networks:",
   "network.note": "Private ranges only (10.x, 172.16–31.x, 192.168.x, 100.64–127.x), up to 1,024 addresses, common dev ports. Scan only networks you own or may scan.",
   "network.failed": "Scan Failed",

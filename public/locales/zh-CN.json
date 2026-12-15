@@ -190,6 +190,7 @@
   "network.scan": "扫描网络",
   "network.scanning": "扫描中…",
   "network.scanningText": "扫描中…最多可能需要一分钟。",
+  "network.progress": "已检查 {probed}/{hosts} 个地址 · {found} 个有开放端口",
   "network.interfaces": "本机所在网络：",
   "network.note": "仅限私有地址范围（10.x、172.16–31.x、192.168.x、100.64–127.x），最多 1,024 个地址，常见开发端口。请只扫描你拥有或获准扫描的网络。",
   "network.failed": "扫描失败",
