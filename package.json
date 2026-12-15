@@ -1,0 +1,30 @@
+{
+  "name": "localhub",
+  "version": "0.1.0",
+  "description": "Run and manage your local dev projects, scripts and ports from one panel.",
+  "license": "MIT",
+  "bin": {
+    "localhub": "bin/localhub.js"
+  },
+  "files": [
+    "bin",
+    "src",
+    "public"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node bin/localhub.js",
+    "test": "node --test test/system.test.js test/smoke.test.js"
+  },
+  "keywords": [
+    "localhost",
+    "ports",
+    "dev-server",
+    "process-manager",
+    "kill-port",
+    "developer-tools",
+    "cli"
+  ]
+}

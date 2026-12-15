@@ -1,0 +1,9 @@
+/* Temporary minimal styles (Phase 2). Replaced in Phase 4. */
+:root { color-scheme: light dark; font-family: system-ui, sans-serif; }
+body { margin: 0 auto; max-width: 1100px; padding: 16px; }
+header { display: flex; align-items: center; justify-content: space-between; }
+table { width: 100%; border-collapse: collapse; font-size: 14px; }
+th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid color-mix(in srgb, currentColor 20%, transparent); }
+td:nth-child(-n+2), td:nth-child(4) { font-family: ui-monospace, monospace; }
+td:nth-child(4) { max-width: 420px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }

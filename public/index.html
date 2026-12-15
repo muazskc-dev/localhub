@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="localhub-token" content="%%TOKEN%%">
+  <title>LocalHub</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header>
+    <h1>LocalHub</h1>
+    <button id="refresh" type="button">Refresh</button>
+  </header>
+  <main>
+    <p id="status" role="status" aria-live="polite">Loading…</p>
+    <table id="ports" hidden>
+      <thead>
+        <tr><th scope="col">Port</th><th scope="col">PID</th><th scope="col">Process</th><th scope="col">Command</th><th scope="col"><span class="sr-only">Actions</span></th></tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+  </main>
+  <script src="/app.js"></script>
+</body>
+</html>

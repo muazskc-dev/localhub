@@ -1,0 +1,153 @@
+#!/usr/bin/env node
+'use strict';
+
+const { parseArgs } = require('node:util');
+const { execFile } = require('node:child_process');
+const readline = require('node:readline/promises');
+const { version } = require('../package.json');
+const system = require('../src/system');
+const { createServer } = require('../src/server');
+
+const DEFAULT_PORT = 7709;
+
+const HELP = `LocalHub ${version} - run and manage your local dev projects and ports from one panel
+
+Usage:
+  localhub [--port <n>] [--no-open]   Start the panel (http://127.0.0.1:${DEFAULT_PORT})
+  localhub ports [--json]             List listening TCP ports and their processes
+  localhub kill <port> [--yes]        Stop the process tree listening on <port>
+
+Options:
+  --port <n>   Panel port (default ${DEFAULT_PORT})
+  --no-open    Do not open the browser
+  --json       Machine-readable output
+  -y, --yes    Do not ask for confirmation
+  -h, --help   Show this help
+  -v, --version`;
+
+function fail(message) {
+  console.error(`localhub: ${message}`);
+  process.exit(1);
+}
+
+function openBrowser(url) {
+  const [cmd, args] =
+    process.platform === 'win32' ? ['rundll32', ['url.dll,FileProtocolHandler', url]]
+    : process.platform === 'darwin' ? ['open', [url]]
+    : ['xdg-open', [url]];
+  execFile(cmd, args, () => {}); // best effort: the URL is printed anyway
+}
+
+function formatBytes(n) {
+  return n == null ? '-' : n >= 1 << 30 ? `${(n / 2 ** 30).toFixed(1)} GB` : `${Math.round(n / 2 ** 20)} MB`;
+}
+
+function formatUptime(s) {
+  if (s == null) return '-';
+  if (s < 60) return `${s}s`;
+  if (s < 3600) return `${Math.floor(s / 60)}m`;
+  if (s < 86400) return `${Math.floor(s / 3600)}h ${Math.floor((s % 3600) / 60)}m`;
+  return `${Math.floor(s / 86400)}d ${Math.floor((s % 86400) / 3600)}h`;
+}
+
+function printTable(rows) {
+  const cols = ['PORT', 'PID', 'PROCESS', 'UPTIME', 'MEMORY', 'ADDRESS'];
+  const data = rows.map((p) => [
+    String(p.port), String(p.pid ?? '-'), p.name ?? '-', formatUptime(p.uptime), formatBytes(p.memory), p.addresses.join(', '),
+  ]);
+  const width = cols.map((c, i) => Math.max(c.length, ...data.map((r) => r[i].length)));
+  for (const r of [cols, ...data]) console.log(r.map((v, i) => v.padEnd(width[i])).join('  ').trimEnd());
+}
+
+async function cmdPorts(flags) {
+  const ports = await system.listPorts();
+  if (flags.json) return console.log(JSON.stringify(ports, null, 2));
+  if (ports.length === 0) return console.log('No listening TCP ports found.');
+  printTable(ports);
+}
+
+async function cmdKill(arg, flags) {
+  if (!/^\d+$/.test(arg || '') || Number(arg) < 1 || Number(arg) > 65535) fail('kill needs a port number (1-65535)');
+  const port = Number(arg);
+  const owners = (await system.listPorts()).filter((p) => p.port === port);
+  if (owners.length === 0) fail(`nothing is listening on port ${port}`);
+
+  for (const o of owners) {
+    console.log(`Port ${port}: PID ${o.pid ?? '?'} ${o.name ?? ''}${o.cmd ? `\n  ${o.cmd}` : ''}`);
+    if (o.protected) fail(`refusing to stop PID ${o.pid}: ${o.protected}`);
+  }
+  if (!flags.yes) {
+    if (!process.stdin.isTTY) fail('confirmation needed: run in a terminal or pass --yes');
+    const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
+    const answer = await rl.question(`Stop ${owners.length > 1 ? 'these processes' : 'this process'} and its children? [y/N] `);
+    rl.close();
+    if (!/^y(es)?$/i.test(answer.trim())) return console.log('Cancelled.');
+  }
+  for (const o of owners) {
+    const r = await system.killTree(o.pid);
+    console.log(`Stopped PID ${o.pid}${r.tree.length > 1 ? ` and ${r.tree.length - 1} child process(es)` : ''}${r.forced ? ' (forced)' : ''}.`);
+  }
+}
+
+async function isLocalHub(port) {
+  try {
+    const res = await fetch(`http://127.0.0.1:${port}/api/health`, { signal: AbortSignal.timeout(1000) });
+    return (await res.json()).app === 'localhub';
+  } catch {
+    return false;
+  }
+}
+
+function cmdServe(flags) {
+  const port = flags.port === undefined ? DEFAULT_PORT : Number(flags.port);
+  if (!Number.isInteger(port) || port < 1 || port > 65535) fail('--port must be 1-65535');
+  const url = `http://127.0.0.1:${port}/`;
+  const server = createServer({ port, version });
+
+  server.on('error', async (err) => {
+    if (err.code !== 'EADDRINUSE') fail(err.message);
+    if (await isLocalHub(port)) {
+      console.log(`LocalHub is already running at ${url}`);
+      if (!flags['no-open']) openBrowser(url);
+      process.exit(0);
+    }
+    fail(`port ${port} is in use by another program. Try --port <n> or "localhub kill ${port}".`);
+  });
+
+  server.listen(port, '127.0.0.1', () => {
+    console.log(`LocalHub ${version} running at ${url}  (Ctrl+C to stop)`);
+    if (!flags['no-open']) openBrowser(url);
+  });
+
+  const stop = () => server.close(() => process.exit(0));
+  process.on('SIGINT', stop);
+  process.on('SIGTERM', stop);
+}
+
+async function main() {
+  let parsed;
+  try {
+    parsed = parseArgs({
+      allowPositionals: true,
+      options: {
+        port: { type: 'string' },
+        'no-open': { type: 'boolean' },
+        json: { type: 'boolean' },
+        yes: { type: 'boolean', short: 'y' },
+        help: { type: 'boolean', short: 'h' },
+        version: { type: 'boolean', short: 'v' },
+      },
+    });
+  } catch (err) {
+    fail(`${err.message}\n\n${HELP}`);
+  }
+  const { values: flags, positionals: [command, arg] } = parsed;
+  if (flags.help) return console.log(HELP);
+  if (flags.version) return console.log(version);
+  if (command === undefined) return cmdServe(flags);
+  if (command === 'ports') return cmdPorts(flags);
+  if (command === 'kill') return cmdKill(arg, flags);
+  fail(`unknown command "${command}"\n\n${HELP}`);
+}
+
+main().catch((err) => fail(err.message));
