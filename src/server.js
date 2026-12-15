@@ -1,15 +1,21 @@
 'use strict';
-// HTTP server for the panel. Security model (localhost-only tool that can stop processes):
+// HTTP server for the panel. Security model (localhost-only tool that can run and stop processes):
 // - binds 127.0.0.1 only
 // - rejects any Host header other than 127.0.0.1:<port> / localhost:<port> (DNS rebinding)
 // - state-changing requests need a same-origin Origin header and the per-run token that is
 //   embedded in index.html (other sites cannot read it); no CORS headers are ever sent
+// - the event stream needs the token as a query parameter (EventSource cannot send headers)
 
 const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const system = require('./system');
+const projects = require('./projects');
+const config = require('./config');
+const { annotate } = require('./insights');
+const { healthCheck, scanNetwork, localNetworks } = require('./net');
+const { Runner } = require('./runner');
 
 const PUBLIC = path.join(__dirname, '..', 'public');
 const STATIC = {
@@ -28,9 +34,10 @@ const SECURITY_HEADERS = {
 };
 
 class HttpError extends Error {
-  constructor(status, message) {
+  constructor(status, message, extra) {
     super(message);
     this.status = status;
+    this.extra = extra;
   }
 }
 
@@ -56,7 +63,9 @@ function readJson(req) {
     });
     req.on('end', () => {
       try {
-        resolve(JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}'));
+        const body = JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}');
+        if (!body || typeof body !== 'object' || Array.isArray(body)) throw new Error();
+        resolve(body);
       } catch {
         reject(new HttpError(400, 'Invalid JSON'));
       }
@@ -71,26 +80,156 @@ function toInt(value, min, max, name) {
   return n;
 }
 
+const toPort = (v) => toInt(v, 1, 65535, 'port');
+
 function createServer({ port, version }) {
   const token = crypto.randomBytes(32).toString('hex');
   const hosts = new Set([`127.0.0.1:${port}`, `localhost:${port}`]);
   const origins = new Set([...hosts].map((h) => `http://${h}`));
+  const state = config.load();
+  const runner = new Runner();
+  const clients = new Set();
+
+  const save = () => config.save(state);
+  const tokenOk = (given) => {
+    const a = Buffer.from(String(given || ''));
+    const b = Buffer.from(token);
+    return a.length === b.length && crypto.timingSafeEqual(a, b);
+  };
 
   function checkWrite(req) {
     if (!origins.has(req.headers.origin)) throw new HttpError(403, 'Cross-origin request rejected');
-    const given = Buffer.from(String(req.headers['x-localhub-token'] || ''));
-    const expected = Buffer.from(token);
-    if (given.length !== expected.length || !crypto.timingSafeEqual(given, expected)) {
-      throw new HttpError(403, 'Missing or invalid token');
+    if (!tokenOk(req.headers['x-localhub-token'])) throw new HttpError(403, 'Missing or invalid token');
+  }
+
+  function broadcast(event, data) {
+    const msg = `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
+    for (const res of clients) res.write(msg);
+  }
+  runner.on('log', (line) => broadcast('log', line));
+  runner.on('run', (run) => broadcast('run', run));
+
+  function getProject(id) {
+    const p = state.projects.find((x) => x.id === id);
+    if (!p) throw new HttpError(404, 'Project not found');
+    return p;
+  }
+
+  function projectView(p) {
+    return { ...p, ...projects.inspect(p.path), id: p.id, path: p.path, runs: runner.forProject(p.id) };
+  }
+
+  // One OS snapshot -> annotated ports; also records the port each running project uses.
+  async function portsView() {
+    const snap = await system.snapshot();
+    const named = state.projects.map((p) => ({ ...p, name: p.name || projects.inspect(p.path).name }));
+    const ports = annotate(await system.listPorts(snap), { procs: snap.procs, runs: runner.running(), projects: named, labels: state.labels });
+    // A project's main port: the one its output printed as a URL, else the lowest it listens on.
+    const byProject = new Map();
+    for (const p of ports) {
+      if (p.source === 'localhub') byProject.set(p.run.projectId, [...(byProject.get(p.run.projectId) || []), p.port]);
     }
+    let changed = false;
+    for (const [id, list] of byProject) {
+      const printed = runner.running().find((r) => r.projectId === id && list.includes(r.logPort))?.logPort;
+      const main = printed ?? Math.min(...list);
+      const proj = state.projects.find((x) => x.id === id);
+      if (proj && proj.lastPort !== main) {
+        proj.lastPort = main;
+        changed = true;
+      }
+    }
+    if (changed) save();
+    return ports;
+  }
+
+  function addProject(input) {
+    const dir = projects.normalizePath(input);
+    if (!dir || !fs.existsSync(dir) || !fs.statSync(dir).isDirectory()) throw new HttpError(400, 'Folder not found');
+    if (!fs.existsSync(path.join(dir, 'package.json'))) throw new HttpError(400, 'No package.json in this folder');
+    const existing = state.projects.find((p) => path.relative(p.path, dir) === '');
+    if (existing) return existing;
+    const project = { id: crypto.randomUUID(), path: dir, name: projects.inspect(dir).name, lastPort: null };
+    state.projects.push(project);
+    save();
+    return project;
   }
 
   const routes = {
     'GET /api/health': () => ({ ok: true, app: 'localhub', version }),
-    'GET /api/ports': async () => ({ ports: await system.listPorts() }),
+
+    'GET /api/projects': () => ({ projects: state.projects.map(projectView) }),
+    'POST /api/projects': async (req) => {
+      const body = await readJson(req);
+      const paths = Array.isArray(body.paths) ? body.paths : [body.path];
+      if (paths.length > 300) throw new HttpError(400, 'Too many folders');
+      return { projects: paths.map(addProject).map(projectView) };
+    },
+    'POST /api/projects/remove': async (req) => {
+      const { id } = await readJson(req);
+      const p = getProject(id);
+      if (runner.forProject(id).some((r) => r.status === 'running')) throw new HttpError(409, 'Stop its scripts first');
+      state.projects = state.projects.filter((x) => x !== p);
+      runner.remove(id);
+      save();
+      return { ok: true };
+    },
+    'POST /api/projects/scan': async (req) => {
+      const root = projects.normalizePath((await readJson(req)).root);
+      if (!root || !fs.existsSync(root) || !fs.statSync(root).isDirectory()) throw new HttpError(400, 'Folder not found');
+      return {
+        root,
+        found: projects.scanRoot(root).map((dir) => ({
+          path: dir,
+          name: projects.inspect(dir).name,
+          added: state.projects.some((p) => path.relative(p.path, dir) === ''),
+        })),
+      };
+    },
+
+    // Starts a script. If the project's last known port is held by a process LocalHub did not
+    // start, answers 409 with the owner; repeat with force:true to stop that owner first.
+    'POST /api/run': async (req) => {
+      const { id, script, force } = await readJson(req);
+      const p = getProject(id);
+      const info = projects.inspect(p.path);
+      if (script !== 'install' && !Object.hasOwn(info.scripts, script)) throw new HttpError(400, 'Unknown script');
+      if (script !== 'install' && p.lastPort) {
+        const owner = (await portsView()).find((x) => x.port === p.lastPort && x.source !== 'localhub');
+        if (owner && !force) throw new HttpError(409, `Port ${p.lastPort} is in use by ${owner.name || 'another process'} (PID ${owner.pid})`, { conflict: owner });
+        if (owner) {
+          if (owner.protected) throw new HttpError(403, `Refusing to stop PID ${owner.pid}: ${owner.protected}`);
+          await system.killTree(owner.pid);
+        }
+      }
+      try {
+        return { run: runner.start(p, info.pm || 'npm', script) };
+      } catch (err) {
+        throw new HttpError(409, err.message);
+      }
+    },
+    'POST /api/stop': async (req) => {
+      const { id, script } = await readJson(req);
+      getProject(id);
+      try {
+        await runner.stop(id, script);
+      } catch (err) {
+        throw new HttpError(err.code === 'STILL_RUNNING' ? 500 : 409, err.message);
+      }
+      return { ok: true };
+    },
+    'GET /api/logs': (req, url) => ({ lines: runner.lines(url.searchParams.get('id'), url.searchParams.get('script')) }),
+
+    'GET /api/ports': async () => ({ ports: await portsView() }),
+    'GET /api/check': async (req, url) => {
+      const target = toPort(url.searchParams.get('port'));
+      const entry = (await system.listPorts()).find((p) => p.port === target);
+      const v4 = !entry || entry.addresses.some((a) => a === '127.0.0.1' || a === '0.0.0.0');
+      return { port: target, ...(await healthCheck(target, { host: v4 ? '127.0.0.1' : '::1' })) };
+    },
     'POST /api/kill': async (req) => {
       const body = await readJson(req);
-      const targetPort = toInt(body.port, 1, 65535, 'port');
+      const targetPort = toPort(body.port);
       const pid = toInt(body.pid, 1, 2 ** 31 - 1, 'pid');
       // Re-check right before killing: the pid must still own that port (guards against PID reuse).
       const entry = (await system.listPorts()).find((p) => p.port === targetPort && p.pid === pid);
@@ -104,7 +243,36 @@ function createServer({ port, version }) {
         throw err;
       }
     },
+    'POST /api/labels': async (req) => {
+      const body = await readJson(req);
+      const target = toPort(body.port);
+      const label = String(body.label ?? '').trim().slice(0, 80);
+      if (label) state.labels[target] = label;
+      else delete state.labels[target];
+      save();
+      return { labels: state.labels };
+    },
+
+    'GET /api/network': () => ({ networks: localNetworks() }),
+    'POST /api/scan': async (req) => {
+      const body = await readJson(req);
+      const ports = body.ports === undefined ? undefined : Array.isArray(body.ports) ? body.ports.map(toPort) : null;
+      if (ports === null) throw new HttpError(400, 'ports must be an array');
+      try {
+        return await scanNetwork({ cidr: body.cidr || undefined, ports });
+      } catch (err) {
+        throw new HttpError(err.code === 'BUSY' ? 409 : 400, err.message);
+      }
+    },
   };
+
+  function events(req, res, url) {
+    if (!tokenOk(url.searchParams.get('token'))) throw new HttpError(403, 'Missing or invalid token');
+    res.writeHead(200, { ...SECURITY_HEADERS, 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', Connection: 'keep-alive' });
+    res.write(': connected\n\n');
+    clients.add(res);
+    req.on('close', () => clients.delete(res));
+  }
 
   async function handle(req, res) {
     if (!hosts.has(req.headers.host)) throw new HttpError(403, 'Invalid Host header');
@@ -116,21 +284,32 @@ function createServer({ port, version }) {
       if (file === 'index.html') body = body.replace('%%TOKEN%%', token);
       return send(res, 200, body, type);
     }
+    if (req.method === 'GET' && url.pathname === '/api/events') return events(req, res, url);
 
     const route = routes[`${req.method} ${url.pathname}`];
     if (!route) throw new HttpError(404, 'Not found');
     if (req.method !== 'GET') checkWrite(req);
-    send(res, 200, await route(req));
+    send(res, 200, await route(req, url));
   }
 
   const server = http.createServer((req, res) => {
     handle(req, res).catch((err) => {
       const known = err instanceof HttpError;
       if (!known) console.error('[localhub]', err);
-      if (!res.headersSent) send(res, known ? err.status : 500, { error: known ? err.message : 'Internal error' });
+      if (!res.headersSent) send(res, known ? err.status : 500, { error: known ? err.message : 'Internal error', ...(known && err.extra) });
     });
   });
-  server.requestTimeout = 30000;
+  server.requestTimeout = 60000;
+  const heartbeat = setInterval(() => { for (const res of clients) res.write(': ping\n\n'); }, 25000);
+  heartbeat.unref();
+
+  // Stops every script LocalHub started, then closes the server.
+  server.shutdown = async () => {
+    clearInterval(heartbeat);
+    for (const res of clients) res.end();
+    await runner.stopAll();
+    await new Promise((r) => server.close(r));
+  };
   return server;
 }
 

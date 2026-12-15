@@ -1,0 +1,133 @@
+'use strict';
+// Unit tests for project inspection, port insights and network helpers. Uses temp folders
+// and 127.0.0.1 fixtures only; never touches real projects or the real network.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const http = require('node:http');
+const projects = require('../src/projects');
+const insights = require('../src/insights');
+const net = require('../src/net');
+
+const IS_WIN = process.platform === 'win32';
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'localhub-test-'));
+test.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
+
+function makeProject(rel, pkg, files = {}) {
+  const dir = path.join(tmp, rel);
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify(pkg));
+  for (const [f, content] of Object.entries(files)) {
+    fs.mkdirSync(path.dirname(path.join(dir, f)), { recursive: true });
+    fs.writeFileSync(path.join(dir, f), content);
+  }
+  return dir;
+}
+
+test('inspect detects package manager, filters unsafe script names', () => {
+  const dir = makeProject('pm-pnpm', { name: 'web', scripts: { dev: 'vite', 'build:prod': 'vite build', 'x & calc': 'evil' } }, { 'pnpm-lock.yaml': '' });
+  const info = projects.inspect(dir);
+  assert.equal(info.name, 'web');
+  assert.equal(info.pm, 'pnpm');
+  assert.deepEqual(Object.keys(info.scripts), ['dev', 'build:prod']);
+
+  const declared = makeProject('pm-declared', { packageManager: 'yarn@4.1.0' }, { 'package-lock.json': '{}' });
+  assert.equal(projects.inspect(declared).pm, 'yarn');
+  assert.equal(projects.inspect(makeProject('pm-none', {})).pm, 'npm');
+});
+
+test('inspect reports when install is needed', () => {
+  const missing = makeProject('inst-missing', { dependencies: { a: '1' } });
+  assert.match(projects.inspect(missing).needsInstall, /node_modules is missing/);
+
+  const fresh = makeProject('inst-fresh', { dependencies: { a: '1' } }, { 'package-lock.json': '{}', 'node_modules/.package-lock.json': '{}' });
+  const old = new Date(Date.now() - 60000);
+  fs.utimesSync(path.join(fresh, 'package-lock.json'), old, old);
+  assert.equal(projects.inspect(fresh).needsInstall, null);
+
+  fs.utimesSync(path.join(fresh, 'node_modules', '.package-lock.json'), new Date(Date.now() - 120000), new Date(Date.now() - 120000));
+  assert.match(projects.inspect(fresh).needsInstall, /lockfile changed/);
+
+  assert.equal(projects.inspect(makeProject('inst-nodeps', { scripts: { dev: 'x' } })).needsInstall, null);
+});
+
+test('scanRoot finds projects two levels deep, skips node_modules and nested projects', () => {
+  const root = path.join(tmp, 'scan');
+  const a = makeProject('scan/app-a', {}, { 'node_modules/dep/package.json': '{}', 'packages/inner/package.json': '{}' });
+  const b = makeProject('scan/org/app-b', {});
+  makeProject('scan/.hidden/app-c', {});
+  makeProject('scan/deep/er/app-d', {}); // three levels: not found
+  assert.deepEqual(projects.scanRoot(root).sort(), [a, b].sort());
+});
+
+test('normalizePath trims quotes and expands ~', () => {
+  assert.equal(projects.normalizePath(`"${tmp}"`), path.resolve(tmp));
+  assert.equal(projects.normalizePath('~'), os.homedir());
+  assert.equal(projects.normalizePath('   '), null);
+});
+
+test('findProjectRoot walks up and skips node_modules', () => {
+  const dir = makeProject('root-find', { name: 'app' }, { 'node_modules/vite/package.json': '{}', 'node_modules/vite/bin/vite.js': '' });
+  assert.equal(projects.findProjectRoot(path.join(dir, 'node_modules', 'vite', 'bin', 'vite.js')), dir);
+  assert.equal(projects.findProjectRoot(path.join(dir, 'src', 'server.js')), dir);
+});
+
+test('insights: project from command line, sources, orphan and stale flags', () => {
+  const dir = makeProject('insight-app', { name: 'insight-app' }, { 'node_modules/next/dist/server.js': '' });
+  const entry = (extra) => ({ port: 3000, pid: 50, ppid: 40, name: IS_WIN ? 'node.exe' : 'node', addresses: ['127.0.0.1'], uptime: 100, protected: null, ...extra });
+  const cmd = `node "${path.join(dir, 'node_modules', 'next', 'dist', 'server.js')}"`;
+  const parent = { pid: 40, ppid: 1, name: 'cmd', uptime: 200 };
+
+  // started by LocalHub: pid 50 is inside the tree of run pid 40
+  let [p] = insights.annotate([entry({ cmd })], { procs: new Map([[40, parent], [50, { pid: 50, ppid: 40, uptime: 100 }]]), runs: [{ pid: 40, projectId: 'x', script: 'dev' }], projects: [{ id: 'x', name: 'mine', path: dir }], labels: { 3000: 'web' } });
+  assert.equal(p.source, 'localhub');
+  assert.equal(p.project.name, 'mine');
+  assert.equal(p.label, 'web');
+
+  // external, project inferred from command line
+  [p] = insights.annotate([entry({ cmd })], { procs: new Map([[40, parent]]), runs: [], projects: [], labels: {} });
+  assert.equal(p.source, 'external');
+  assert.equal(p.project.name, 'insight-app');
+
+  // orphan: parent gone (Windows) / re-parented to 1 (POSIX); stale after a day
+  const orphan = IS_WIN ? entry({ cmd, uptime: 90000 }) : entry({ cmd, ppid: 1, uptime: 90000 });
+  [p] = insights.annotate([orphan], { procs: new Map(), runs: [], projects: [], labels: {} });
+  assert.equal(p.source, 'orphan');
+  assert.equal(p.stale, true);
+
+  // non-dev process is never called orphan
+  [p] = insights.annotate([entry({ name: 'Spotify.exe', cmd: 'Spotify.exe', ppid: 1 })], { procs: new Map(), runs: [], projects: [], labels: {} });
+  assert.equal(p.source, 'external');
+});
+
+test('isPrivate and expandCidr only allow private ranges of limited size', () => {
+  for (const ip of ['10.1.2.3', '172.16.0.1', '172.31.255.1', '192.168.1.10', '100.100.1.1']) assert.ok(net.isPrivate(ip), ip);
+  for (const ip of ['8.8.8.8', '172.32.0.1', '127.0.0.1', '1.1.1.1', '192.169.0.1', 'abc']) assert.ok(!net.isPrivate(ip), ip);
+  assert.equal(net.expandCidr('192.168.1.0/24').length, 254);
+  assert.deepEqual(net.expandCidr('192.168.1.7'), ['192.168.1.7']);
+  assert.throws(() => net.expandCidr('8.8.8.0/24'), /private/);
+  assert.throws(() => net.expandCidr('10.0.0.0/8'), /too large/);
+  assert.throws(() => net.expandCidr('192.168.1.0/24; rm -rf'), /IPv4/);
+});
+
+test('scanHosts and healthCheck against local fixtures', async () => {
+  const ok = http.createServer((q, s) => s.end('hi')).listen(0, '127.0.0.1');
+  const stuck = http.createServer(() => {}).listen(0, '127.0.0.1');
+  await Promise.all([ok, stuck].map((s) => new Promise((r) => s.once('listening', r))));
+  const closed = await new Promise((r) => { const s = http.createServer().listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => r(port)); }); });
+  try {
+    const [okPort, stuckPort] = [ok.address().port, stuck.address().port];
+    const res = await net.scanHosts(['127.0.0.1'], [okPort, stuckPort, closed]);
+    assert.deepEqual(res.map((h) => h.ports), [[okPort, stuckPort].sort((a, b) => a - b)]);
+
+    assert.deepEqual((({ ok: o, status }) => ({ o, status }))(await net.healthCheck(okPort)), { o: true, status: 200 });
+    assert.match((await net.healthCheck(stuckPort, { timeout: 500 })).error, /timeout/);
+    assert.match((await net.healthCheck(closed)).error, /refused/);
+  } finally {
+    stuck.closeAllConnections();
+    ok.close();
+    stuck.close();
+  }
+});

@@ -1,0 +1,98 @@
+'use strict';
+// Adds meaning to raw port entries: who started it, which project it belongs to,
+// whether it looks orphaned or stale. The heuristics are documented in docs/HEURISTICS.md.
+
+const path = require('node:path');
+const { descendants } = require('./system');
+const { findProjectRoot, readPackage } = require('./projects');
+
+const DEV_RUNTIMES = new Set([
+  'node', 'bun', 'deno', 'python', 'python3', 'ruby', 'php', 'java', 'go', 'dotnet',
+  'uvicorn', 'gunicorn', 'flask', 'rails', 'cargo', 'air', 'nodemon', 'esbuild', 'vite',
+]);
+const STALE_SECONDS = 24 * 3600;
+const IS_WIN = process.platform === 'win32';
+
+function baseName(name) {
+  return String(name || '').toLowerCase().replace(/\.exe$/, '');
+}
+
+function isDevProcess(entry) {
+  return DEV_RUNTIMES.has(baseName(entry.name)) || /node_modules/.test(entry.cmd || '');
+}
+
+// Absolute paths mentioned in a command line (quoted or not).
+function pathsIn(cmd) {
+  if (!cmd) return [];
+  const re = IS_WIN ? /"([A-Za-z]:\\[^"]+)"|([A-Za-z]:[\\/][^\s"]+)/g : /"(\/[^"]+)"|(?:^|\s)(\/[^\s"]+)/g;
+  return [...cmd.matchAll(re)].map((m) => m[1] || m[2]);
+}
+
+function samePath(a, b) {
+  return IS_WIN ? a.toLowerCase() === b.toLowerCase() : a === b;
+}
+
+function insidePath(file, dir) {
+  const rel = path.relative(IS_WIN ? dir.toLowerCase() : dir, IS_WIN ? file.toLowerCase() : file);
+  return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel));
+}
+
+// Project for a process: a registered project whose folder appears in the command line wins;
+// otherwise the nearest package.json above a path in the command line (skipping the runtime itself).
+function projectFor(entry, projects) {
+  const paths = pathsIn(entry.cmd);
+  for (const p of projects) if (paths.some((f) => insidePath(f, p.path))) return { id: p.id, name: p.name, path: p.path };
+  for (const f of paths) {
+    if (/[\\/](nodejs|Program Files|Python\d*|usr[\\/]bin|usr[\\/]local[\\/]bin)[\\/]/i.test(f) && !/node_modules/.test(f)) continue;
+    const root = findProjectRoot(f);
+    if (root) {
+      const known = projects.find((p) => samePath(p.path, root));
+      return known ? { id: known.id, name: known.name, path: known.path } : { id: null, name: readPackage(root)?.name || path.basename(root), path: root };
+    }
+  }
+  return null;
+}
+
+// Orphan: a dev process whose parent is gone. Windows keeps the dead parent's PID in ppid,
+// so the parent must be missing or younger than the child (PID reused). On macOS/Linux an
+// orphan is re-parented to PID 1.
+function isOrphan(entry, procs) {
+  if (!isDevProcess(entry) || entry.ppid == null) return false;
+  if (!IS_WIN) return entry.ppid === 1;
+  const parent = procs.get(entry.ppid);
+  return !parent || (parent.uptime != null && entry.uptime != null && parent.uptime < entry.uptime);
+}
+
+function isService(entry, procs) {
+  if (!IS_WIN) return false;
+  const parent = baseName(procs.get(entry.ppid)?.name);
+  return parent === 'services' || parent === 'svchost';
+}
+
+// ctx: { procs, runs (running run objects), projects (config entries with name), labels }
+function annotate(ports, { procs, runs, projects, labels }) {
+  const owners = new Map(); // pid -> run
+  for (const run of runs) for (const pid of descendants(run.pid, procs)) owners.set(pid, run);
+
+  return ports.map((p) => {
+    const run = owners.get(p.pid);
+    const project = run ? projects.find((x) => x.id === run.projectId) : null;
+    const orphan = !run && isOrphan(p, procs);
+    const source = run ? 'localhub'
+      : p.protected?.startsWith('LocalHub') ? 'self'
+      : p.protected ? 'system'
+      : orphan ? 'orphan'
+      : isService(p, procs) ? 'service'
+      : 'external';
+    return {
+      ...p,
+      source,
+      run: run ? { projectId: run.projectId, script: run.script } : null,
+      project: project ? { id: project.id, name: project.name, path: project.path } : projectFor(p, projects),
+      stale: source !== 'localhub' && isDevProcess(p) && (p.uptime ?? 0) > STALE_SECONDS,
+      label: labels[p.port] || null,
+    };
+  });
+}
+
+module.exports = { annotate, isOrphan, isDevProcess, pathsIn, projectFor };

@@ -10,7 +10,7 @@ const server = http.createServer((req, res) => {
   if (mode !== 'hang') res.end('ok');
 });
 
-server.listen(0, '127.0.0.1', () => {
+server.listen(Number(process.env.LOCALHUB_FIXTURE_PORT) || 0, '127.0.0.1', () => {
   const info = { pid: process.pid, port: server.address().port };
   if (mode !== 'tree') return console.log(JSON.stringify(info));
   const child = spawn(process.execPath, [__filename], { stdio: ['ignore', 'pipe', 'inherit'] });

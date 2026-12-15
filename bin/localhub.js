@@ -6,6 +6,9 @@ const { execFile } = require('node:child_process');
 const readline = require('node:readline/promises');
 const { version } = require('../package.json');
 const system = require('../src/system');
+const { annotate } = require('../src/insights');
+const { scanNetwork, localNetworks } = require('../src/net');
+const config = require('../src/config');
 const { createServer } = require('../src/server');
 
 const DEFAULT_PORT = 7709;
@@ -16,11 +19,13 @@ Usage:
   localhub [--port <n>] [--no-open]   Start the panel (http://127.0.0.1:${DEFAULT_PORT})
   localhub ports [--json]             List listening TCP ports and their processes
   localhub kill <port> [--yes]        Stop the process tree listening on <port>
+  localhub scan [<cidr>] [--ports a,b] Find open dev ports on your local network (private ranges only)
 
 Options:
   --port <n>   Panel port (default ${DEFAULT_PORT})
   --no-open    Do not open the browser
   --json       Machine-readable output
+  --ports      Comma-separated ports for scan (default: common dev ports)
   -y, --yes    Do not ask for confirmation
   -h, --help   Show this help
   -v, --version`;
@@ -51,16 +56,23 @@ function formatUptime(s) {
 }
 
 function printTable(rows) {
-  const cols = ['PORT', 'PID', 'PROCESS', 'UPTIME', 'MEMORY', 'ADDRESS'];
+  const cols = ['PORT', 'PID', 'PROCESS', 'SOURCE', 'PROJECT', 'UPTIME', 'MEMORY', 'ADDRESS'];
   const data = rows.map((p) => [
-    String(p.port), String(p.pid ?? '-'), p.name ?? '-', formatUptime(p.uptime), formatBytes(p.memory), p.addresses.join(', '),
+    String(p.port), String(p.pid ?? '-'), p.name ?? '-', p.source + (p.stale ? ' (stale)' : ''), p.label || p.project?.name || '-',
+    formatUptime(p.uptime), formatBytes(p.memory), p.addresses.join(', '),
   ]);
   const width = cols.map((c, i) => Math.max(c.length, ...data.map((r) => r[i].length)));
   for (const r of [cols, ...data]) console.log(r.map((v, i) => v.padEnd(width[i])).join('  ').trimEnd());
 }
 
+async function annotatedPorts() {
+  const snap = await system.snapshot();
+  const { projects, labels } = config.load();
+  return annotate(await system.listPorts(snap), { procs: snap.procs, runs: [], projects, labels });
+}
+
 async function cmdPorts(flags) {
-  const ports = await system.listPorts();
+  const ports = await annotatedPorts();
   if (flags.json) return console.log(JSON.stringify(ports, null, 2));
   if (ports.length === 0) return console.log('No listening TCP ports found.');
   printTable(ports);
@@ -69,11 +81,11 @@ async function cmdPorts(flags) {
 async function cmdKill(arg, flags) {
   if (!/^\d+$/.test(arg || '') || Number(arg) < 1 || Number(arg) > 65535) fail('kill needs a port number (1-65535)');
   const port = Number(arg);
-  const owners = (await system.listPorts()).filter((p) => p.port === port);
+  const owners = (await annotatedPorts()).filter((p) => p.port === port);
   if (owners.length === 0) fail(`nothing is listening on port ${port}`);
 
   for (const o of owners) {
-    console.log(`Port ${port}: PID ${o.pid ?? '?'} ${o.name ?? ''}${o.cmd ? `\n  ${o.cmd}` : ''}`);
+    console.log(`Port ${port}: PID ${o.pid ?? '?'} ${o.name ?? ''} [${o.source}]${o.project ? ` project: ${o.project.name}` : ''}${o.cmd ? `\n  ${o.cmd}` : ''}`);
     if (o.protected) fail(`refusing to stop PID ${o.pid}: ${o.protected}`);
   }
   if (!flags.yes) {
@@ -87,6 +99,17 @@ async function cmdKill(arg, flags) {
     const r = await system.killTree(o.pid);
     console.log(`Stopped PID ${o.pid}${r.tree.length > 1 ? ` and ${r.tree.length - 1} child process(es)` : ''}${r.forced ? ' (forced)' : ''}.`);
   }
+}
+
+async function cmdScan(cidr, flags) {
+  const ports = flags.ports ? flags.ports.split(',').map((p) => Number(p.trim())) : undefined;
+  const target = cidr || localNetworks()[0]?.cidr;
+  if (!flags.json) console.log(`Scanning ${target || 'local network'} ...`);
+  const result = await scanNetwork({ cidr, ports });
+  if (flags.json) return console.log(JSON.stringify(result, null, 2));
+  if (result.hosts.length === 0) return console.log(`No open ports found (${result.ms} ms).`);
+  for (const h of result.hosts) console.log(`${h.host.padEnd(16)} ${(h.hostname || '').padEnd(28)} ${h.ports.join(', ')}`);
+  console.log(`${result.hosts.length} host(s), ${result.ms} ms`);
 }
 
 async function isLocalHub(port) {
@@ -119,9 +142,20 @@ function cmdServe(flags) {
     if (!flags['no-open']) openBrowser(url);
   });
 
-  const stop = () => server.close(() => process.exit(0));
-  process.on('SIGINT', stop);
-  process.on('SIGTERM', stop);
+  // Stop every script LocalHub started before exiting, so no dev server is left behind.
+  let stopping = false;
+  const stop = async (code = 0) => {
+    if (stopping) return;
+    stopping = true;
+    console.log('Stopping LocalHub and the scripts it started...');
+    await server.shutdown().catch(() => {});
+    process.exit(code);
+  };
+  for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(sig, () => stop(0));
+  process.on('uncaughtException', (err) => {
+    console.error('[localhub] unexpected error:', err);
+    stop(1);
+  });
 }
 
 async function main() {
@@ -133,6 +167,7 @@ async function main() {
         port: { type: 'string' },
         'no-open': { type: 'boolean' },
         json: { type: 'boolean' },
+        ports: { type: 'string' },
         yes: { type: 'boolean', short: 'y' },
         help: { type: 'boolean', short: 'h' },
         version: { type: 'boolean', short: 'v' },
@@ -147,6 +182,7 @@ async function main() {
   if (command === undefined) return cmdServe(flags);
   if (command === 'ports') return cmdPorts(flags);
   if (command === 'kill') return cmdKill(arg, flags);
+  if (command === 'scan') return cmdScan(arg, flags);
   fail(`unknown command "${command}"\n\n${HELP}`);
 }
 

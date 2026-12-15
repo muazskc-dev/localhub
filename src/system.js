@@ -200,8 +200,8 @@ function protectionReason(pid, procs, chain = selfChain(procs)) {
 
 // ---------- listing ----------
 
-async function listPorts() {
-  const { sockets, procs } = await snapshot();
+async function listPorts(snap) {
+  const { sockets, procs } = snap || await snapshot();
   const chain = selfChain(procs);
   const byKey = new Map();
   for (const s of sockets) {
@@ -274,10 +274,39 @@ async function signal(pids, force) {
   return true;
 }
 
-// Stops pid and every descendant: graceful first, forced after `graceMs`.
-// The tree is captured up front so children are not orphaned when the parent exits first.
+// Adds to `known` (pid -> { start, depth }) every process whose parent is already known and
+// that started after it. Dead parents stay in `known`, so children spawned while the tree was
+// being stopped are still found (Windows keeps the dead parent's PID as ppid). Start times
+// come from whole-second uptimes, hence the slack.
+function growTree(known, procs, at, chain) {
+  let added = true;
+  while (added) {
+    added = false;
+    for (const p of procs.values()) {
+      if (known.has(p.pid) || !known.has(p.ppid) || chain.has(p.pid)) continue;
+      const start = p.uptime == null ? null : at - p.uptime * 1000;
+      const parent = known.get(p.ppid);
+      if (start != null && parent.start != null && start < parent.start - 2000) continue; // PID reuse
+      known.set(p.pid, { start, depth: parent.depth + 1, name: p.name });
+      added = true;
+    }
+  }
+}
+
+// conhost.exe is the console window host of a Windows process tree. It exits on its own once
+// its processes are gone; killing it first closes the console, which ends intermediate cmd.exe
+// shells and leaves their children orphaned. So it is never signalled.
+const targets = (known) => [...known]
+  .filter(([, v]) => !/^conhost\.exe$/i.test(v.name || ''))
+  .sort((a, b) => b[1].depth - a[1].depth) // deepest first: a parent never dies before its children
+  .map(([pid]) => pid);
+
+// Stops pid and every descendant: graceful first, forced after `graceMs`. Reads a fresh process
+// table, stops children before parents, and re-reads the table to catch children spawned while
+// stopping.
 async function killTree(pid, { graceMs = 3000 } = {}) {
-  const { procs } = await snapshot();
+  let at = Date.now();
+  let procs = await readProcesses();
   const chain = selfChain(procs);
   const reason = protectionReason(pid, procs, chain);
   if (reason) {
@@ -285,14 +314,50 @@ async function killTree(pid, { graceMs = 3000 } = {}) {
     err.code = 'PROTECTED';
     throw err;
   }
-  const tree = descendants(pid, procs).filter((p) => !chain.has(p));
-  const accepted = await signal(tree, false);
-  if (await waitForExit(tree, accepted ? graceMs : 300)) return { pid, tree, forced: false };
-  await signal(tree.filter(isAlive), true);
-  if (await waitForExit(tree, 3000)) return { pid, tree, forced: true };
-  const err = new Error(`PID ${pid} is still running (permission denied?)`);
-  err.code = 'STILL_RUNNING';
-  throw err;
+  const root = procs.get(pid);
+  const known = new Map([[pid, { start: root?.uptime == null ? null : at - root.uptime * 1000, depth: 0, name: root?.name }]]);
+  growTree(known, procs, at, chain);
+
+  // A tree that is still starting (e.g. npm -> cmd -> node) must not be cut mid-way: an
+  // intermediate shell that has not been seen yet exits when its parent dies and its child
+  // becomes unreachable. Wait until the tree stops growing (only for very young trees).
+  for (let i = 0; i < 4; i++) {
+    const young = [...known.values()].some((v) => v.start != null && at - v.start < 2000);
+    if (!young && i > 0) break;
+    await new Promise((r) => setTimeout(r, 400));
+    const size = known.size;
+    at = Date.now();
+    procs = await readProcesses();
+    growTree(known, procs, at, chain);
+    if (known.size === size && !young) break;
+  }
+
+  let forced = false;
+  const accepted = await signal(targets(known), false);
+  if (!(await waitForExit(targets(known), accepted ? graceMs : 300))) forced = true;
+
+  for (let round = 0; round < 5; round++) {
+    if (round > 0) {
+      at = Date.now();
+      procs = await readProcesses();
+      growTree(known, procs, at, chain);
+    }
+    const alive = targets(known).filter(isAlive);
+    if (alive.length === 0) {
+      if (round > 0) break; // always re-read once: a child may have started meanwhile
+      continue;
+    }
+    forced = true;
+    await signal(alive, true);
+    await waitForExit(alive, 3000);
+  }
+  const tree = [...known.keys()];
+  if (targets(known).some(isAlive)) {
+    const err = new Error(`PID ${pid} or a child is still running (permission denied?)`);
+    err.code = 'STILL_RUNNING';
+    throw err;
+  }
+  return { pid, tree, forced };
 }
 
 module.exports = {

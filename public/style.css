@@ -1,9 +1,16 @@
-/* Temporary minimal styles (Phase 2). Replaced in Phase 4. */
+/* Minimal functional styles (Phase 3). Replaced by the design system in Phase 4. */
 :root { color-scheme: light dark; font-family: system-ui, sans-serif; }
-body { margin: 0 auto; max-width: 1100px; padding: 16px; }
-header { display: flex; align-items: center; justify-content: space-between; }
+body { margin: 0 auto; max-width: 1200px; padding: 16px; }
+section { margin-block: 24px; }
 table { width: 100%; border-collapse: collapse; font-size: 14px; }
-th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid color-mix(in srgb, currentColor 20%, transparent); }
-td:nth-child(-n+2), td:nth-child(4) { font-family: ui-monospace, monospace; }
-td:nth-child(4) { max-width: 420px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid color-mix(in srgb, currentColor 20%, transparent); vertical-align: top; }
+.mono, code, pre { font-family: ui-monospace, monospace; }
+.muted { opacity: .7; }
+.warn { color: #b45309; }
+.project { margin-bottom: 16px; list-style: none; }
+.scripts li { display: flex; gap: 8px; align-items: center; }
+pre#logs { max-height: 360px; overflow: auto; padding: 8px; border: 1px solid color-mix(in srgb, currentColor 25%, transparent); white-space: pre-wrap; }
+.log-err { color: #dc2626; }
+.log-system { opacity: .7; }
+.hint { font-size: 13px; opacity: .75; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }

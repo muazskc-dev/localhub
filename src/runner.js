@@ -1,0 +1,119 @@
+'use strict';
+// Runs package.json scripts for registered projects, keeps their output, and stops their
+// whole process tree. Only script names that exist in package.json can be run.
+
+const { spawn } = require('node:child_process');
+const { EventEmitter } = require('node:events');
+const { killTree } = require('./system');
+const { SCRIPT_NAME } = require('./projects');
+
+const MAX_LINES = 1000;
+const MAX_LINE = 4000;
+const URL_PORT = /https?:\/\/(?:localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1?\]):(\d{2,5})/;
+const ANSI = /\x1b\[[0-9;]*m/g;
+
+class Runner extends EventEmitter {
+  constructor() {
+    super();
+    this.runs = new Map(); // key "projectId:script" -> run
+    this.seq = 0;
+  }
+
+  key(projectId, script) {
+    return `${projectId}:${script}`;
+  }
+
+  // pm: npm | pnpm | yarn | bun; script: a key of package.json "scripts" or the special "install".
+  start(project, pm, script) {
+    if (!SCRIPT_NAME.test(script) || !/^(npm|pnpm|yarn|bun)$/.test(pm)) throw new Error('Invalid script or package manager');
+    const key = this.key(project.id, script);
+    if (this.runs.get(key)?.status === 'running') throw new Error(`"${script}" is already running`);
+
+    const args = script === 'install' ? ['install'] : ['run', script];
+    // Windows needs a shell to launch npm.cmd/pnpm.cmd. pm and script are validated above
+    // (no spaces or shell metacharacters), so joining them into one command line is safe.
+    const isWin = process.platform === 'win32';
+    const child = spawn(isWin ? [pm, ...args].join(' ') : pm, isWin ? [] : args, {
+      cwd: project.path,
+      shell: isWin,
+      windowsHide: true,
+      env: { ...process.env, FORCE_COLOR: '1' },
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+    const run = {
+      key, id: ++this.seq, projectId: project.id, script, pid: child.pid, status: 'running',
+      startedAt: Date.now(), exitCode: null, lines: [], logPort: null, child,
+    };
+    this.runs.set(key, run);
+    this.log(run, 'system', `$ ${pm} ${args.join(' ')}`);
+
+    for (const [stream, name] of [[child.stdout, 'out'], [child.stderr, 'err']]) {
+      let partial = '';
+      stream.setEncoding('utf8');
+      stream.on('data', (chunk) => {
+        const parts = (partial + chunk).split(/\r?\n/);
+        partial = parts.pop();
+        for (const line of parts) this.log(run, name, line);
+      });
+      stream.on('end', () => partial && this.log(run, name, partial));
+    }
+    child.on('error', (err) => this.finish(run, null, err.message));
+    child.on('exit', (code, signal) => this.finish(run, code, signal ? `stopped (${signal})` : null));
+    this.emit('run', this.public(run));
+    return this.public(run);
+  }
+
+  log(run, stream, text) {
+    const line = { run: run.id, key: run.key, stream, text: text.slice(0, MAX_LINE), t: Date.now() };
+    run.lines.push(line);
+    if (run.lines.length > MAX_LINES) run.lines.shift();
+    if (!run.logPort) {
+      const m = URL_PORT.exec(text.replace(ANSI, ''));
+      if (m) run.logPort = Number(m[1]);
+    }
+    this.emit('log', line);
+  }
+
+  finish(run, code, note) {
+    if (run.status !== 'running') return;
+    run.status = 'exited';
+    run.exitCode = code;
+    run.child = null;
+    this.log(run, 'system', note ? `Process ${note}` : `Process exited with code ${code}`);
+    this.emit('run', this.public(run));
+  }
+
+  async stop(projectId, script) {
+    const run = this.runs.get(this.key(projectId, script));
+    if (!run || run.status !== 'running') throw new Error(`"${script}" is not running`);
+    await killTree(run.pid);
+  }
+
+  async stopAll() {
+    const running = [...this.runs.values()].filter((r) => r.status === 'running');
+    await Promise.allSettled(running.map((r) => killTree(r.pid)));
+  }
+
+  forProject(projectId) {
+    return [...this.runs.values()].filter((r) => r.projectId === projectId).map((r) => this.public(r));
+  }
+
+  running() {
+    return [...this.runs.values()].filter((r) => r.status === 'running');
+  }
+
+  lines(projectId, script) {
+    return this.runs.get(this.key(projectId, script))?.lines ?? [];
+  }
+
+  remove(projectId) {
+    for (const [k, r] of this.runs) if (r.projectId === projectId && r.status !== 'running') this.runs.delete(k);
+  }
+
+  public(run) {
+    const { child, lines, ...rest } = run;
+    return rest;
+  }
+}
+
+module.exports = { Runner };

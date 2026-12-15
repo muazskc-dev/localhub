@@ -7,13 +7,23 @@ const assert = require('node:assert/strict');
 const http = require('node:http');
 const net = require('node:net');
 const path = require('node:path');
+const fs = require('node:fs');
+const os = require('node:os');
 const { spawn, execFile } = require('node:child_process');
-const { isAlive, listPorts } = require('../src/system');
+const { isAlive, listPorts, snapshot, killTree } = require('../src/system');
 
 const ROOT = path.join(__dirname, '..');
 const CLI = path.join(ROOT, 'bin', 'localhub.js');
 const FIXTURE = path.join(__dirname, 'fixtures', 'server.js');
 const started = new Set();
+
+// Throwaway config dir and a fixture project whose "dev" script starts the fixture server.
+const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'localhub-smoke-'));
+const CONFIG_DIR = path.join(TMP, 'config');
+const APP_DIR = path.join(TMP, 'fixture-app');
+fs.mkdirSync(APP_DIR);
+fs.writeFileSync(path.join(APP_DIR, 'package.json'), JSON.stringify({ name: 'fixture-app', scripts: { dev: `node "${FIXTURE}" tree` } }));
+process.env.LOCALHUB_CONFIG_DIR = CONFIG_DIR;
 
 function freePort() {
   return new Promise((resolve) => {
@@ -24,9 +34,9 @@ function freePort() {
   });
 }
 
-function startFixture(mode) {
+function startFixture(mode, env = {}) {
   return new Promise((resolve, reject) => {
-    const child = spawn(process.execPath, [FIXTURE, ...(mode ? [mode] : [])], { stdio: ['ignore', 'pipe', 'inherit'] });
+    const child = spawn(process.execPath, [FIXTURE, ...(mode ? [mode] : [])], { stdio: ['ignore', 'pipe', 'inherit'], env: { ...process.env, ...env } });
     started.add(child.pid);
     child.once('error', reject);
     child.stdout.once('data', (d) => {
@@ -67,7 +77,7 @@ function cli(args) {
   });
 }
 
-let hubPort, hubPid, token, write;
+let hubPort, hubPid, token, write, post;
 let normal, stuck, tree;
 
 test.before(async () => {
@@ -80,15 +90,45 @@ test.before(async () => {
   const page = await request(hubPort);
   token = /name="localhub-token" content="([0-9a-f]{64})"/.exec(page.body)[1];
   const origin = `http://127.0.0.1:${hubPort}`;
-  write = (body, headers = {}) => request(hubPort, {
-    method: 'POST', path: '/api/kill', body,
+  post = (p, body, headers = {}) => request(hubPort, {
+    method: 'POST', path: p, body,
     headers: { 'Content-Type': 'application/json', Origin: origin, 'X-LocalHub-Token': token, ...headers },
   });
+  write = (body, headers) => post('/api/kill', body, headers);
 });
 
-test.after(() => {
-  for (const pid of started) if (isAlive(pid)) try { process.kill(pid); } catch { /* gone */ }
+// Cleanup stops only processes whose command line points at this test's files, with their
+// children, so a PID that was reused by an unrelated process is never touched.
+test.after(async () => {
+  const { procs } = await snapshot();
+  for (const pid of started) {
+    const cmd = procs.get(pid)?.cmd || '';
+    if (cmd.includes(FIXTURE) || cmd.includes(CLI) || cmd.includes('npm run dev')) await killTree(pid).catch(() => {});
+  }
+  fs.rmSync(TMP, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 });
 });
+
+const json = async (resP) => {
+  const res = await resP;
+  return { status: res.status, ...JSON.parse(res.body || '{}') };
+};
+const getJson = (p) => json(request(hubPort, { path: p }));
+
+// Collects server-sent events until `until(text)` is true.
+function readEvents(query, until, ms = 20000) {
+  return new Promise((resolve, reject) => {
+    const req = http.get({ host: '127.0.0.1', port: hubPort, path: `/api/events${query}`, headers: { Host: `127.0.0.1:${hubPort}` } }, (res) => {
+      if (res.statusCode !== 200) return resolve({ status: res.statusCode, text: '' });
+      let text = '';
+      res.on('data', (c) => {
+        text += c;
+        if (until(text)) { req.destroy(); resolve({ status: 200, text }); }
+      });
+    });
+    req.on('error', () => {});
+    setTimeout(() => { req.destroy(); reject(new Error('no matching event')); }, ms);
+  });
+}
 
 test('binds to 127.0.0.1 only', async () => {
   const own = (await listPorts()).filter((p) => p.pid === hubPid);
@@ -165,4 +205,105 @@ test('CLI: ports --json and kill --yes', async () => {
   const kill = await cli(['kill', String(normal.port), '--yes']);
   assert.equal(kill.code, 0, kill.stderr);
   assert.ok(await waitUntil(() => !isAlive(normal.pid)));
+});
+
+let project, devPort;
+
+test('event stream needs the token', async () => {
+  assert.equal((await readEvents('', () => true)).status, 403);
+});
+
+test('adds a project and reads its scripts and package manager', async () => {
+  assert.equal((await json(post('/api/projects', { path: path.join(TMP, 'missing') }))).status, 400);
+  const res = await json(post('/api/projects', { path: `"${APP_DIR}"` }));
+  assert.equal(res.status, 200, res.error);
+  [project] = res.projects;
+  assert.equal(project.name, 'fixture-app');
+  assert.equal(project.pm, 'npm');
+  assert.ok(project.scripts.dev);
+  assert.ok(fs.existsSync(path.join(CONFIG_DIR, 'config.json')), 'config saved in the override dir');
+  const scan = await json(post('/api/projects/scan', { root: TMP }));
+  assert.deepEqual(scan.found.map((f) => [f.name, f.added]), [['fixture-app', true]]);
+});
+
+test('runs a script, streams its output and detects the real port', async () => {
+  assert.equal((await json(post('/api/run', { id: project.id, script: 'nope' }))).status, 400);
+  const events = readEvents(`?token=${token}`, (t) => /"key":"[^"]+:dev".*childPort/.test(t), 30000);
+  const res = await json(post('/api/run', { id: project.id, script: 'dev' }));
+  assert.equal(res.status, 200, res.error);
+  started.add(res.run.pid);
+  assert.match((await events).text, /event: log/);
+
+  let entry;
+  assert.ok(await waitUntil(async () => {
+    entry = (await getJson('/api/ports')).ports.find((p) => p.source === 'localhub' && p.run.projectId === project.id && p.project?.name === 'fixture-app');
+    return entry;
+  }, 30000), 'running script port not detected');
+  assert.ok(await waitUntil(async () => (await getJson('/api/projects')).projects[0].lastPort));
+  devPort = (await getJson('/api/projects')).projects[0].lastPort;
+  const { lines } = await getJson(`/api/logs?id=${project.id}&script=dev`);
+  assert.ok(lines.some((l) => l.text.includes(String(devPort))), 'port in output');
+  assert.equal((await json(post('/api/run', { id: project.id, script: 'dev' }))).status, 409, 'already running');
+});
+
+test('HTTP health check of the running script', async () => {
+  const r = await getJson(`/api/check?port=${devPort}`);
+  assert.equal(r.ok, true);
+  assert.equal(r.status, 200);
+  assert.equal((await getJson('/api/check?port=abc')).status, 400);
+});
+
+test('labels are stored', async () => {
+  assert.equal((await json(post('/api/labels', { port: devPort, label: 'my api' }))).status, 200);
+  assert.equal((await getJson('/api/ports')).ports.find((p) => p.port === devPort).label, 'my api');
+  assert.equal(JSON.parse(fs.readFileSync(path.join(CONFIG_DIR, 'config.json'), 'utf8')).labels[devPort], 'my api');
+});
+
+test('stop ends the script and every child process', async () => {
+  const tree = (await getJson('/api/ports')).ports.filter((p) => p.run?.projectId === project.id).map((p) => p.pid);
+  assert.equal((await json(post('/api/stop', { id: project.id, script: 'dev' }))).status, 200);
+  assert.ok(await waitUntil(() => tree.every((pid) => !isAlive(pid))), 'a child survived');
+  assert.ok(await waitUntil(async () => !(await getJson('/api/ports')).ports.some((p) => p.port === devPort)), 'port still in use');
+});
+
+test('port conflict: reports the owner, force stops it and starts', async () => {
+  const intruder = await startFixture(undefined, { LOCALHUB_FIXTURE_PORT: String(devPort) });
+  const res = await json(post('/api/run', { id: project.id, script: 'dev' }));
+  assert.equal(res.status, 409);
+  assert.equal(res.conflict.pid, intruder.pid);
+  assert.ok(isAlive(intruder.pid), 'nothing stopped without consent');
+
+  const forced = await json(post('/api/run', { id: project.id, script: 'dev', force: true }));
+  assert.equal(forced.status, 200, forced.error);
+  started.add(forced.run.pid);
+  assert.ok(await waitUntil(() => !isAlive(intruder.pid)));
+  assert.equal((await json(post('/api/projects/remove', { id: project.id }))).status, 409, 'cannot remove while running');
+  assert.equal((await json(post('/api/stop', { id: project.id, script: 'dev' }))).status, 200);
+});
+
+test('network scan refuses public or oversized ranges', async () => {
+  assert.equal((await json(post('/api/scan', { cidr: '8.8.8.0/24' }))).status, 400);
+  assert.equal((await json(post('/api/scan', { cidr: '10.0.0.0/8' }))).status, 400);
+  assert.equal((await json(post('/api/scan', { cidr: '192.168.1.0/24', ports: ['x'] }))).status, 400);
+});
+
+test('shutdown stops every script LocalHub started', async () => {
+  // In-process server: SIGINT handling on Windows cannot be simulated from a test.
+  const { createServer } = require('../src/server');
+  const port = await freePort();
+  const server = createServer({ port, version: 'test' });
+  await new Promise((r) => server.listen(port, '127.0.0.1', r));
+  const headers = { 'Content-Type': 'application/json', Origin: `http://127.0.0.1:${port}` };
+  const page = await request(port);
+  headers['X-LocalHub-Token'] = /content="([0-9a-f]{64})"/.exec(page.body)[1];
+  const { projects } = JSON.parse((await request(port, { path: '/api/projects' })).body);
+  const run = JSON.parse((await request(port, { method: 'POST', path: '/api/run', headers, body: { id: projects[0].id, script: 'dev' } })).body).run;
+  started.add(run.pid);
+  let tree = [];
+  assert.ok(await waitUntil(async () => {
+    tree = JSON.parse((await request(port, { path: '/api/ports' })).body).ports.filter((p) => p.source === 'localhub').map((p) => p.pid);
+    return tree.length >= 2;
+  }, 30000));
+  await server.shutdown();
+  assert.ok(await waitUntil(() => !isAlive(run.pid) && tree.every((pid) => !isAlive(pid))), 'process left behind after shutdown');
 });
