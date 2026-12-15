@@ -1,0 +1,3496 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LocalHub — Developer Workspace</title>
+<!-- PWA Manifest -->
+<link rel="manifest" href="/manifest.json">
+<meta name="theme-color" content="#000000">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="LocalHub">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#000000;
+    --surface:rgba(255,255,255,.045);
+    --surface-strong:rgba(255,255,255,.075);
+    --surface-hover:rgba(255,255,255,.1);
+    --hairline:rgba(255,255,255,.12);
+    --hairline-strong:rgba(255,255,255,.24);
+    --ink-1:#F4F4F3;
+    --ink-2:rgba(244,244,243,.6);
+    --ink-3:rgba(244,244,243,.35);
+    --white-solid:#F1F1EF;
+    --black-solid:#0a0a0a;
+    --r-lg:20px;
+    --r-md:14px;
+    --r-sm:10px;
+    --r-pill:999px;
+    --font-ui:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
+    --font-mono:'JetBrains Mono','Fira Code','Consolas',monospace;
+  }
+
+  *{box-sizing:border-box; margin:0; padding:0;}
+  ::selection{ background:rgba(255,255,255,.22); color:#fff; }
+  ::-webkit-scrollbar{ width:6px; height:6px; }
+  ::-webkit-scrollbar-track{ background:transparent; }
+  ::-webkit-scrollbar-thumb{ background:rgba(255,255,255,.14); border-radius:10px; }
+  ::-webkit-scrollbar-thumb:hover{ background:rgba(255,255,255,.22); }
+
+  html,body{ height:100%; }
+  body{
+    background:var(--bg);
+    color:var(--ink-1);
+    font-family:var(--font-ui);
+    overflow:hidden;
+    -webkit-font-smoothing:antialiased;
+  }
+  em, i.it{ font-style:italic; }
+  a{ color:inherit; text-decoration:none; }
+  button{ font-family:inherit; cursor:pointer; border:none; background:none; color:inherit; }
+  input{ font-family:inherit; color:inherit; border:none; outline:none; background:none; }
+  :focus-visible{ outline:1.5px solid var(--ink-1); outline-offset:2px; border-radius:6px; }
+  button:disabled{ opacity:.4; cursor:not-allowed; }
+
+  /* ambient — monochrome only */
+  .aurora{ position:fixed; inset:0; z-index:0; pointer-events:none; overflow:hidden; }
+  .blob{ position:absolute; border-radius:50%; filter:blur(130px); }
+  .blob-1{ width:560px; height:560px; background:#fff; opacity:.045; top:-220px; left:-160px; }
+  .blob-2{ width:480px; height:480px; background:#fff; opacity:.03; bottom:-200px; right:-140px; }
+
+  /* notifications */
+  .notifications{ position:fixed; top:16px; right:16px; z-index:9999; display:flex; flex-direction:column; gap:8px; pointer-events:none; }
+  .notif{ display:flex; align-items:center; gap:10px; padding:12px 16px; background:var(--surface-strong); border:1px solid var(--hairline-strong); border-radius:12px; box-shadow:0 8px 32px rgba(0,0,0,.3); animation:notif-in .25s ease; pointer-events:auto; max-width:320px; }
+  .notif-icon{ width:20px; height:20px; flex-shrink:0; }
+  .notif-icon.success svg{ color:#4ade80; }
+  .notif-icon.error svg{ color:#f87171; }
+  .notif-icon.warning svg{ color:#fbbf24; }
+  .notif-content{ flex:1; }
+  .notif-title{ font-size:12.5px; font-weight:600; color:var(--ink-1); }
+  .notif-msg{ font-size:11px; color:var(--ink-2); margin-top:2px; }
+  @keyframes notif-in{ from{ opacity:0; transform:translateX(20px); } to{ opacity:1; transform:translateX(0); } }
+  @keyframes notif-out{ from{ opacity:1; transform:translateX(0); } to{ opacity:0; transform:translateX(20px); } }
+
+  .grain{
+    position:fixed; inset:0; z-index:0; pointer-events:none; opacity:.03; mix-blend-mode:overlay;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+
+  /* Global smooth animations */
+  *{ animation: fadeIn 0.3s ease-out; }
+
+  @keyframes fadeIn{
+    from{ opacity:0; transform:translateY(6px); }
+    to{ opacity:1; transform:translateY(0); }
+  }
+  @keyframes slideIn{
+    from{ opacity:0; transform:translateX(-8px); }
+    to{ opacity:1; transform:translateX(0); }
+  }
+  @keyframes popIn{
+    0%{ opacity:0; transform:scale(0.95); }
+    70%{ transform:scale(1.02); }
+    100%{ opacity:1; transform:scale(1); }
+  }
+
+  .glass{
+    position:relative;
+    background:var(--surface);
+    border:1px solid var(--hairline);
+    border-radius:var(--r-lg);
+    box-shadow:0 30px 60px -32px rgba(0,0,0,.85);
+    transition: transform 0.2s cubic-bezier(.25,.46,.45,.94), box-shadow 0.2s ease;
+    will-change: transform;
+    animation: popIn 0.35s ease-out;
+  }
+  .glass:hover{
+    transform: translateY(-2px);
+    box-shadow:0 40px 70px -32px rgba(0,0,0,.9);
+  }
+
+  .app{
+    position:relative; z-index:1;
+    display:grid;
+    grid-template-columns:262px 1fr 300px;
+    height:100vh;
+    gap:16px;
+    padding:16px;
+  }
+
+  /* ---------- pills / tags ---------- */
+  .pill-btn{
+    display:inline-flex; align-items:center; justify-content:center; gap:8px;
+    padding:11px 18px; border-radius:var(--r-pill);
+    font-size:13px; font-weight:600; letter-spacing:.01em;
+    transition:transform .15s ease, background .15s ease, border-color .15s ease, opacity .15s ease;
+  }
+  .pill-btn svg{ width:14px; height:14px; }
+  .pill-btn--solid{ background:var(--white-solid); color:var(--black-solid); }
+  .pill-btn--solid:hover:not(:disabled){ transform:translateY(-1px); background:#fff; }
+  .pill-btn--outline{ background:transparent; border:1px solid var(--hairline-strong); color:var(--ink-1); }
+  .pill-btn--outline:hover{ background:var(--surface); border-color:rgba(255,255,255,.4); }
+  .pill-btn--ghost{ background:var(--surface); border:1px solid var(--hairline); color:var(--ink-1); }
+  .pill-btn--ghost:hover{ background:var(--surface-hover); }
+  .pill-btn--full{ width:100%; }
+
+  .tag-row{ display:flex; gap:8px; flex-wrap:wrap; }
+  .tag{
+    display:inline-flex; align-items:center; gap:6px; padding:5px 11px; border-radius:var(--r-pill);
+    border:1px solid var(--hairline); font-family:var(--font-mono); font-size:10.5px; letter-spacing:.05em;
+    text-transform:uppercase; color:var(--ink-2);
+  }
+  .tag.on{ color:var(--ink-1); border-color:var(--hairline-strong); }
+  .tag .tdot{ width:5px; height:5px; border-radius:50%; background:currentColor; }
+  .tag .tdot.live{ animation:blip 2s ease-in-out infinite; }
+  @keyframes blip{ 0%,100%{ opacity:1;} 50%{ opacity:.25;} }
+
+  .eyebrow{ font-family:var(--font-mono); font-size:10.5px; letter-spacing:.16em; text-transform:uppercase; color:var(--ink-3); }
+
+  /* ---------- SIDEBAR ---------- */
+  .sidebar{ display:flex; flex-direction:column; padding:16px; gap:16px; min-height:0; overflow:hidden; }
+  .brand{ display:flex; align-items:center; gap:10px; }
+  .brand svg{ width:30px; height:30px; flex-shrink:0; }
+  .brand-name{ font-weight:700; font-size:16px; letter-spacing:-.01em; }
+
+  .nav{ display:flex; flex-direction:column; gap:4px; flex:1; }
+  .nav-item{
+    display:flex; align-items:center; gap:11px;
+    padding:10px 12px; border-radius:var(--r-sm);
+    font-size:13.5px; font-weight:500; color:var(--ink-2);
+    background:transparent;
+    transition:background .1s ease, color .1s ease;
+  }
+  .nav-item svg{ width:16px; height:16px; opacity:.7; flex-shrink:0; }
+  .nav-item:hover{ background:var(--surface); color:var(--ink-1); }
+  .nav-item:hover svg{ opacity:1; }
+  .nav-item.active{ background:var(--surface); color:var(--ink-1); border:1px solid var(--hairline); }
+  .nav-item.active svg{ opacity:1; }
+
+  .system{ display:flex; flex-direction:column; gap:10px; padding-top:12px; border-top:1px solid var(--hairline); }
+  .system-eyebrow{ font-family:var(--font-mono); font-size:10px; letter-spacing:.12em; text-transform:uppercase; color:var(--ink-3); margin-bottom:4px; }
+
+  /* ---------- SIDEBAR STATS ---------- */
+  .sidebar-stats{ display:grid; grid-template-columns:repeat(3,1fr); gap:6px; }
+  .stat-mini{
+    display:flex; flex-direction:column; align-items:center; gap:3px;
+    padding:10px 6px; border-radius:10px;
+    background:var(--surface); border:1px solid var(--hairline);
+    transition:all .15s ease;
+  }
+  .stat-mini:hover{ background:var(--surface-hover); border-color:var(--hairline-strong); }
+  .stat-mini .stat-num{
+    font-family:var(--font-mono); font-size:18px; font-weight:700;
+    color:var(--ink-1); line-height:1;
+  }
+  .stat-mini .stat-lbl{
+    font-size:9px; color:var(--ink-3); text-transform:uppercase;
+    letter-spacing:.06em; font-weight:500;
+  }
+  .stat-mini.running .stat-num{ color:#4ade80; }
+  .stat-mini.stopped .stat-num{ color:var(--ink-3); }
+  .stat-mini .stat-icon{ width:14px; height:14px; opacity:.7; }
+  .system-row{ display:flex; flex-direction:column; gap:4px; }
+  .system-row .label-row{ display:flex; justify-content:space-between; font-size:11px; color:var(--ink-2); }
+  .system-row .label-row b{ color:var(--ink-1); font-weight:600; font-family:var(--font-mono); font-size:11px; }
+  .bar{ height:4px; border-radius:6px; background:rgba(255,255,255,.07); overflow:hidden; }
+  .bar-fill{
+    height:100%; border-radius:6px;
+    background:linear-gradient(90deg, rgba(255,255,255,.6) 0%, rgba(255,255,255,.9) 100%);
+    transition:width .4s ease-out;
+    will-change: width;
+  }
+
+  .user-foot{
+    display:flex; align-items:center; gap:12px; padding:12px;
+    border-radius:var(--r-md); border:1px solid var(--hairline); background:var(--surface);
+    cursor:pointer; transition:background .15s ease; margin-top:auto;
+  }
+  .user-foot:hover{ background:var(--surface-hover); }
+  .avatar{
+    width:36px; height:36px; border-radius:50%; flex-shrink:0;
+    background:var(--surface-strong); border:1px solid var(--hairline);
+    display:flex; align-items:center; justify-content:center; font-weight:600; font-size:14px;
+    font-family:var(--font-mono);
+  }
+  .user-meta{ line-height:1.3; flex:1; min-width:0; }
+  .user-meta .name{ font-size:13px; font-weight:600; margin-bottom:2px; }
+  .user-meta .role{ font-size:11px; color:var(--ink-3); }
+  .user-foot > svg{ width:14px; height:14px; color:var(--ink-3); flex-shrink:0; }
+
+  /* ---------- MAIN ---------- */
+  .main{ min-width:0; min-height:0; display:flex; flex-direction:column; gap:14px; overflow-y:auto; padding-right:2px; }
+  .topbar{ display:flex; align-items:center; justify-content:space-between; gap:20px; flex-wrap:wrap; padding:8px 4px; }
+  .topbar .eyebrow{ display:block; margin-bottom:4px; }
+  .topbar h1{ font-family:var(--font-ui); font-weight:400; font-size:27px; letter-spacing:-.01em; }
+  .topbar h1 em{ font-style:italic; font-weight:500; }
+  .topbar p{ color:var(--ink-2); font-size:13px; margin-top:5px; font-family:var(--font-ui); }
+  .topbar-actions{ display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+
+  .lang-switch{ display:flex; align-items:center; position:relative; }
+  .lang-switch > button{
+    display:flex; align-items:center; gap:6px;
+    padding:8px 12px; border-radius:var(--r-pill); font-family:var(--font-mono); font-size:11px; font-weight:600;
+    letter-spacing:.04em; color:var(--ink-2); background:var(--surface); border:1px solid var(--hairline);
+    cursor:pointer; transition:background .15s ease;
+  }
+  .lang-switch > button:hover{ background:var(--surface-hover); }
+  .lang-switch > button svg{ width:12px; height:12px; }
+  #langDropdown{
+    display:none; position:absolute; top:calc(100% + 8px); right:0; min-width:180px;
+    background:var(--bg); border:1px solid var(--hairline); border-radius:var(--r-md);
+    padding:8px; z-index:9999; box-shadow:0 10px 40px rgba(0,0,0,.5);
+  }
+  #langDropdown.show{ display:block !important; }
+  .lang-option{
+    display:flex; align-items:center; gap:8px; width:100%; padding:10px 12px;
+    border:none; background:none; color:var(--ink-2); text-align:left; border-radius:6px;
+    cursor:pointer; font-size:12px; font-family:var(--font-ui); transition:background .1s;
+  }
+  .lang-option:hover{ background:var(--surface); color:var(--ink-1); }
+  .lang-option span{ font-family:var(--font-mono); font-size:10px; color:var(--ink-3); margin-left:auto; }
+
+  .search-box{
+    display:flex; align-items:center; gap:8px; padding:8px 12px;
+    border-radius:var(--r-pill); min-width:200px;
+    background:var(--surface); border:1px solid var(--hairline);
+    box-shadow:0 2px 8px rgba(0,0,0,.3);
+  }
+  .search-box svg{ width:15px; height:15px; color:var(--ink-3); flex-shrink:0; }
+  .search-box input{ flex:1; font-size:13px; background:transparent; color:var(--ink-1); }
+  .search-box input::placeholder{ color:var(--ink-3); }
+  .search-box input:focus{ outline:none; }
+  .search-box kbd{ font-family:var(--font-mono); font-size:10px; color:var(--ink-3); background:rgba(255,255,255,.06); padding:2px 6px; border-radius:5px; border:1px solid var(--hairline); }
+
+  .icon-btn{
+    width:36px; height:36px; border-radius:50%; display:flex; align-items:center; justify-content:center;
+    position:relative; background:var(--surface); border:1px solid var(--hairline);
+    transition:background .15s ease, transform .15s ease, box-shadow .15s ease;
+    flex-shrink:0;
+  }
+  .icon-btn svg{ width:16px; height:16px; color:var(--ink-2); }
+  .icon-btn:hover{
+    background:var(--surface-hover);
+    transform:scale(1.05);
+    box-shadow:0 4px 12px rgba(0,0,0,.4);
+  }
+  .icon-btn svg{ width:16px; height:16px; color:var(--ink-2); }
+  .icon-btn:hover{ background:var(--surface); }
+  .icon-btn .ping{ position:absolute; top:8px; right:9px; width:5px; height:5px; border-radius:50%; background:var(--ink-1); box-shadow:0 0 0 2px #000; }
+  .icon-btn.active{ background:var(--surface-strong); border-color:var(--white-solid); }
+
+  /* hero */
+  .hero{ overflow:hidden; min-height:300px; display:flex; }
+  .hero-content{ display:grid; grid-template-columns:1fr 1.1fr; width:100%; }
+  .hero-left{ padding:26px 26px 22px; display:flex; flex-direction:column; gap:16px; min-width:0; }
+
+  .status-line{ display:flex; align-items:center; gap:7px; font-size:11.5px; font-weight:600; color:var(--ink-2); text-transform:uppercase; letter-spacing:.06em; font-family:var(--font-mono); width:fit-content; }
+  .status-line .dot{ width:7px; height:7px; border-radius:50%; background:var(--ink-1); }
+  .status-line .dot.live{ animation:blip 2s ease-in-out infinite; }
+  .status-line .dot.off{ background:transparent; border:1.5px solid var(--ink-3); }
+
+  .proj-head{ display:flex; align-items:center; gap:14px; }
+  .badge{
+    width:50px; height:50px; border-radius:15px; flex-shrink:0;
+    display:flex; align-items:center; justify-content:center;
+    font-weight:700; font-size:16px; border:1px solid var(--hairline); background:var(--surface-strong);
+    font-family:var(--font-mono); overflow:hidden;
+  }
+  .fw-icon{ width:30px; height:30px; display:flex; align-items:center; justify-content:center; }
+  .fw-icon svg{ width:100%; height:100%; }
+  .badge .fw-icon svg{ color:var(--white-solid); }
+  .proj-name{ font-family:var(--font-ui); font-size:22px; font-weight:500; letter-spacing:-.01em; }
+
+  .proj-url{ display:flex; align-items:center; gap:7px; font-family:var(--font-mono); font-size:12.5px; color:var(--ink-1); width:fit-content; border-bottom:1px solid var(--hairline); padding-bottom:2px; }
+  .proj-url svg{ width:12px; height:12px; opacity:.6; }
+  .proj-url:hover{ border-color:var(--ink-2); }
+  .proj-url.disabled{ color:var(--ink-3); pointer-events:none; border-color:transparent; }
+
+  .hero-actions{ display:flex; gap:8px; margin-top:auto; flex-wrap:wrap; }
+  .btn-icon-square{
+    width:38px; height:38px; border-radius:var(--r-sm); display:flex; align-items:center; justify-content:center;
+    background:var(--surface); border:1px solid var(--hairline);
+    transition:all .2s ease;
+  }
+  .btn-icon-square svg{ width:15px; height:15px; color:var(--ink-2); }
+  .btn-icon-square:hover{ background:var(--surface-hover); transform:scale(1.05); }
+
+  .hero-menu-wrap{ position:relative; }
+  .hero-menu{
+    display:none; position:absolute; right:0; top:calc(100% + 8px);
+    background:var(--bg); border:1px solid var(--hairline); border-radius:12px;
+    padding:6px; min-width:180px; z-index:100; box-shadow:0 12px 40px rgba(0,0,0,.7);
+    animation:popIn 0.2s cubic-bezier(.34,1.56,.64,1);
+  }
+  .hero-menu.show{ display:block; }
+  .hero-menu-item{
+    display:flex; align-items:center; gap:10px; width:100%; padding:10px 12px;
+    border:none; background:transparent; color:var(--ink-2); text-align:left;
+    border-radius:8px; cursor:pointer; font-size:12.5px; font-family:var(--font-ui);
+    transition:all .15s ease;
+  }
+  .hero-menu-item:hover{ background:var(--surface); color:var(--ink-1); transform:translateX(3px); }
+  .hero-menu-item:active{ transform:scale(0.97); }
+  .hero-menu-item svg{ width:15px; height:15px; opacity:.7; }
+  .hero-menu-item.danger:hover{ background:rgba(220,50,50,.12); color:#e55; }
+  .hero-menu-divider{ height:1px; background:var(--hairline); margin:5px 0; }
+
+  /* hero empty state */
+  .hero-empty{ display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px; text-align:center; padding:50px 24px; width:100%; }
+  .hero-empty .ic-circle{ width:56px; height:56px; border-radius:50%; border:1px solid var(--hairline); display:flex; align-items:center; justify-content:center; }
+  .hero-empty .ic-circle svg{ width:22px; height:22px; color:var(--ink-2); }
+  .hero-empty h2{ font-family:var(--font-ui); font-weight:400; font-size:22px; max-width:360px; }
+  .hero-empty h2 em{ font-weight:500; }
+  .hero-empty p{ color:var(--ink-2); font-size:13px; max-width:340px; line-height:1.55; }
+
+  /* preview controls */
+  .preview-controls{ display:flex; align-items:center; justify-content:space-between; padding:0 18px 10px 0; }
+  .res-tabs{ display:flex; gap:4px; }
+  .res-tab{ width:28px; height:28px; border-radius:8px; display:flex; align-items:center; justify-content:center; font-size:11px; background:var(--surface); border:1px solid var(--hairline); color:var(--ink-3); cursor:pointer; transition:all .15s ease; }
+  .res-tab:hover{ background:var(--surface-hover); color:var(--ink-2); }
+  .res-tab.active{ background:var(--surface-strong); border-color:var(--ink-3); color:var(--ink-1); }
+  .preview-btns{ display:flex; gap:4px; }
+  .pv-btn{ width:28px; height:28px; border-radius:8px; display:flex; align-items:center; justify-content:center; background:var(--surface); border:1px solid var(--hairline); cursor:pointer; transition:all .15s ease; }
+  .pv-btn svg{ width:13px; height:13px; color:var(--ink-3); }
+  .pv-btn:hover{ background:var(--surface-hover); }
+  .pv-btn:hover svg{ color:var(--ink-1); }
+
+  /* preview browser mock */
+  .hero-preview-wrap{ position:relative; padding:18px 18px 18px 0; display:flex; }
+  .browser{ flex:1; border-radius:16px; overflow:hidden; border:1px solid var(--hairline); background:#020202; display:flex; flex-direction:column; }
+  .chrome{ display:flex; align-items:center; gap:10px; padding:10px 12px; background:rgba(255,255,255,.025); border-bottom:1px solid var(--hairline); }
+  .chrome-dots{ display:flex; gap:6px; }
+  .chrome-dots span{ width:8px; height:8px; border-radius:50%; background:rgba(255,255,255,.16); }
+  .chrome-url{ flex:1; display:flex; align-items:center; gap:6px; font-family:var(--font-mono); font-size:10.5px; color:var(--ink-2); background:rgba(255,255,255,.04); padding:5px 10px; border-radius:7px; }
+  .chrome-url svg{ width:10px; height:10px; color:var(--ink-3); flex-shrink:0; }
+  .preview-body{ flex:1; min-height:230px; position:relative; overflow:hidden; }
+
+  .preview-site{ height:100%; display:flex; flex-direction:column; }
+  .p-nav{ display:flex; align-items:center; justify-content:space-between; padding:14px 20px; border-bottom:1px solid rgba(255,255,255,.06); }
+  .p-nav .p-logo{ font-weight:700; font-size:12.5px; letter-spacing:.02em; display:flex; align-items:center; gap:7px; color:rgba(255,255,255,.85); }
+  .p-nav .p-logo i{ width:14px; height:14px; border-radius:4px; display:inline-block; background:rgba(255,255,255,.5); }
+  .p-links{ display:flex; gap:16px; font-size:10px; color:rgba(255,255,255,.35); }
+  .p-hero{ flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px; text-align:center; padding:16px 20px 30px; position:relative; }
+  .p-eyebrow{ font-family:var(--font-mono); font-size:9.5px; letter-spacing:.16em; text-transform:uppercase; font-weight:600; color:rgba(255,255,255,.4); }
+  .p-title{ font-family:var(--font-ui); font-size:22px; font-weight:400; letter-spacing:-.01em; max-width:320px; color:rgba(255,255,255,.92); }
+  .p-title em{ font-style:italic; font-weight:500; }
+  .p-sub{ font-size:11px; color:rgba(255,255,255,.4); max-width:260px; }
+  .p-cta{ margin-top:6px; padding:8px 18px; border-radius:999px; font-size:11px; font-weight:700; color:#0a0a0a; background:rgba(255,255,255,.85); }
+  .p-wave{ position:absolute; inset:auto 0 0 0; height:55%; opacity:.14; }
+
+  .preview-api{ height:100%; padding:16px 18px; font-family:var(--font-mono); font-size:11.5px; line-height:1.7; overflow:auto; }
+  .preview-api .k{ color:rgba(255,255,255,.55); }
+  .preview-api .s{ color:rgba(255,255,255,.9); }
+  .preview-api .c{ color:var(--ink-3); }
+
+  .preview-stopped, .preview-noproj{ height:100%; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px; color:var(--ink-3); }
+  .preview-stopped svg, .preview-noproj svg{ width:30px; height:30px; opacity:.5; }
+  .preview-stopped span, .preview-noproj span{ font-size:12px; }
+
+  /* console */
+  .console{ display:flex; flex-direction:column; overflow:hidden; }
+  .console-tabs{ display:flex; align-items:center; gap:4px; padding:10px 12px; border-bottom:1px solid var(--hairline); }
+  .tab{ display:flex; align-items:center; gap:7px; font-size:12px; font-weight:600; color:var(--ink-2); padding:7px 12px; border-radius:9px; }
+  .tab svg{ width:13px; height:13px; }
+  .tab.active{ background:var(--surface-strong); color:var(--ink-1); border:1px solid var(--hairline); }
+  .tab:hover:not(.active){ color:var(--ink-1); }
+  .console-actions{ margin-left:auto; display:flex; align-items:center; gap:6px; }
+  .console-actions button{ font-size:11px; font-weight:600; color:var(--ink-2); padding:6px 11px; border-radius:8px; }
+  .console-actions button:hover{ background:var(--surface); color:var(--ink-1); }
+  .console-actions .sq{ width:28px; height:28px; padding:0; display:flex; align-items:center; justify-content:center; }
+  .console-actions svg{ width:12px; height:12px; }
+
+  .console-body{ display:none; height:190px; overflow-y:auto; padding:12px 16px; font-family:var(--font-mono); font-size:11.5px; line-height:1.85; }
+  .console-body.show{ display:block; }
+  .log-line{ display:flex; gap:10px; white-space:pre-wrap; word-break:break-word; }
+  .log-time{ color:var(--ink-3); flex-shrink:0; }
+  .tag-info{ color:rgba(255,255,255,.55); }
+  .tag-ok{ color:var(--ink-1); }
+  .tag-warn{ color:rgba(255,255,255,.7); }
+  .tag-err{ color:rgba(255,255,255,.9); }
+  .log-empty{ color:var(--ink-3); display:flex; flex-direction:column; align-items:center; justify-content:center; height:100%; gap:6px; font-family:var(--font-ui); font-size:12.5px; text-align:center; }
+
+  .ready-panel{ display:none; height:190px; padding:16px 18px; }
+  .ready-panel.show{ display:flex; flex-direction:column; gap:10px; justify-content:center; }
+  .ready-row{ display:flex; align-items:center; gap:12px; font-size:12.5px; }
+  .ready-row .l{ font-family:var(--font-mono); font-size:10px; letter-spacing:.08em; text-transform:uppercase; color:var(--ink-3); width:110px; flex-shrink:0; }
+  .ready-row .v{ font-family:var(--font-mono); color:var(--ink-1); }
+  .ready-note{ margin-top:4px; font-size:11.5px; color:var(--ink-3); }
+
+  .term-view, .status-view{ display:none; height:190px; padding:0; font-family:var(--font-mono); font-size:12px; flex-direction:column; }
+  .term-view.show, .status-view.show{ display:flex; }
+  .term-toolbar{ display:flex; align-items:center; justify-content:space-between; padding:8px 14px; border-bottom:1px solid var(--hairline); background:rgba(255,255,255,.02); }
+  .term-toolbar-title{ font-size:11px; font-weight:600; color:var(--ink-2); font-family:var(--font-mono); letter-spacing:.03em; }
+  .term-toolbar-actions{ display:flex; gap:4px; }
+  .term-tool-btn{ width:26px; height:26px; border-radius:6px; display:flex; align-items:center; justify-content:center; background:transparent; border:none; cursor:pointer; transition:background .15s; }
+  .term-tool-btn svg{ width:13px; height:13px; color:var(--ink-3); }
+  .term-tool-btn:hover{ background:var(--surface); }
+  .term-tool-btn:hover svg{ color:var(--ink-1); }
+  .term-output{ flex:1; overflow-y:auto; padding:10px 14px; line-height:1.7; color:var(--ink-2); }
+  .term-output .t-line{ white-space:pre-wrap; word-break:break-word; }
+  .term-output .t-line.t-cmd{ color:var(--ink-1); font-weight:500; }
+  .term-output .t-line.t-out{ color:var(--ink-2); }
+  .term-output .t-line.t-err{ color:rgba(220,120,120,.9); }
+  .term-output .t-line.t-ok{ color:rgba(120,200,120,.9); }
+  .term-input-row{ display:flex; align-items:center; gap:8px; padding:8px 14px; border-top:1px solid var(--hairline); background:rgba(255,255,255,.02); }
+  .term-prompt-prefix{ color:var(--ink-1); font-weight:600; font-family:var(--font-mono); font-size:12px; flex-shrink:0; }
+  .term-input{ flex:1; background:transparent; border:none; outline:none; color:var(--ink-1); font-family:var(--font-mono); font-size:12px; }
+  .term-input::placeholder{ color:var(--ink-3); }
+
+  .status-view.show{ display:grid; grid-template-columns:repeat(4,1fr); gap:10px; align-content:start; }
+  .stat-card{ border:1px solid var(--hairline); border-radius:12px; padding:12px; background:rgba(255,255,255,.025); }
+  .stat-card .l{ font-size:10px; color:var(--ink-3); text-transform:uppercase; letter-spacing:.06em; font-weight:700; font-family:var(--font-mono); }
+  .stat-card .v{ font-size:16px; font-weight:600; margin-top:6px; font-family:var(--font-mono); }
+
+  /* bottom bar */
+  .bottombar{ display:flex; align-items:center; gap:6px; padding:14px 18px; flex-wrap:wrap; }
+  .toggle-item{ display:flex; align-items:center; gap:12px; padding:6px 14px 6px 4px; flex:1; min-width:200px; }
+  .toggle-item .ic{ width:34px; height:34px; border-radius:10px; display:flex; align-items:center; justify-content:center; flex-shrink:0; border:1px solid var(--hairline); background:var(--surface); }
+  .toggle-item .ic svg{ width:15px; height:15px; color:var(--ink-2); }
+  .toggle-item .tt{ font-size:12.5px; font-weight:600; }
+  .toggle-item .sub{ font-size:11px; color:var(--ink-3); margin-top:1px; }
+  .toggle-item.link{ cursor:pointer; }
+  .toggle-item.link:hover{ background:var(--surface); border-radius:12px; }
+  .toggle-item .chev{ margin-left:auto; width:14px; height:14px; color:var(--ink-3); }
+  .sep{ width:1px; align-self:stretch; background:var(--hairline); margin:0 6px; }
+
+  .switch{ margin-left:auto; position:relative; width:38px; height:22px; flex-shrink:0; }
+  .switch input{ opacity:0; width:0; height:0; position:absolute; }
+  .switch .track{ position:absolute; inset:0; background:rgba(255,255,255,.09); border-radius:20px; transition:background .2s ease; border:1px solid var(--hairline); }
+  .switch .thumb{ position:absolute; top:2px; left:2px; width:16px; height:16px; border-radius:50%; background:var(--white-solid); transition:transform .2s ease, background .2s ease; }
+  .switch input:checked + .track{ background:var(--white-solid); border-color:transparent; }
+  .switch input:checked + .track .thumb{ transform:translateX(16px); background:var(--black-solid); }
+
+  /* rightbar */
+  .rightbar{ display:flex; flex-direction:column; min-height:0; padding:16px; gap:12px; }
+  .rightbar-head{ display:flex; align-items:center; justify-content:space-between; padding:2px 4px; }
+  .rightbar-head h2{ font-family:var(--font-ui); font-size:15px; font-weight:500; }
+  .rightbar-head .rb-actions{ display:flex; gap:4px; }
+  .rightbar-head button{ width:27px; height:27px; border-radius:8px; display:flex; align-items:center; justify-content:center; color:var(--ink-3); }
+  .rightbar-head button:hover{ background:var(--surface); color:var(--ink-1); }
+  .rightbar-head button svg{ width:13px; height:13px; }
+  .rightbar-head button.spin svg{ animation:spin .6s linear; }
+  @keyframes spin{ to{ transform:rotate(360deg); } }
+  .spin-icon{ animation:spin .8s linear infinite; width:14px; height:14px; }
+
+  .proj-list{ flex:1; overflow-y:auto; display:flex; flex-direction:column; gap:8px; padding:2px; }
+  .proj-card{
+    display:flex; align-items:center; gap:11px; padding:10px; border-radius:14px;
+    border:1px solid transparent; cursor:pointer;
+    transition:background .2s ease, border-color .2s ease, transform .15s ease, box-shadow .2s ease;
+    animation: slideIn 0.25s ease-out;
+  }
+  .proj-card:hover{ background:var(--surface); transform:translateX(2px); }
+  .proj-card.active{ background:var(--surface-strong); border-color:var(--hairline-strong); box-shadow:0 2px 12px rgba(0,0,0,.3); }
+  .proj-card .badge{ width:36px; height:36px; border-radius:11px; font-size:13px; transition:transform .2s ease; }
+  .proj-card:hover .badge{ transform:scale(1.05); }
+  .proj-card-info{ flex:1; min-width:0; }
+  .proj-card-info .n{ font-size:12.5px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .proj-card-info .m{ display:flex; align-items:center; gap:5px; font-size:10.5px; color:var(--ink-3); margin-top:2px; font-family:var(--font-mono); transition:color .15s; }
+  .proj-card-info .m .rdot{ width:6px; height:6px; border-radius:50%; border:1.5px solid var(--ink-3); transition:all .2s ease; }
+  .proj-card-info .m.running .rdot{ background:#4ade80; border-color:#4ade80; box-shadow:0 0 6px #4ade80; animation:rdot-pulse 2s ease-in-out infinite; }
+  .proj-card-info .m.running{ color:#4ade80; }
+  @keyframes rdot-pulse{ 0%,100%{ opacity:1; transform:scale(1); } 50%{ opacity:.6; transform:scale(.85); } }
+  .proj-card-info .port{ margin-left:auto; }
+  .run-toggle{
+    width:29px; height:29px; border-radius:9px; display:flex; align-items:center; justify-content:center;
+    flex-shrink:0; background:var(--surface); border:1px solid var(--hairline);
+    transition:all .2s cubic-bezier(.25,.46,.45,.94);
+  }
+  .run-toggle svg{ width:11px; height:11px; color:var(--ink-2); transition:transform .2s ease; }
+  .run-toggle.is-running{ background:var(--white-solid); border-color:transparent; transform:scale(1); }
+  .run-toggle.is-running svg{ color:var(--black-solid); }
+  .run-toggle:hover{ background:var(--surface-hover); transform:scale(1.08); }
+  .run-toggle:active{ transform:scale(0.95); }
+
+  /* Three dot menu */
+  .card-actions{ position:relative; }
+  .card-menu-btn{
+    width:24px; height:24px; border-radius:6px; display:flex; align-items:center; justify-content:center;
+    background:transparent; border:none; cursor:pointer; opacity:0;
+    transition:opacity .2s, background .15s, transform .15s;
+  }
+  .proj-card:hover .card-menu-btn{ opacity:1; }
+  .card-menu-btn:hover{ background:var(--surface); transform:scale(1.1); }
+  .card-menu-btn:active{ transform:scale(0.9); }
+  .card-menu-btn svg{ width:14px; height:14px; color:var(--ink-2); }
+  .card-menu{
+    display:none; position:absolute; right:0; top:calc(100% + 6px);
+    background:var(--bg); border:1px solid var(--hairline); border-radius:12px;
+    padding:6px; min-width:160px; z-index:50; box-shadow:0 12px 40px rgba(0,0,0,.7);
+    animation: popIn 0.2s cubic-bezier(.34,1.56,.64,1);
+  }
+  .card-menu.show{ display:block; }
+  .card-menu-item{
+    display:flex; align-items:center; gap:8px; width:100%; padding:9px 11px;
+    border:none; background:transparent; color:var(--ink-2); text-align:left;
+    border-radius:8px; cursor:pointer; font-size:12px; font-family:var(--font-ui);
+    transition:background .15s ease, color .15s ease, transform .1s ease;
+  }
+  .card-menu-item:hover{ background:var(--surface); color:var(--ink-1); transform:translateX(3px); }
+  .card-menu-item:active{ transform:scale(0.97); }
+  .card-menu-item svg{ width:14px; height:14px; opacity:.8; }
+  .card-menu-item.danger:hover{ background:rgba(220,50,50,.15); color:#e44; }
+  .card-menu-divider{ height:1px; background:var(--hairline); margin:4px 0; }
+
+  /* context menu */
+  .ctx-menu{ position:fixed; z-index:9999; min-width:180px; background:var(--surface-strong); border:1px solid var(--hairline-strong); border-radius:12px; padding:6px; box-shadow:0 8px 32px rgba(0,0,0,.4); animation:ctx-in .12s ease; }
+  @keyframes ctx-in{ from{ opacity:0; transform:scale(.95); } to{ opacity:1; transform:scale(1); } }
+  .ctx-item{ display:block; width:100%; padding:8px 12px; text-align:left; font-size:12.5px; color:var(--ink-1); background:none; border:none; border-radius:8px; cursor:pointer; transition:all .1s ease; }
+  .ctx-item:hover{ background:var(--surface-hover); }
+  .ctx-item.danger{ color:#e44; }
+  .ctx-item.danger:hover{ background:rgba(220,50,50,.15); }
+  .ctx-divider{ height:1px; background:var(--hairline); margin:5px 0; }
+
+  .view-all{ display:flex; align-items:center; justify-content:center; gap:8px; padding:11px; border-radius:13px; font-size:12px; font-weight:600; color:var(--ink-2); border:1px solid var(--hairline); background:var(--surface); }
+  .view-all svg{ width:13px; height:13px; }
+  .view-all:hover{ color:var(--ink-1); background:var(--surface-hover); }
+
+  .empty-search{ text-align:center; padding:30px 10px; color:var(--ink-3); font-size:12px; }
+
+  .rb-empty{ flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; gap:12px; padding:20px 12px; }
+  .rb-empty .ic-circle{ width:44px; height:44px; border-radius:50%; border:1px solid var(--hairline); display:flex; align-items:center; justify-content:center; }
+  .rb-empty .ic-circle svg{ width:18px; height:18px; color:var(--ink-3); }
+  .rb-empty h3{ font-family:var(--font-ui); font-size:14.5px; font-weight:500; }
+  .rb-empty p{ font-size:11.5px; color:var(--ink-3); max-width:190px; line-height:1.5; }
+
+  /* modal */
+  .modal-overlay{ display:none; position:fixed; inset:0; z-index:60; align-items:center; justify-content:center; background:rgba(0,0,0,.85); backdrop-filter:blur(12px) saturate(150%); -webkit-backdrop-filter:blur(12px) saturate(150%); padding:20px; }
+  .modal-overlay.show{ display:flex; animation: fadeIn 0.2s ease-out; }
+  .modal{
+    width:min(430px,100%); padding:26px; display:flex; flex-direction:column; gap:16px;
+    animation: popIn 0.3s cubic-bezier(.34,1.56,.64,1);
+  }
+  .modal-head{ display:flex; align-items:center; justify-content:space-between; }
+  .modal-close{
+    width:28px; height:28px; border-radius:50%; display:flex; align-items:center; justify-content:center;
+    border:1px solid var(--hairline); color:var(--ink-2); background:transparent;
+    transition:all .2s ease;
+  }
+  .modal-close:hover{ background:var(--surface); transform:rotate(90deg); }
+  .modal-close svg{ width:13px; height:13px; }
+  .modal-title{ font-family:var(--font-ui); font-size:23px; font-weight:400; margin-top:-4px; }
+  .modal-title em{ font-weight:500; }
+  .field-label{ font-family:var(--font-mono); font-size:10px; letter-spacing:.08em; text-transform:uppercase; color:var(--ink-3); display:block; margin-bottom:7px; }
+  .field-input{
+    width:100%; padding:12px 14px; border-radius:var(--r-md); border:1px solid var(--hairline);
+    background:var(--surface); font-size:13.5px; color:var(--ink-1);
+    transition:border-color .2s ease, box-shadow .2s ease;
+  }
+  .field-input::placeholder{ color:var(--ink-3); }
+  .field-input:focus{ border-color:var(--white-solid); box-shadow:0 0 0 3px rgba(255,255,255,.1); outline:none; }
+  .field-group{ display:flex; flex-direction:column; }
+  .chip-row{ display:flex; flex-wrap:wrap; gap:7px; }
+  .chip{
+    padding:8px 14px; border-radius:var(--r-pill); border:1px solid var(--hairline);
+    font-family:var(--font-mono); font-size:11px; letter-spacing:.02em; color:var(--ink-2); background:var(--surface);
+    transition:all .2s ease;
+  }
+  .chip:hover{ background:var(--surface-hover); transform:translateY(-1px); }
+  .chip.active{ background:var(--white-solid); color:var(--black-solid); border-color:transparent; transform:scale(1.02); }
+  .chip:active{ transform:scale(0.97); }
+  .modal-actions{ display:flex; gap:10px; margin-top:6px; }
+  .modal-actions .pill-btn{ flex:1; }
+
+  /* Settings modal */
+  .settings-modal{ width:min(520px,100%); max-height:85vh; }
+  .settings-content{ display:flex; flex-direction:column; gap:0; overflow-y:auto; max-height:calc(85vh - 140px); padding-right:4px; }
+  .settings-section{ padding:16px 0; border-bottom:1px solid var(--hairline); }
+  .settings-section:last-child{ border-bottom:none; }
+  .settings-section-title{ font-family:var(--font-ui); font-size:13px; font-weight:600; color:var(--ink-2); margin-bottom:12px; letter-spacing:.01em; }
+  .settings-row{ display:flex; align-items:center; justify-content:space-between; gap:16px; padding:10px 0; }
+  .settings-label{ display:flex; flex-direction:column; gap:2px; flex:1; min-width:0; }
+  .settings-label span{ font-size:13px; font-weight:500; color:var(--ink-1); }
+  .settings-label small{ font-size:11px; color:var(--ink-3); }
+  .settings-select{
+    padding:8px 12px; border-radius:var(--r-sm); border:1px solid var(--hairline);
+    background:var(--surface); color:var(--ink-1); font-size:12px; font-family:var(--font-ui);
+    cursor:pointer; min-width:140px; appearance:auto;
+    transition:border-color .2s;
+  }
+  .settings-select:focus{ border-color:var(--white-solid); outline:none; }
+  .settings-input{
+    padding:8px 12px; border-radius:var(--r-sm); border:1px solid var(--hairline);
+    background:var(--surface); color:var(--ink-1); font-size:12px; font-family:var(--font-mono);
+    min-width:140px; transition:border-color .2s;
+  }
+  .settings-input:focus{ border-color:var(--white-solid); outline:none; }
+  .toggle{ position:relative; width:38px; height:22px; flex-shrink:0; cursor:pointer; }
+  .toggle input{ opacity:0; width:0; height:0; position:absolute; }
+  .toggle-slider{
+    position:absolute; inset:0; background:rgba(255,255,255,.09); border-radius:20px;
+    transition:background .2s ease; border:1px solid var(--hairline);
+  }
+  .toggle-slider::before{
+    content:''; position:absolute; top:2px; left:2px; width:16px; height:16px;
+    border-radius:50%; background:var(--white-solid); transition:transform .2s ease, background .2s ease;
+  }
+  .toggle input:checked + .toggle-slider{ background:var(--white-solid); border-color:transparent; }
+  .toggle input:checked + .toggle-slider::before{ transform:translateX(16px); background:var(--black-solid); }
+  .pill-btn--outline.danger{ color:rgba(220,80,80,.9); border-color:rgba(220,80,80,.3); }
+  .pill-btn--outline.danger:hover{ background:rgba(220,80,80,.1); border-color:rgba(220,80,80,.5); }
+
+  /* Compact view */
+  .compact-view .proj-card{ padding:7px 8px; }
+  .compact-view .proj-card .badge{ width:30px; height:30px; font-size:11px; border-radius:9px; }
+  .compact-view .proj-card-info .n{ font-size:11.5px; }
+  .compact-view .proj-card-info .m{ font-size:10px; }
+  .compact-view .run-toggle{ width:26px; height:26px; }
+
+  /* Developer features */
+  .git-branch{ font-size:10px; color:var(--ink-3); font-family:var(--font-mono); margin-left:6px; opacity:.8; }
+  .proj-card-info .m.running .git-branch{ color:var(--ink-2); }
+  .dev-modal{ width:min(480px,100%); }
+  .dev-modal .modal-title{ font-size:20px; }
+  .dev-scripts-list{ display:flex; flex-direction:column; gap:6px; max-height:300px; overflow-y:auto; }
+  .dev-script-item{ display:flex; align-items:center; gap:10px; padding:10px 12px; border-radius:var(--r-sm); border:1px solid var(--hairline); background:var(--surface); cursor:pointer; transition:all .15s; }
+  .dev-script-item:hover{ background:var(--surface-hover); border-color:var(--hairline-strong); transform:translateX(2px); }
+  .dev-script-name{ font-family:var(--font-mono); font-size:12px; font-weight:600; color:var(--ink-1); min-width:80px; }
+  .dev-script-cmd{ font-family:var(--font-mono); font-size:11px; color:var(--ink-3); flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .dev-script-run{ padding:4px 10px; border-radius:var(--r-pill); font-size:10px; font-weight:600; background:var(--white-solid); color:var(--black-solid); border:none; cursor:pointer; flex-shrink:0; }
+  .dev-script-run:hover{ background:#fff; }
+  .dev-empty{text-align:center;padding:30px;color:var(--ink-3);font-size:12px;}
+  .env-grid{ display:flex; flex-direction:column; gap:6px; max-height:300px; overflow-y:auto; }
+  .env-row{ display:flex; gap:8px; align-items:center; }
+  .env-row input{ flex:1; padding:8px 10px; border-radius:var(--r-sm); border:1px solid var(--hairline); background:var(--surface); color:var(--ink-1); font-family:var(--font-mono); font-size:11px; }
+  .env-row input:focus{ border-color:var(--white-solid); outline:none; }
+  .env-row input.env-key{ max-width:140px; }
+  .env-del{ width:28px; height:28px; border-radius:6px; display:flex; align-items:center; justify-content:center; background:transparent; border:1px solid var(--hairline); cursor:pointer; flex-shrink:0; }
+  .env-del svg{ width:12px; height:12px; color:var(--ink-3); }
+  .env-del:hover{ background:rgba(220,50,50,.1); border-color:rgba(220,50,50,.3); }
+  .env-del:hover svg{ color:#e55; }
+  .port-status{ display:flex; align-items:center; gap:8px; padding:12px; border-radius:var(--r-sm); border:1px solid var(--hairline); margin-top:8px; }
+  .port-status-dot{ width:8px; height:8px; border-radius:50%; flex-shrink:0; }
+  .port-status-dot.free{ background:rgba(100,200,100,.9); }
+  .port-status-dot.used{ background:rgba(220,80,80,.9); }
+  .port-status-dot{ background:var(--ink-3); }
+  .port-free{ border-color:rgba(100,200,100,.3); }
+  .port-used{ border-color:rgba(220,80,80,.3); }
+  .port-status-text{ font-size:12px; color:var(--ink-2); }
+
+  @media (prefers-reduced-motion:reduce){
+    .status-line .dot.live, .tdot.live, .caret, .spin svg{ animation:none !important; }
+  }
+
+  @media (max-width:1180px){
+    .app{ grid-template-columns:230px 1fr 260px; }
+    .hero-content{ grid-template-columns:1fr; }
+    .hero-preview-wrap{ padding:0 18px 18px; }
+  }
+  @media (max-width:880px){
+    .app{ grid-template-columns:1fr; grid-template-rows:auto auto 1fr; height:auto; min-height:100vh; overflow-y:auto; }
+    .sidebar{ flex-direction:row; flex-wrap:wrap; align-items:center; }
+    .nav{ flex-direction:row; flex-wrap:wrap; }
+    .system{ display:none; }
+    .rightbar{ order:3; }
+    body{ overflow-y:auto; }
+  }
+</style>
+</head>
+<body>
+
+<!-- Notifications -->
+<div id="notifications" class="notifications"></div>
+
+<div class="aurora"><div class="blob blob-1"></div><div class="blob blob-2"></div></div>
+<div class="grain"></div>
+
+<div class="app">
+
+  <!-- ===== SIDEBAR ===== -->
+  <aside class="sidebar glass">
+    <div class="brand">
+      <svg viewBox="0 0 28 28" fill="none">
+        <rect x="1.5" y="1.5" width="25" height="25" rx="8" stroke="var(--ink-1)" stroke-width="1.4"/>
+        <rect x="10" y="10" width="8" height="8" rx="2" stroke="var(--ink-1)" stroke-width="1.4" transform="rotate(45 14 14)"/>
+      </svg>
+      <span class="brand-name">LocalHub</span>
+    </div>
+
+    <button class="pill-btn pill-btn--solid pill-btn--full" id="newProjectBtn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+      <span data-i18n="new_project">New Project</span>
+    </button>
+
+    <nav class="nav">
+      <a class="nav-item active" data-nav="dashboard">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11.5 12 4l9 7.5"/><path d="M5 10v9h5v-6h4v6h5v-9"/></svg>
+        <span data-i18n="nav_dashboard">Dashboard</span>
+      </a>
+      <a class="nav-item" data-nav="projects">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></svg>
+        <span data-i18n="nav_projects">Projects</span>
+      </a>
+      <a class="nav-item" data-nav="favorites">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2.5 15.1 9 22 9.9 17 14.6 18.3 21.5 12 18.1 5.7 21.5 7 14.6 2 9.9 8.9 9"/></svg>
+        <span data-i18n="nav_favorites">Favorites</span>
+      </a>
+      <a class="nav-item" data-nav="recent">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>
+        <span data-i18n="nav_recent">Recent</span>
+      </a>
+      <a class="nav-item" data-nav="settings" id="settingsNav">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg>
+        <span data-i18n="nav_settings">Settings</span>
+      </a>
+    </nav>
+
+    <!-- Dashboard Stats -->
+    <div class="sidebar-stats" id="sidebarStats">
+      <div class="stat-mini">
+        <span class="stat-num" id="statTotal">0</span>
+        <span class="stat-lbl">Projects</span>
+      </div>
+      <div class="stat-mini running">
+        <span class="stat-num" id="statRunning">0</span>
+        <span class="stat-lbl">Running</span>
+      </div>
+      <div class="stat-mini stopped">
+        <span class="stat-num" id="statStopped">0</span>
+        <span class="stat-lbl">Stopped</span>
+      </div>
+    </div>
+
+    <div class="system">
+      <div class="system-eyebrow" data-i18n="system_title">SYSTEM</div>
+      <div class="system-row">
+        <div class="label-row"><span>CPU</span><b id="cpuVal">--%</b></div>
+        <div class="bar"><div class="bar-fill" id="cpuBar" style="width:0%"></div></div>
+      </div>
+      <div class="system-row">
+        <div class="label-row"><span>RAM</span><b id="ramVal">-- / -- GB</b></div>
+        <div class="bar"><div class="bar-fill" id="ramBar" style="width:0%"></div></div>
+      </div>
+      <div class="system-row">
+        <div class="label-row"><span>Disk</span><b id="diskVal">-- / -- GB</b></div>
+        <div class="bar"><div class="bar-fill" id="diskBar" style="width:0%"></div></div>
+      </div>
+    </div>
+
+    <div class="user-foot">
+      <div class="avatar">Z</div>
+      <div class="user-meta">
+        <div class="name">Zentra</div>
+        <div class="role" data-i18n="user_role">Developer</div>
+      </div>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="9 6 15 12 9 18"/></svg>
+    </div>
+  </aside>
+
+  <!-- ===== MAIN ===== -->
+  <main class="main">
+    <div class="topbar">
+      <div>
+        <span class="eyebrow">LOCALHUB // DASHBOARD</span>
+        <h1 data-i18n-html="greeting"></h1>
+        <p data-i18n="subtitle">Run your local projects with ease.</p>
+      </div>
+      <div class="topbar-actions">
+        <div class="lang-switch">
+          <button id="langBtn">
+            <span id="langCurrent">TR</span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+          </button>
+          <div id="langDropdown"></div>
+        </div>
+        <div class="search-box glass">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.4" y2="16.4"/></svg>
+          <input id="searchInput" data-i18n-ph="search_ph" placeholder="Search projects...">
+          <kbd>⌘K</kbd>
+        </div>
+        <button class="icon-btn glass" id="themeBtn" data-i18n-title="theme_title" title="Toggle true black">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/></svg>
+        </button>
+        <button class="icon-btn glass" data-i18n-title="notif_title" title="Notifications">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg>
+          <span class="ping"></span>
+        </button>
+      </div>
+    </div>
+
+    <!-- HERO -->
+    <section class="hero glass">
+      <div class="hero-empty" id="heroEmpty">
+        <div class="ic-circle">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/><line x1="12" y1="10.5" x2="12" y2="15.5"/><line x1="9.5" y1="13" x2="14.5" y2="13"/></svg>
+        </div>
+        <h2 data-i18n-html="hero_empty_title"></h2>
+        <p data-i18n="hero_empty_sub">Point LocalHub to a folder and it detects the framework, port and run command automatically.</p>
+        <button class="pill-btn pill-btn--solid" id="heroEmptyBtn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          <span data-i18n="add_project_btn">Add Project</span>
+        </button>
+      </div>
+
+      <div class="hero-content" id="heroContent" style="display:none">
+        <div class="hero-left">
+          <span class="status-line" id="heroStatusLine"><span class="dot"></span> <span id="heroStatusText">Active Project</span></span>
+
+          <div class="proj-head">
+            <div class="badge" id="heroBadge"></div>
+            <div>
+              <div class="proj-name" id="heroName"></div>
+              <div class="tag-row" id="heroTags" style="margin-top:6px;"></div>
+            </div>
+          </div>
+
+          <a class="proj-url" id="heroUrl" target="_blank" rel="noopener">
+            <span id="heroUrlText"></span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3h7v7"/><path d="M10 14 21 3"/><path d="M20 13.5V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h5.5"/></svg>
+          </a>
+
+          <div class="hero-actions">
+            <button class="pill-btn" id="heroActionBtn"></button>
+            <div class="hero-menu-wrap">
+              <button class="btn-icon-square" id="heroMoreBtn" title="More">
+                <svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>
+              </button>
+              <div class="hero-menu" id="heroMenu">
+                <button class="hero-menu-item" data-action="open">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+                  <span>Open in Explorer</span>
+                </button>
+                <button class="hero-menu-item" data-action="terminal">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
+                  <span>Open Terminal</span>
+                </button>
+                <button class="hero-menu-item" data-action="copy">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                  <span>Copy Path</span>
+                </button>
+                <div class="hero-menu-divider"></div>
+                <button class="hero-menu-item danger" data-action="delete">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+                  <span>Delete Project</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Preview Controls -->
+        <div class="preview-controls">
+          <div class="res-tabs">
+            <button class="res-tab active" data-w="100%" title="Desktop">⬜</button>
+            <button class="res-tab" data-w="768px" title="Tablet">▣</button>
+            <button class="res-tab" data-w="375px" title="Mobile">▢</button>
+          </div>
+          <div class="preview-btns">
+            <button class="pv-btn" id="reloadPreview" title="Reload">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+            </button>
+            <button class="pv-btn" id="openPreviewBrowser" title="Open in browser">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+            </button>
+            <button class="pv-btn" id="fullscreenPreview" title="Fullscreen">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>
+            </button>
+          </div>
+        </div>
+
+        <div class="hero-preview-wrap">
+          <div class="browser">
+            <div class="chrome">
+              <div class="chrome-dots"><span></span><span></span><span></span></div>
+              <div class="chrome-url">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
+                <span id="chromeUrlText">localhost</span>
+              </div>
+            </div>
+            <div class="preview-body" id="previewBody"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- CONSOLE -->
+    <section class="console glass">
+      <div class="console-tabs">
+        <button class="tab active" data-tab="logs">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
+          <span data-i18n="tab_logs">Logs</span>
+        </button>
+        <button class="tab" data-tab="term">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M8 9l3 3-3 3"/></svg>
+          <span data-i18n="tab_term">Terminal</span>
+        </button>
+        <button class="tab" data-tab="status">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+          <span data-i18n="tab_status">Status</span>
+        </button>
+        <div class="console-actions">
+          <button id="clearLogsBtn" data-i18n="clear">Clear</button>
+          <button class="sq" id="pauseBtn" data-i18n-title="pause_title" title="Pause auto-scroll">
+            <svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <div class="console-body show" id="logsView"></div>
+      <div class="ready-panel" id="readyPanel"></div>
+
+      <div class="term-view" id="termView">
+        <div class="term-toolbar">
+          <span class="term-toolbar-title" id="termTitle">Terminal</span>
+          <div class="term-toolbar-actions">
+            <button class="term-tool-btn" id="termResetBtn" title="Reset Terminal">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 12a9 9 0 0115.4-6.4L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 01-15.4 6.4L3 16"/><path d="M3 21v-5h5"/></svg>
+            </button>
+            <button class="term-tool-btn" id="termClearBtn" title="Clear Terminal">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+            </button>
+          </div>
+        </div>
+        <div class="term-output" id="termOutput"></div>
+        <div class="term-input-row">
+          <span class="term-prompt-prefix" id="termPromptPrefix">$</span>
+          <input class="term-input" id="termInput" placeholder="Type command..." autocomplete="off" spellcheck="false">
+        </div>
+      </div>
+      <div class="status-view" id="statusView"></div>
+    </section>
+
+    <!-- BOTTOM BAR -->
+    <section class="bottombar glass">
+      <div class="toggle-item">
+        <div class="ic">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3"/><line x1="12" y1="2.5" x2="12" y2="6"/><line x1="12" y1="18" x2="12" y2="21.5"/><line x1="2.5" y1="12" x2="6" y2="12"/><line x1="18" y1="12" x2="21.5" y2="12"/></svg>
+        </div>
+        <div>
+          <div class="tt" data-i18n="focus_title">Focus Mode</div>
+          <div class="sub" data-i18n="focus_sub">Only one project runs at a time</div>
+        </div>
+        <label class="switch">
+          <input type="checkbox" id="focusModeToggle" checked>
+          <span class="track"><span class="thumb"></span></span>
+        </label>
+      </div>
+
+      <div class="sep"></div>
+
+      <div class="toggle-item">
+        <div class="ic">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.5v8"/><path d="M6.3 6.3a8 8 0 1 0 11.4 0"/></svg>
+        </div>
+        <div>
+          <div class="tt" data-i18n="autostop_title">Auto Stop</div>
+          <div class="sub" data-i18n="autostop_sub">Stop projects when switching</div>
+        </div>
+        <label class="switch">
+          <input type="checkbox" id="autoStopToggle" checked>
+          <span class="track"><span class="thumb"></span></span>
+        </label>
+      </div>
+
+      <div class="sep"></div>
+
+      <div class="toggle-item link" id="portManagerBtn">
+        <div class="ic">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="7" width="4" height="10" rx="1.2"/><rect x="14" y="7" width="4" height="10" rx="1.2"/><line x1="10" y1="12" x2="14" y2="12"/></svg>
+        </div>
+        <div>
+          <div class="tt" data-i18n="port_title">Port Manager</div>
+          <div class="sub" data-i18n="port_sub">Auto detect and manage ports</div>
+        </div>
+        <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+      </div>
+    </section>
+  </main>
+
+  <!-- ===== RIGHT SIDEBAR ===== -->
+  <aside class="rightbar glass">
+    <div class="rightbar-head">
+      <h2 data-i18n="your_projects">Your Projects</h2>
+      <div class="rb-actions">
+        <button id="rbAddBtn" data-i18n-title="add_project_btn" title="Add Project">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+        </button>
+        <button id="refreshBtn" data-i18n-title="refresh_title" title="Refresh">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 0 1 15.4-6.4L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-15.4 6.4L3 16"/><path d="M3 21v-5h5"/></svg>
+        </button>
+        <button id="terminalBtn" title="Terminal">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <div class="proj-list" id="projList"></div>
+
+    <button class="view-all" id="viewAllBtn" style="display:none">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+      <span data-i18n="view_all">View All Projects</span>
+    </button>
+  </aside>
+
+</div>
+
+<!-- Terminal popup -->
+<!-- ===== ADD PROJECT MODAL ===== -->
+<div class="modal-overlay" id="modalOverlay">
+  <div class="modal glass">
+    <div class="modal-head">
+      <span class="eyebrow" data-i18n="modal_eyebrow">NEW PROJECT</span>
+      <button class="modal-close" id="modalCloseBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+    </div>
+    <div class="modal-title" data-i18n-html="modal_title"></div>
+
+    <div class="field-group">
+      <label class="field-label" data-i18n="modal_name_label">Project name</label>
+      <input class="field-input" id="modalName" data-i18n-ph="modal_name_ph" placeholder="e.g. My Awesome App">
+    </div>
+
+    <div class="field-group">
+      <label class="field-label" data-i18n="modal_path_label">Folder path</label>
+      <div style="display:flex;gap:8px;align-items:center;">
+        <input class="field-input" id="modalPath" placeholder="/Users/you/dev/my-app" style="flex:1;">
+        <button class="pill-btn pill-btn--ghost" id="browseFolderBtn" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px;"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></svg>
+          Browse
+        </button>
+      </div>
+    </div>
+
+    <div class="field-group">
+      <label class="field-label" data-i18n="modal_framework_label">Framework</label>
+      <div class="chip-row" id="frameworkChips"></div>
+    </div>
+
+    <div class="modal-actions">
+      <button class="pill-btn pill-btn--outline" id="modalCancelBtn" data-i18n="modal_cancel">Cancel</button>
+      <button class="pill-btn pill-btn--solid" id="modalSubmitBtn" disabled data-i18n="modal_add">Add Project</button>
+    </div>
+  </div>
+</div>
+
+<!-- Hidden file input for native folder picker -->
+<input type="file" id="folderPicker" webkitdirectory style="display:none;" />
+
+<!-- Settings Modal -->
+<div class="modal-overlay" id="settingsOverlay">
+  <div class="modal glass settings-modal" id="settingsModal">
+    <div class="modal-head">
+      <h2 class="modal-title"><em>Settings</em></h2>
+      <button class="modal-close" id="settingsCloseBtn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+
+    <div class="settings-content">
+      <!-- General Settings -->
+      <div class="settings-section">
+        <h3 class="settings-section-title">General</h3>
+
+        <div class="settings-row">
+          <div class="settings-label">
+            <span>Default Language</span>
+            <small>UI language for LocalHub</small>
+          </div>
+          <select class="settings-select" id="settingsLang">
+            <option value="tr">Türkçe</option>
+            <option value="en">English</option>
+            <option value="ru">Русский</option>
+            <option value="de">Deutsch</option>
+            <option value="fr">Français</option>
+            <option value="zh">中文</option>
+            <option value="ja">日本語</option>
+            <option value="es">Español</option>
+            <option value="ko">한국어</option>
+            <option value="ar">العربية</option>
+            <option value="pt">Português</option>
+            <option value="hi">हिन्दी</option>
+          </select>
+        </div>
+
+        <div class="settings-row">
+          <div class="settings-label">
+            <span>Auto-save Projects</span>
+            <small>Automatically save project history</small>
+          </div>
+          <label class="toggle">
+            <input type="checkbox" id="settingsAutoSave" checked>
+            <span class="toggle-slider"></span>
+          </label>
+        </div>
+
+        <div class="settings-row">
+          <div class="settings-label">
+            <span>Start Terminal in Project Folder</span>
+            <small>Open terminal in project's directory</small>
+          </div>
+          <label class="toggle">
+            <input type="checkbox" id="settingsTerminalPath" checked>
+            <span class="toggle-slider"></span>
+          </label>
+        </div>
+      </div>
+
+      <!-- Developer Settings -->
+      <div class="settings-section">
+        <h3 class="settings-section-title">👨‍💻 Developer</h3>
+
+        <div class="settings-row">
+          <div class="settings-label">
+            <span>Default Terminal</span>
+            <small>Terminal app to use</small>
+          </div>
+          <select class="settings-select" id="settingsTerminal">
+            <option value="powershell">PowerShell</option>
+            <option value="cmd">CMD</option>
+            <option value="wt">Windows Terminal</option>
+          </select>
+        </div>
+
+        <div class="settings-row">
+          <div class="settings-label">
+            <span>External Editor</span>
+            <small>App to open project folders</small>
+          </div>
+          <select class="settings-select" id="settingsEditor">
+            <option value="auto">Auto-detect</option>
+            <option value="vscode">VS Code</option>
+            <option value="cursor">Cursor</option>
+            <option value="windsurf">Windsurf</option>
+            <option value="claude">Claude Desktop</option>
+            <option value="sublime">Sublime</option>
+          </select>
+        </div>
+
+        <div class="settings-row">
+          <div class="settings-label">
+            <span>AI Assistant Command</span>
+            <small>Command to run AI in terminal</small>
+          </div>
+          <input class="settings-input" id="settingsAiCmd" placeholder="claude, windsurf, codeium..." value="claude">
+        </div>
+
+        <div class="settings-row">
+          <div class="settings-label">
+            <span>Git Integration</span>
+            <small>Show git status on projects</small>
+          </div>
+          <label class="toggle">
+            <input type="checkbox" id="settingsGit" checked>
+            <span class="toggle-slider"></span>
+          </label>
+        </div>
+      </div>
+
+      <!-- Appearance -->
+      <div class="settings-section">
+        <h3 class="settings-section-title">Appearance</h3>
+
+        <div class="settings-row">
+          <div class="settings-label">
+            <span>Animations</span>
+            <small>Smooth UI transitions</small>
+          </div>
+          <label class="toggle">
+            <input type="checkbox" id="settingsAnimations" checked>
+            <span class="toggle-slider"></span>
+          </label>
+        </div>
+
+        <div class="settings-row">
+          <div class="settings-label">
+            <span>Show System Stats</span>
+            <small>CPU, RAM, Disk usage</small>
+          </div>
+          <label class="toggle">
+            <input type="checkbox" id="settingsSystemStats" checked>
+            <span class="toggle-slider"></span>
+          </label>
+        </div>
+
+        <div class="settings-row">
+          <div class="settings-label">
+            <span>Compact View</span>
+            <small>Smaller project cards</small>
+          </div>
+          <label class="toggle">
+            <input type="checkbox" id="settingsCompact">
+            <span class="toggle-slider"></span>
+          </label>
+        </div>
+      </div>
+
+      <!-- Advanced -->
+      <div class="settings-section">
+        <h3 class="settings-section-title">Advanced</h3>
+
+        <div class="settings-row">
+          <div class="settings-label">
+            <span>Port Range</span>
+            <small>Default port allocation range</small>
+          </div>
+          <div style="display:flex;gap:8px;align-items:center;">
+            <input class="settings-input" id="settingsPortMin" type="number" value="3000" style="width:70px;">
+            <span style="color:var(--ink-3)">—</span>
+            <input class="settings-input" id="settingsPortMax" type="number" value="9000" style="width:70px;">
+          </div>
+        </div>
+
+        <div class="settings-row">
+          <div class="settings-label">
+            <span>Project Data Location</span>
+            <small id="settingsDataPath">C:\LocalHubOSSProject\data</small>
+          </div>
+          <button class="pill-btn pill-btn--outline" id="settingsOpenData" style="padding:6px 12px;font-size:11px;">
+            Open Folder
+          </button>
+        </div>
+
+        <div class="settings-row">
+          <div class="settings-label">
+            <span>Reset to Defaults</span>
+            <small>Restore all settings</small>
+          </div>
+          <button class="pill-btn pill-btn--outline danger" id="settingsReset" style="padding:6px 12px;font-size:11px;">
+            Reset
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div class="modal-actions" style="margin-top:16px;">
+      <button class="pill-btn pill-btn--outline" id="settingsCancelBtn">Cancel</button>
+      <button class="pill-btn pill-btn--solid" id="settingsSaveBtn">Save Settings</button>
+    </div>
+  </div>
+</div>
+
+<!-- Quick Commands Modal -->
+<div class="modal-overlay" id="scriptsOverlay">
+  <div class="modal glass dev-modal">
+    <div class="modal-head">
+      <h2 class="modal-title">Quick <em>Commands</em></h2>
+      <button class="modal-close" onclick="document.getElementById('scriptsOverlay').classList.remove('show')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <div class="dev-scripts-list" id="scriptsList"></div>
+    <div class="modal-actions" style="margin-top:12px;">
+      <button class="pill-btn pill-btn--outline" onclick="document.getElementById('scriptsOverlay').classList.remove('show')">Close</button>
+    </div>
+  </div>
+</div>
+
+<!-- .env Editor Modal -->
+<div class="modal-overlay" id="envOverlay">
+  <div class="modal glass dev-modal">
+    <div class="modal-head">
+      <h2 class="modal-title"><em>.env</em> Editor</h2>
+      <button class="modal-close" onclick="document.getElementById('envOverlay').classList.remove('show')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <div class="env-grid" id="envGrid"></div>
+    <div class="modal-actions" style="margin-top:12px;">
+      <button class="pill-btn pill-btn--ghost" id="envAddBtn">+ Add Variable</button>
+      <button class="pill-btn pill-btn--outline" onclick="document.getElementById('envOverlay').classList.remove('show')">Cancel</button>
+      <button class="pill-btn pill-btn--solid" id="envSaveBtn">Save .env</button>
+    </div>
+  </div>
+</div>
+
+<!-- Port Manager Modal -->
+<div class="modal-overlay" id="portOverlay">
+  <div class="modal glass dev-modal" style="width:min(520px,100%);">
+    <div class="modal-head">
+      <h2 class="modal-title">Port <em>Manager</em></h2>
+      <button class="modal-close" onclick="document.getElementById('portOverlay').classList.remove('show')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <div class="port-manager-content">
+      <div class="port-check-row">
+        <input class="settings-input" id="portCheckInput" type="number" placeholder="Port numarası (örn: 3000)" min="1" max="65535" style="flex:1;">
+        <button class="pill-btn pill-btn--ghost" id="portCheckBtn">Check</button>
+      </div>
+      <div class="port-status" id="portCheckResult" style="display:none;"></div>
+      
+      <div class="settings-section" style="margin-top:16px;">
+        <h3 class="settings-section-title">Aktif Portlar (LocalHub)</h3>
+        <div class="dev-scripts-list" id="activePortsList" style="max-height:250px;"></div>
+      </div>
+
+      <div class="settings-section" style="margin-top:16px;">
+        <h3 class="settings-section-title">Port Aralığı</h3>
+        <div class="settings-row" style="flex-direction:column;gap:8px;align-items:flex-start;">
+          <div style="display:flex;gap:8px;align-items:center;">
+            <input class="settings-input" id="portRangeMin" type="number" placeholder="Min" min="1024" max="65535" style="width:80px;">
+            <span style="color:var(--ink-3)">—</span>
+            <input class="settings-input" id="portRangeMax" type="number" placeholder="Max" min="1024" max="65535" style="width:80px;">
+            <button class="pill-btn pill-btn--ghost" id="portRangeSaveBtn" style="padding:6px 12px;font-size:11px;">Save Range</button>
+          </div>
+          <small style="color:var(--ink-3);">Yeni projeler için otomatik port atama aralığı</small>
+        </div>
+      </div>
+    </div>
+    <div class="modal-actions" style="margin-top:12px;">
+      <button class="pill-btn pill-btn--outline" onclick="document.getElementById('portOverlay').classList.remove('show')">Close</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+
+  const API_BASE = '';
+  const RUN_ICON = '<svg viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20"/></svg>';
+  const STOP_ICON = '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>';
+
+  // ============================================================
+  // PERFORMANCE OPTIMIZATIONS
+  // ============================================================
+
+  // Render batching - prevent multiple renders in same frame
+  const renderQueue = {
+    _pending: false,
+    _hero: false,
+    _list: false,
+
+    hero() {
+      this._hero = true;
+      this._schedule();
+    },
+    list() {
+      this._list = true;
+      this._schedule();
+    },
+
+    _schedule() {
+      if (this._pending) return;
+      this._pending = true;
+
+      requestAnimationFrame(() => {
+        if (this._hero) renderHeroImmediate();
+        if (this._list) renderListImmediate();
+        this._hero = false;
+        this._list = false;
+        this._pending = false;
+      });
+    }
+  };
+
+  // ============================================================
+  // PERFORMANCE: Memoization for expensive computations
+  // ============================================================
+
+  // Cache for filtered/sorted project lists
+  const projectCache = {
+    _data: null,
+    _filter: '',
+    _sortKey: '',
+    _timestamp: 0,
+    _ttl: 100, // 100ms cache TTL
+
+    get(filter, sortKey) {
+      const now = Date.now();
+      if (this._data &&
+          this._filter === filter &&
+          this._sortKey === sortKey &&
+          now - this._timestamp < this._ttl) {
+        return this._data;
+      }
+
+      // Recompute
+      let filtered = [...projects];
+
+      if (filter === 'favorites') {
+        filtered = filtered.filter(p => p.favorite);
+      } else if (filter === 'recent') {
+        filtered = [...filtered].sort((a, b) => (b.last || '').localeCompare(a.last || '')).slice(0, 5);
+      } else if (filter) {
+        const q = filter.toLowerCase();
+        filtered = filtered.filter(p =>
+          p.name.toLowerCase().includes(q) ||
+          p.framework.toLowerCase().includes(q) ||
+          p.status.includes(q)
+        );
+      }
+
+      this._data = filtered;
+      this._filter = filter;
+      this._sortKey = sortKey;
+      this._timestamp = now;
+
+      return filtered;
+    },
+
+    invalidate() {
+      this._timestamp = 0;
+    }
+  };
+
+  // Cache frequently accessed DOM elements
+  const domCache = new Map();
+  function $(sel, el = document) {
+    const key = sel + (el === document ? '' : el.tagName);
+    if (!domCache.has(key)) {
+      domCache.set(key, el.querySelector(sel));
+    }
+    return domCache.get(key);
+  }
+
+  // Debounce for expensive operations (search, filters)
+  function debounce(fn, delay = 150) {
+    let timeout;
+    return (...args) => {
+      clearTimeout(timeout);
+      timeout = setTimeout(() => fn(...args), delay);
+    };
+  }
+
+  // Throttle for frequent events (scroll, resize)
+  function throttle(fn, limit = 100) {
+    let lastCall = 0;
+    return (...args) => {
+      const now = Date.now();
+      if (now - lastCall >= limit) {
+        lastCall = now;
+        fn(...args);
+      }
+    };
+  }
+
+  // ============================================================
+  // LANGUAGE CONFIGURATION
+  // ============================================================
+
+  const LANGUAGES = {
+    tr: { name: 'Türkçe', dir: 'ltr' },
+    en: { name: 'English', dir: 'ltr' },
+    ru: { name: 'Русский', dir: 'ltr' },
+    de: { name: 'Deutsch', dir: 'ltr' },
+    fr: { name: 'Français', dir: 'ltr' },
+    zh: { name: '中文', dir: 'ltr' },
+    ja: { name: '日本語', dir: 'ltr' },
+    es: { name: 'Español', dir: 'ltr' },
+    ko: { name: '한국어', dir: 'ltr' },
+    ar: { name: 'العربية', dir: 'rtl' },
+    pt: { name: 'Português', dir: 'ltr' },
+    hi: { name: 'हिन्दी', dir: 'ltr' }
+  };
+
+  const I18N = {
+    // Turkish
+    tr: {
+      new_project:'Yeni Proje', nav_dashboard:'Panel', nav_projects:'Projeler', nav_favorites:'Favoriler', nav_recent:'Son Kullanılan', nav_settings:'Ayarlar',
+      system_title:'SİSTEM', user_role:'Geliştirici', subtitle:'Projelerini tek tıkla çalıştır.',
+      search_ph:'Proje ara...', theme_title:'Saf siyahı', notif_title:'Bildirimler', more_title:'Diğer',
+      hero_empty_sub:'Bir klasör seç; LocalHub framework\'ü, portu ve komutu otomatik algılasın.',
+      add_project_btn:'Proje Ekle', tab_logs:'Kayıtlar', tab_term:'Terminal', tab_status:'Durum', clear:'Temizle', pause_title:'Otomatik kaydırma',
+      focus_title:'Odak Modu', focus_sub:'Aynı anda yalnızca bir proje çalışır',
+      autostop_title:'Otomatik Durdur', autostop_sub:'Geçiş yapınca projeleri durdur',
+      port_title:'Port Yöneticisi', port_sub:'Portları otomatik algıla ve yönet',
+      your_projects:'Projelerin', refresh_title:'Yenile', view_all:'Tüm Projeleri Gör',
+      modal_eyebrow:'YENİ PROJE', modal_name_label:'Proje adı', modal_name_ph:'örn. Harika Uygulamam', modal_path_label:'Klasör yolu', modal_framework_label:'Framework',
+      modal_cancel:'Vazgeç', modal_add:'Projeyi Ekle',
+      status_active:'Aktif Proje', status_selected:'Seçili Proje', running:'Çalışıyor', stopped:'Durduruldu', not_running:'Çalışmıyor',
+      run_project:'Projeyi Çalıştır', stop_project:'Projeyi Durdur',
+      no_logs_1:'Henüz kayıt yok.', no_logs_2:'Çıktıyı görmek için projeyi çalıştır.',
+      ready_framework:'FRAMEWORK', ready_command:'KOMUT', ready_port:'PORT', ready_note:'Çalıştırmak için Run\'a bas.',
+      auto_detected:'otomatik algılandı', stat_pid:'PID', stat_uptime:'SÜRE', stat_mem:'BELLEK', stat_port:'PORT',
+      just_now:'Az önce', empty_projects_title:'Henüz proje yok', empty_projects_sub:'Eklediğin projeler burada görünür.',
+      browse:'Gözat', language:'Dil',
+      settings_title:'Ayarlar', settings_coming:'Ayarlar yakında...', settings_saved:'Ayarlar kaydedildi',
+      site_title_generic:'Hoş geldiniz', site_sub_generic:'Yerel geliştirme ortamı', site_cta_generic:'Başla',
+      focus_stop_log:'Odak Modu: kaynak ayırmak için proje durduruldu',
+      kill_log:'Port {port} üzerindeki işlem sonlandırıldı',
+      empty_search:'"{q}" ile eşleşen proje bulunamadı',
+      port_alert:'Port {port} kullanımda'
+    },
+    // English
+    en: {
+      new_project:'New Project', nav_dashboard:'Dashboard', nav_projects:'Projects', nav_favorites:'Favorites', nav_recent:'Recent', nav_settings:'Settings',
+      system_title:'SYSTEM', user_role:'Developer', subtitle:'Run your local projects with ease.',
+      search_ph:'Search projects...', theme_title:'Toggle theme', notif_title:'Notifications', more_title:'More',
+      hero_empty_sub:'Point LocalHub to a folder and it detects framework, port and command automatically.',
+      add_project_btn:'Add Project', tab_logs:'Logs', tab_term:'Terminal', tab_status:'Status', clear:'Clear', pause_title:'Auto-scroll',
+      focus_title:'Focus Mode', focus_sub:'Only one project runs at a time',
+      autostop_title:'Auto Stop', autostop_sub:'Stop projects when switching',
+      port_title:'Port Manager', port_sub:'Auto detect and manage ports',
+      your_projects:'Your Projects', refresh_title:'Refresh', view_all:'View All Projects',
+      modal_eyebrow:'NEW PROJECT', modal_name_label:'Project name', modal_name_ph:'e.g. My Awesome App', modal_path_label:'Folder path', modal_framework_label:'Framework',
+      modal_cancel:'Cancel', modal_add:'Add Project',
+      status_active:'Active Project', status_selected:'Selected Project', running:'Running', stopped:'Stopped', not_running:'Not running',
+      run_project:'Run Project', stop_project:'Stop Project',
+      no_logs_1:'No logs yet.', no_logs_2:'Start the project to see live output.',
+      ready_framework:'FRAMEWORK', ready_command:'COMMAND', ready_port:'PORT', ready_note:'Press Run to see live output.',
+      auto_detected:'auto-detected', stat_pid:'PID', stat_uptime:'UPTIME', stat_mem:'MEMORY', stat_port:'PORT',
+      just_now:'Just now', empty_projects_title:'No projects yet', empty_projects_sub:'Projects you add will show up here.',
+      browse:'Browse', language:'Language',
+      settings_title:'Settings', settings_coming:'Settings coming soon...', settings_saved:'Settings saved',
+      site_title_generic:'Welcome', site_sub_generic:'Local dev environment', site_cta_generic:'Get Started',
+      focus_stop_log:'Focus Mode: stopping project to free resources',
+      kill_log:'Process on port {port} terminated',
+      empty_search:'No projects match "{q}"',
+      port_alert:'Port {port} is in use'
+    },
+    // Russian
+    ru: {
+      new_project:'Новый проект', nav_dashboard:'Панель', nav_projects:'Проекты', nav_favorites:'Избранное', nav_recent:'Недавние', nav_settings:'Настройки',
+      system_title:'СИСТЕМА', user_role:'Разработчик', subtitle:'Запускайте проекты в один клик.',
+      search_ph:'Поиск проектов...', theme_title:'Тема', notif_title:'Уведомления', more_title:'Ещё',
+      hero_empty_sub:'Укажите папку и система автоматически определит фреймворк и порт.',
+      add_project_btn:'Добавить проект', tab_logs:'Логи', tab_term:'Терминал', tab_status:'Статус', clear:'Очистить', pause_title:'Автоскролл',
+      focus_title:'Режим фокуса', focus_sub:'Один проект работает одновременно',
+      autostop_title:'Автоостановка', autostop_sub:'Останавливать при переключении',
+      port_title:'Менеджер портов', port_sub:'Автоопределение портов',
+      your_projects:'Ваши проекты', refresh_title:'Обновить', view_all:'Все проекты',
+      modal_eyebrow:'НОВЫЙ ПРОЕКТ', modal_name_label:'Название', modal_name_ph:'Моё приложение', modal_path_label:'Путь к папке', modal_framework_label:'Фреймворк',
+      modal_cancel:'Отмена', modal_add:'Добавить',
+      status_active:'Активный', status_selected:'Выбран', running:'Работает', stopped:'Остановлен', not_running:'Не работает',
+      run_project:'Запустить', stop_project:'Остановить',
+      no_logs_1:'Логов нет.', no_logs_2:'Запустите проект для вывода.',
+      ready_framework:'ФРЕЙМВОРК', ready_command:'КОМАНДА', ready_port:'ПОРТ', ready_note:'Нажмите Запустить.',
+      auto_detected:'автоопределение', stat_pid:'PID', stat_uptime:'ВРЕМЯ', stat_mem:'ПАМЯТЬ', stat_port:'ПОРТ',
+      just_now:'Только что', empty_projects_title:'Проектов нет', empty_projects_sub:'Добавленные проекты здесь.',
+      browse:'Обзор', language:'Язык'
+    },
+    // German
+    de: {
+      new_project:'Neues Projekt', nav_dashboard:'Dashboard', nav_projects:'Projekte', nav_favorites:'Favoriten', nav_recent:'Kürzlich', nav_settings:'Einstellungen',
+      system_title:'SYSTEM', user_role:'Entwickler', subtitle:'Projekte einfach starten.',
+      search_ph:'Projekte suchen...', theme_title:'Design', notif_title:'Benachrichtigungen', more_title:'Mehr',
+      hero_empty_sub:'Ordnen Sie LocalHub zu und es erkennt Framework, Port und Befehl.',
+      add_project_btn:'Projekt hinzufügen', tab_logs:'Logs', tab_term:'Terminal', tab_status:'Status', clear:'Löschen', pause_title:'Auto-Scroll',
+      focus_title:'Fokus-Modus', focus_sub:'Nur ein Projekt gleichzeitig',
+      autostop_title:'Auto-Stopp', autostop_sub:'Beim Wechseln stoppen',
+      port_title:'Port-Manager', port_sub:'Auto Erkennung und Management',
+      your_projects:'Ihre Projekte', refresh_title:'Aktualisieren', view_all:'Alle Projekte',
+      modal_eyebrow:'NEUES PROJEKT', modal_name_label:'Projektname', modal_name_ph:'Meine App', modal_path_label:'Ordnerpfad', modal_framework_label:'Framework',
+      modal_cancel:'Abbrechen', modal_add:'Hinzufügen',
+      status_active:'Aktiv', status_selected:'Ausgewählt', running:'Läuft', stopped:'Gestoppt', not_running:'Nicht aktiv',
+      run_project:'Starten', stop_project:'Stoppen',
+      no_logs_1:'Keine Logs.', no_logs_2:'Starten Sie für Ausgabe.',
+      ready_framework:'FRAMEWORK', ready_command:'BEFEHL', ready_port:'PORT', ready_note:'Drücken Sie Starten.',
+      auto_detected:'auto-erkannt', stat_pid:'PID', stat_uptime:'ZEIT', stat_mem:'SPEICHER', stat_port:'PORT',
+      just_now:'Gerade', empty_projects_title:'Keine Projekte', empty_projects_sub:'Hinzugefügte Projekte erscheinen hier.',
+      browse:'Durchsuchen', language:'Sprache'
+    },
+    // French
+    fr: {
+      new_project:'Nouveau projet', nav_dashboard:'Tableau de bord', nav_projects:'Projets', nav_favorites:'Favoris', nav_recent:'Récents', nav_settings:'Paramètres',
+      system_title:'SYSTÈME', user_role:'Développeur', subtitle:'Lancez vos projets facilement.',
+      search_ph:'Rechercher...', theme_title:'Thème', notif_title:'Notifications', more_title:'Plus',
+      hero_empty_sub:'Point LocalHub vers un dossier et il détecte automatiquement.',
+      add_project_btn:'Ajouter', tab_logs:'Journaux', tab_term:'Terminal', tab_status:'Statut', clear:'Effacer', pause_title:'Défilement auto',
+      focus_title:'Mode Focus', focus_sub:'Un seul projet à la fois',
+      autostop_title:'Arrêt auto', autostop_sub:'Arrêter en changeant',
+      port_title:'Gestionnaire de ports', port_sub:'Détection et gestion automatiques',
+      your_projects:'Vos projets', refresh_title:'Actualiser', view_all:'Tous les projets',
+      modal_eyebrow:'NOUVEAU PROJET', modal_name_label:'Nom du projet', modal_name_ph:'Mon app', modal_path_label:'Chemin du dossier', modal_framework_label:'Framework',
+      modal_cancel:'Annuler', modal_add:'Ajouter',
+      status_active:'Actif', status_selected:'Sélectionné', running:'En cours', stopped:'Arrêté', not_running:'Inactif',
+      run_project:'Lancer', stop_project:'Arrêter',
+      no_logs_1:'Pas de journaux.', no_logs_2:'Démarrez pour voir la sortie.',
+      ready_framework:'FRAMEWORK', ready_command:'COMMANDE', ready_port:'PORT', ready_note:'Appuyez sur Lancer.',
+      auto_detected:'auto-détecté', stat_pid:'PID', stat_uptime:'DURÉE', stat_mem:'MÉMOIRE', stat_port:'PORT',
+      just_now:'À l\'instant', empty_projects_title:'Pas de projets', empty_projects_sub:'Les projets ajoutés apparaîtront ici.',
+      browse:'Parcourir', language:'Langue'
+    },
+    // Chinese
+    zh: {
+      new_project:'新建项目', nav_dashboard:'仪表板', nav_projects:'项目', nav_favorites:'收藏', nav_recent:'最近', nav_settings:'设置',
+      system_title:'系统', user_role:'开发者', subtitle:'一键运行本地项目',
+      search_ph:'搜索项目...', theme_title:'主题', notif_title:'通知', more_title:'更多',
+      hero_empty_sub:'指向文件夹即可自动检测框架、端口和命令',
+      add_project_btn:'添加项目', tab_logs:'日志', tab_term:'终端', tab_status:'状态', clear:'清除', pause_title:'自动滚动',
+      focus_title:'专注模式', focus_sub:'同时只运行一个项目',
+      autostop_title:'自动停止', autostop_sub:'切换时停止项目',
+      port_title:'端口管理', port_sub:'自动检测和管理端口',
+      your_projects:'您的项目', refresh_title:'刷新', view_all:'查看所有',
+      modal_eyebrow:'新项目', modal_name_label:'项目名称', modal_name_ph:'我的应用', modal_path_label:'文件夹路径', modal_framework_label:'框架',
+      modal_cancel:'取消', modal_add:'添加',
+      status_active:'活动', status_selected:'已选', running:'运行中', stopped:'已停止', not_running:'未运行',
+      run_project:'运行', stop_project:'停止',
+      no_logs_1:'暂无日志', no_logs_2:'启动项目查看输出',
+      ready_framework:'框架', ready_command:'命令', ready_port:'端口', ready_note:'点击运行',
+      auto_detected:'自动检测', stat_pid:'PID', stat_uptime:'运行时长', stat_mem:'内存', stat_port:'端口',
+      just_now:'刚刚', empty_projects_title:'暂无项目', empty_projects_sub:'添加的项目将显示在这里',
+      browse:'浏览', language:'语言'
+    },
+    // Japanese
+    ja: {
+      new_project:'新規プロジェクト', nav_dashboard:'ダッシュボード', nav_projects:'プロジェクト', nav_favorites:'お気に入り', nav_recent:'最近', nav_settings:'設定',
+      system_title:'システム', user_role:'開発者', subtitle:'ローカルプロジェクトを簡単実行',
+      search_ph:'プロジェクト検索...', theme_title:'テーマ', notif_title:'通知', more_title:'その他',
+      hero_empty_sub:'フォルダを指定でフレームワーク、ポート、コマンドを自動検出',
+      add_project_btn:'プロジェクト追加', tab_logs:'ログ', tab_term:'ターミナル', tab_status:'ステータス', clear:'クリア', pause_title:'自動スクロール',
+      focus_title:'フォーカスモード', focus_sub:'同時に1つのみ実行',
+      autostop_title:'自動停止', autostop_sub:'切り替え時に停止',
+      port_title:'ポート管理', port_sub:'自動検出と管理',
+      your_projects:'プロジェクト', refresh_title:'更新', view_all:'すべて表示',
+      modal_eyebrow:'新規プロジェクト', modal_name_label:'プロジェクト名', modal_name_ph:'マイアプリ', modal_path_label:'フォルダパス', modal_framework_label:'フレームワーク',
+      modal_cancel:'キャンセル', modal_add:'追加',
+      status_active:'アクティブ', status_selected:'選択中', running:'実行中', stopped:'停止', not_running:'未実行',
+      run_project:'実行', stop_project:'停止',
+      no_logs_1:'ログなし', no_logs_2:'実行して出力を表示',
+      ready_framework:'フレームワーク', ready_command:'コマンド', ready_port:'ポート', ready_note:'実行をクリック',
+      auto_detected:'自動検出', stat_pid:'PID', stat_uptime:'実行時間', stat_mem:'メモリ', stat_port:'ポート',
+      just_now:'たった今', empty_projects_title:'プロジェクトなし', empty_projects_sub:'追加したプロジェクトがここに表示',
+      browse:'参照', language:'言語'
+    },
+    // Spanish
+    es: {
+      new_project:'Nuevo proyecto', nav_dashboard:'Panel', nav_projects:'Proyectos', nav_favorites:'Favoritos', nav_recent:'Recientes', nav_settings:'Configuración',
+      system_title:'SISTEMA', user_role:'Desarrollador', subtitle:'Ejecuta tus proyectos fácilmente.',
+      search_ph:'Buscar proyectos...', theme_title:'Tema', notif_title:'Notificaciones', more_title:'Más',
+      hero_empty_sub:'Apunta LocalHub a una carpeta y detecta automáticamente.',
+      add_project_btn:'Añadir proyecto', tab_logs:'Registros', tab_term:'Terminal', tab_status:'Estado', clear:'Limpiar', pause_title:'Auto-desplazamiento',
+      focus_title:'Modo enfoque', focus_sub:'Solo un proyecto a la vez',
+      autostop_title:'Auto-detener', autostop_sub:'Detener al cambiar',
+      port_title:'Gestor de puertos', port_sub:'Detección y gestión automáticas',
+      your_projects:'Tus proyectos', refresh_title:'Actualizar', view_all:'Ver todos',
+      modal_eyebrow:'NUEVO PROYECTO', modal_name_label:'Nombre del proyecto', modal_name_ph:'Mi app', modal_path_label:'Ruta de carpeta', modal_framework_label:'Framework',
+      modal_cancel:'Cancelar', modal_add:'Añadir',
+      status_active:'Activo', status_selected:'Seleccionado', running:'Ejecutando', stopped:'Detenido', not_running:'No activo',
+      run_project:'Ejecutar', stop_project:'Detener',
+      no_logs_1:'Sin registros.', no_logs_2:'Inicia para ver la salida.',
+      ready_framework:'FRAMEWORK', ready_command:'COMANDO', ready_port:'PUERTO', ready_note:'Pulsa Ejecutar.',
+      auto_detected:'auto-detectado', stat_pid:'PID', stat_uptime:'TIEMPO', stat_mem:'MEMORIA', stat_port:'PUERTO',
+      just_now:'Ahora', empty_projects_title:'Sin proyectos', empty_projects_sub:'Los proyectos aparecerán aquí.',
+      browse:'Examinar', language:'Idioma'
+    },
+    // Korean
+    ko: {
+      new_project:'새 프로젝트', nav_dashboard:'대시보드', nav_projects:'프로젝트', nav_favorites:'즐겨찾기', nav_recent:'최근', nav_settings:'설정',
+      system_title:'시스템', user_role:'개발자', subtitle:'로컬 프로젝트를 쉽게 실행',
+      search_ph:'프로젝트 검색...', theme_title:'테마', notif_title:'알림', more_title:'더보기',
+      hero_empty_sub:'폴더를 지정하면 프레임워크, 포트, 명령 자동 감지',
+      add_project_btn:'프로젝트 추가', tab_logs:'로그', tab_term:'터미널', tab_status:'상태', clear:'지우기', pause_title:'자동 스크롤',
+      focus_title:'집중 모드', focus_sub:'한 번에 하나의 프로젝트만',
+      autostop_title:'자동 중지', autostop_sub:'전환 시 중지',
+      port_title:'포트 관리자', port_sub:'자동 감지 및 관리',
+      your_projects:'내 프로젝트', refresh_title:'새로고침', view_all:'모두 보기',
+      modal_eyebrow:'새 프로젝트', modal_name_label:'프로젝트 이름', modal_name_ph:'내 앱', modal_path_label:'폴더 경로', modal_framework_label:'프레임워크',
+      modal_cancel:'취소', modal_add:'추가',
+      status_active:'활성', status_selected:'선택됨', running:'실행 중', stopped:'중지됨', not_running:'비활성',
+      run_project:'실행', stop_project:'중지',
+      no_logs_1:'로그 없음', no_logs_2:'프로젝트를 시작하세요',
+      ready_framework:'프레임워크', ready_command:'명령어', ready_port:'포트', ready_note:'실행 클릭',
+      auto_detected:'자동 감지', stat_pid:'PID', stat_uptime:'실행 시간', stat_mem:'메모리', stat_port:'포트',
+      just_now:'방금', empty_projects_title:'프로젝트 없음', empty_projects_sub:'추가한 프로젝트가 여기에 표시됩니다',
+      browse:'찾아보기', language:'언어'
+    },
+    // Arabic (RTL)
+    ar: {
+      new_project:'مشروع جديد', nav_dashboard:'لوحة التحكم', nav_projects:'المشاريع', nav_favorites:'المفضلة', nav_recent:'الأخيرة', nav_settings:'الإعدادات',
+      system_title:'النظام', user_role:'مطور', subtitle:'شغّل مشاريعك بسهولة',
+      search_ph:'البحث...', theme_title:'المظهر', notif_title:'الإشعارات', more_title:'المزيد',
+      hero_empty_sub:'وجّه LocalHub إلى مجلد للكشف التلقائي',
+      add_project_btn:'إضافة مشروع', tab_logs:'السجلات', tab_term:'الطرفية', tab_status:'الحالة', clear:'مسح', pause_title:'التمرير التلقائي',
+      focus_title:'وضع التركيز', focus_sub:'مشروع واحد فقط',
+      autostop_title:'إيقاف تلقائي', autostop_sub:'إيقاف عند التبديل',
+      port_title:'مدير المنافذ', port_sub:'الكشف والإدارة التلقائية',
+      your_projects:'مشاريعك', refresh_title:'تحديث', view_all:'عرض الكل',
+      modal_eyebrow:'مشروع جديد', modal_name_label:'اسم المشروع', modal_name_ph:'تطبيقي', modal_path_label:'مسار المجلد', modal_framework_label:'الإطار',
+      modal_cancel:'إلغاء', modal_add:'إضافة',
+      status_active:'نشط', status_selected:'محدد', running:'يعمل', stopped:'متوقف', not_running:'لا يعمل',
+      run_project:'تشغيل', stop_project:'إيقاف',
+      no_logs_1:'لا سجلات.', no_logs_2:'ابدأ المشروع.',
+      ready_framework:'الإطار', ready_command:'الأمر', ready_port:'المنفذ', ready_note:'اضغط تشغيل',
+      auto_detected:'كشف تلقائي', stat_pid:'PID', stat_uptime:'الوقت', stat_mem:'الذاكرة', stat_port:'المنفذ',
+      just_now:'الآن', empty_projects_title:'لا مشاريع', empty_projects_sub:'ستظهر المشاريع هنا',
+      browse:'تصفح', language:'اللغة'
+    },
+    // Portuguese
+    pt: {
+      new_project:'Novo projeto', nav_dashboard:'Painel', nav_projects:'Projetos', nav_favorites:'Favoritos', nav_recent:'Recentes', nav_settings:'Configurações',
+      system_title:'SISTEMA', user_role:'Desenvolvedor', subtitle:'Execute seus projetos facilmente.',
+      search_ph:'Pesquisar...', theme_title:'Tema', notif_title:'Notificações', more_title:'Mais',
+      hero_empty_sub:'Aponte LocalHub para uma pasta e ele detecta automaticamente.',
+      add_project_btn:'Adicionar projeto', tab_logs:'Registros', tab_term:'Terminal', tab_status:'Status', clear:'Limpar', pause_title:'Rolagem auto',
+      focus_title:'Modo foco', focus_sub:'Apenas um projeto por vez',
+      autostop_title:'Auto-parar', autostop_sub:'Parar ao trocar',
+      port_title:'Gerenciador de portas', port_sub:'Detecção e gestão automáticas',
+      your_projects:'Seus projetos', refresh_title:'Atualizar', view_all:'Ver todos',
+      modal_eyebrow:'NOVO PROJETO', modal_name_label:'Nome do projeto', modal_name_ph:'Meu app', modal_path_label:'Caminho da pasta', modal_framework_label:'Framework',
+      modal_cancel:'Cancelar', modal_add:'Adicionar',
+      status_active:'Ativo', status_selected:'Selecionado', running:'Executando', stopped:'Parado', not_running:'Inativo',
+      run_project:'Executar', stop_project:'Parar',
+      no_logs_1:'Sem registros.', no_logs_2:'Inicie para ver a saída.',
+      ready_framework:'FRAMEWORK', ready_command:'COMANDO', ready_port:'PORTA', ready_note:'Clique Executar.',
+      auto_detected:'auto-detectado', stat_pid:'PID', stat_uptime:'TEMPO', stat_mem:'MEMÓRIA', stat_port:'PORTA',
+      just_now:'Agora', empty_projects_title:'Sem projetos', empty_projects_sub:'Projetos adicionados aparecerão aqui.',
+      browse:'Procurar', language:'Idioma'
+    },
+    // Hindi
+    hi: {
+      new_project:'नया प्रोजेक्ट', nav_dashboard:'डैशबोर्ड', nav_projects:'प्रोजेक्ट्स', nav_favorites:'पसंदीदा', nav_recent:'हालिया', nav_settings:'सेटिंग्स',
+      system_title:'सिस्टम', user_role:'डेवलपर', subtitle:'अपने प्रोजेक्ट आसानी से चलाएं',
+      search_ph:'प्रोजेक्ट खोजें...', theme_title:'थीम', notif_title:'सूचनाएं', more_title:'और',
+      hero_empty_sub:'फोल्डर पर इंगित करें और स्वचालित रूप से पहचान होगी',
+      add_project_btn:'प्रोजेक्ट जोड़ें', tab_logs:'लॉग्स', tab_term:'टर्मिनल', tab_status:'स्थिति', clear:'साफ करें', pause_title:'ऑटो स्क्रॉल',
+      focus_title:'फोकस मोड', focus_sub:'एक बार में एक प्रोजेक्ट',
+      autostop_title:'ऑटो स्टॉप', autostop_sub:'स्विच करते समय रोकें',
+      port_title:'पोर्ट मैनेजर', port_sub:'स्वचालित पहचान और प्रबंधन',
+      your_projects:'आपके प्रोजेक्ट्स', refresh_title:'रीफ्रेश', view_all:'सभी देखें',
+      modal_eyebrow:'नया प्रोजेक्ट', modal_name_label:'प्रोजेक्ट का नाम', modal_name_ph:'मेरा ऐप', modal_path_label:'फोल्डर पथ', modal_framework_label:'फ्रेमवर्क',
+      modal_cancel:'रद्द करें', modal_add:'जोड़ें',
+      status_active:'सक्रिय', status_selected:'चयनित', running:'चल रहा है', stopped:'रुका हुआ', not_running:'निष्क्रिय',
+      run_project:'चलाएं', stop_project:'रोकें',
+      no_logs_1:'कोई लॉग नहीं.', no_logs_2:'प्रोजेक्ट शुरू करें',
+      ready_framework:'फ्रेमवर्क', ready_command:'कमांड', ready_port:'पोर्ट', ready_note:'रन पर क्लिक करें',
+      auto_detected:'ऑटो-डिटेक्ट', stat_pid:'PID', stat_uptime:'समय', stat_mem:'मेमोरी', stat_port:'पोर्ट',
+      just_now:'अभी', empty_projects_title:'कोई प्रोजेक्ट नहीं', empty_projects_sub:'जोड़े गए प्रोजेक्ट यहां दिखेंगे',
+      browse:'ब्राउज़ करें', language:'भाषा'
+    }
+  };
+  let lang = localStorage.getItem('localhub_lang') || 'tr';
+  function t(key){ const e=I18N[lang]?.[key]; return e !== undefined ? e : (I18N.en?.[key] || key); }
+  function tf(key, params){ let s=t(key); Object.keys(params||{}).forEach(k=> s=s.replace('{'+k+'}', params[k])); return s; }
+
+  const GREETING_HTML = {
+    tr:'Tekrar hos geldin, <em>LocalHub</em>',
+    en:'Welcome back, <em>LocalHub</em>',
+    ru:'S vozvrasheniyem, <em>LocalHub</em>',
+    de:'Willkommen zuruck, <em>LocalHub</em>',
+    fr:'Bon retour, <em>LocalHub</em>',
+    zh:'Huan ying hui lai, <em>LocalHub</em>',
+    ja:'Okaeri nasai, <em>LocalHub</em>',
+    es:'Bienvenido de nuevo, <em>LocalHub</em>',
+    ko:'Dolyeo wass-eum, <em>LocalHub</em>',
+    ar:'Marhaban bawatak, <em>LocalHub</em>',
+    pt:'Bem-vindo de volta, <em>LocalHub</em>',
+    hi:'Swagat hai, <em>LocalHub</em>'
+  };
+  const HERO_EMPTY_TITLE_HTML = {
+    tr:'İlk <em>projeni</em> ekle', en:'Add your <em>first</em> project',
+    ru:'Добавьте <em>первый</em> проект', de:'Fügen Sie Ihr <em>erstes</em> hinzu',
+    fr:'Ajoutez votre <em>premier</em> projet', zh:'添加您的<em>第一个</em>项目',
+    ja:'<em>最初</em>のプロジェクトを追加', es:'Añade tu <em>primer</em> proyecto',
+    ko:'<em>첫 번째</em> 프로젝트 추가', ar:'أضف <em>أول</em> مشروع',
+    pt:'Adicione seu <em>primeiro</em> projeto', hi:'अपना <em>पहला</em> प्रोजेक्ट जोड़ें'
+  };
+  const MODAL_TITLE_HTML = {
+    tr:'Proje <em>ekle</em>', en:'Add <em>project</em>',
+    ru:'<em>Добавить</em> проект', de:'<em>Projekt</em> hinzufügen',
+    fr:'<em>Ajouter</em> un projet', zh:'<em>添加</em>项目',
+    ja:'プロジェクトを<em>追加</em>', es:'<em>Añadir</em> proyecto',
+    ko:'프로젝트 <em>추가</em>', ar:'<em>إضافة</em> مشروع',
+    pt:'<em>Adicionar</em> projeto', hi:'प्रोजेक्ट <em>जोड़ें</em>'
+  };
+
+  function applyStaticI18n(){
+    const dir = LANGUAGES[lang]?.dir || 'ltr';
+    document.documentElement.lang = lang;
+    document.documentElement.dir = dir;
+    document.body.dir = dir;
+    document.querySelectorAll('[data-i18n]').forEach(el => el.textContent = t(el.dataset.i18n));
+    document.querySelectorAll('[data-i18n-ph]').forEach(el => el.placeholder = t(el.dataset.i18nPh));
+    document.querySelectorAll('[data-i18n-title]').forEach(el => el.title = t(el.dataset.i18nTitle));
+    const greetingEl = document.querySelector('[data-i18n-html="greeting"]');
+    if(greetingEl) greetingEl.innerHTML = GREETING_HTML[lang] || GREETING_HTML.en;
+    const heroEl = document.querySelector('[data-i18n-html="hero_empty_title"]');
+    if(heroEl) heroEl.innerHTML = HERO_EMPTY_TITLE_HTML[lang] || HERO_EMPTY_TITLE_HTML.en;
+    const modalEl = document.querySelector('[data-i18n-html="modal_title"]');
+    if(modalEl) modalEl.innerHTML = MODAL_TITLE_HTML[lang] || MODAL_TITLE_HTML.en;
+    // Update lang buttons
+    Object.keys(LANGUAGES).forEach(code => {
+      const btn = document.getElementById('lang_' + code);
+      if(btn) btn.classList.toggle('active', code === lang);
+    });
+    // Update system title
+    const systemTitle = document.querySelector('.system .eyebrow');
+    if(systemTitle) systemTitle.textContent = t('system_title');
+    renderChips();
+  }
+
+  /* ---------------- data ---------------- */
+  // Framework SVG icons
+  const GLYPH_SVG = {
+    'React': '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="2.5"/><ellipse cx="12" cy="12" rx="10" ry="4"/><ellipse cx="12" cy="12" rx="10" ry="4" transform="rotate(60 12 12)"/><ellipse cx="12" cy="12" rx="10" ry="4" transform="rotate(120 12 12)"/></svg>',
+    'Next.js': '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2L2 19h7l3-7 3 7h7L12 2z"/></svg>',
+    'Vue': '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M2 3h4l7.5 14L21 3h4L12 21 2 3z"/></svg>',
+    'Vite': '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M11.5 2L3 20l8.5-2 8.5 2L11.5 2zM11.5 6L6 18l5.5-2 5.5 2 5.5-12L11.5 6z"/></svg>',
+    'Node.js': '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M11.5 2L3 7v10l8.5 5 8.5-5V7l-8.5-5zM11 8v8l4-4-4-4z"/></svg>',
+    'Flutter': '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>',
+    'Nuxt': '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M2 3h4l7.5 14L21 3h4L12 21 2 3z"/></svg>',
+    'Astro': '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l3 9h9l-7 5 3 8-8-6-8 6 3-8-7-5h9l3-9z"/></svg>',
+    'Svelte': '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10 10-4.5 10-10S17.5 2 12 2z"/></svg>',
+    'Remix': '<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="12" r="10"/></svg>'
+  };
+  const GLYPH = { 'React':'R', 'Next.js':'N', 'Vue':'V', 'Vite':'Vi', 'Node.js':'JS', 'Flutter':'Fl' };
+  const PORT_DEFAULT = { 'React':5173, 'Next.js':3000, 'Vue':8080, 'Vite':5173, 'Node.js':5000, 'Flutter':null };
+  const CMD = { 'React':'npm run dev', 'Next.js':'npm run dev', 'Vue':'npm run dev', 'Vite':'npm run dev', 'Node.js':'npm start', 'Flutter':'flutter run -d chrome' };
+  const TYPE = fw => fw === 'Node.js' ? 'api' : 'site';
+
+  const projects = []; // starts empty — populated only by the user via "Add Project"
+  let activeId = null;
+  let focusMode = true;
+  let autoStop = true;
+  let logTimer = null;
+  let uptimeTimer = null;
+  let uptimeSec = 0;
+  let paused = false;
+  let selectedChip = 'auto';
+
+  // OPTIMIZED: Query selector with caching
+  const _queryCache = new Map();
+  const $ = (sel, el = document) => {
+    const cacheKey = el === document ? sel : `${sel}:${el.tagName}`;
+    if (!_queryCache.has(cacheKey)) {
+      _queryCache.set(cacheKey, el.querySelector(sel));
+    }
+    const result = _queryCache.get(cacheKey);
+    // Invalidate cache for dynamic content
+    if (result && (sel.includes('#') || sel.includes('['))) {
+      return el.querySelector(sel);
+    }
+    return result;
+  };
+  const $$ = (sel, el = document) => Array.from(el.querySelectorAll(sel));
+
+  function getProject(id){ return projects.find(p => p.id === id); }
+
+  // ========== SIDEBAR STATS ==========
+  function updateSidebarStats(){
+    const total = projects.length;
+    const running = projects.filter(p => p.status === 'running').length;
+    const stopped = total - running;
+    const elTotal = document.getElementById('statTotal');
+    const elRunning = document.getElementById('statRunning');
+    const elStopped = document.getElementById('statStopped');
+    if(elTotal) elTotal.textContent = total;
+    if(elRunning) elRunning.textContent = running;
+    if(elStopped) elStopped.textContent = stopped;
+  }
+
+  const LOG_POOLS = {
+    'React':[ ['tag-info','VITE  v5.1.0 ready in {n} ms'], ['tag-ok','✓ Local:   http://localhost:{port}/'], ['tag-ok','✓ Compiled successfully in {n} ms'], ['tag-info','↻ HMR update /src/App.jsx'] ],
+    'Next.js':[ ['tag-info','▲ Next.js 15.0.0'], ['tag-ok','✓ Ready in {n} ms'], ['tag-info','○ Compiling /...'], ['tag-ok','✓ Compiled / in {n} ms'] ],
+    'Vue':[ ['tag-info','VITE  v5.0.2 ready in {n} ms'], ['tag-ok','✓ Local:   http://localhost:{port}/'], ['tag-info','[vite] hmr update src/App.vue'] ],
+    'Vite':[ ['tag-info','VITE  v5.1.0 ready in {n} ms'], ['tag-ok','✓ Local:   http://localhost:{port}/'], ['tag-info','[vite] page reload index.html'] ],
+    'Flutter':[ ['tag-info','Launching lib/main.dart on Chrome...'], ['tag-ok','✓ Built build/web'], ['tag-info','Reloaded 1 of 620 libraries in {n}ms'] ],
+    'Node.js':[ ['tag-info','[nodemon] starting `node server.js`'], ['tag-ok','✓ Server listening on port {port}'], ['tag-info','GET /api/health 200 {n}ms'] ]
+  };
+
+  function fmtLine(tpl, port){
+    const n = 100 + Math.floor(Math.random()*400);
+    return tpl.replace('{n}', n).replace('{port}', port || '----');
+  }
+
+  function addLog(cls, text){
+    const el = document.createElement('div');
+    el.className = 'log-line';
+    const time = document.createElement('span');
+    time.className = 'log-time';
+    const now = new Date();
+    time.textContent = '['+String(now.getHours()).padStart(2,'0')+':'+String(now.getMinutes()).padStart(2,'0')+':'+String(now.getSeconds()).padStart(2,'0')+']';
+    const c = document.createElement('span');
+    c.className = cls;
+    c.textContent = text;
+    el.appendChild(time); el.appendChild(c);
+    $('#logsView').appendChild(el);
+    if(!paused) $('#logsView').scrollTop = $('#logsView').scrollHeight;
+  }
+
+  function clearLogAnimation(){ if(logTimer){ clearInterval(logTimer); logTimer=null; } }
+
+  function startLogStream(project){
+    clearLogAnimation();
+    $('#logsView').innerHTML = '';
+    $('#logsView').classList.add('show');
+    $('#readyPanel').classList.remove('show');
+    const pool = LOG_POOLS[project.framework] || LOG_POOLS['Node.js'];
+    let i = 0;
+    function pushNext(){ const [cls, tpl] = pool[i % pool.length]; addLog(cls, fmtLine(tpl, project.port)); i++; }
+    pushNext();
+    setTimeout(pushNext, 260);
+    setTimeout(pushNext, 520);
+    logTimer = setInterval(()=>{ const [cls, tpl] = pool[Math.floor(Math.random()*pool.length)]; addLog(cls, fmtLine(tpl, project.port)); }, 4200);
+  }
+
+  function showReadyPanel(project){
+    clearLogAnimation();
+    $('#logsView').classList.remove('show');
+    const panel = $('#readyPanel');
+    panel.classList.add('show');
+    panel.innerHTML = `
+      <div class="ready-row"><span class="l">${t('ready_framework')}</span><span class="v">${project.framework}</span></div>
+      <div class="ready-row"><span class="l">${t('ready_command')}</span><span class="v">${CMD[project.framework]}</span></div>
+      <div class="ready-row"><span class="l">${t('ready_port')}</span><span class="v">${project.port ? project.port + ' · ' + t('auto_detected') : '—'}</span></div>
+      <div class="ready-note">${t('ready_note')}</div>
+    `;
+  }
+
+  function showNoProjectLogs(){
+    clearLogAnimation();
+    $('#readyPanel').classList.remove('show');
+    $('#logsView').classList.add('show');
+    $('#logsView').innerHTML = `<div class="log-empty">${t('no_logs_1')}<br>${t('no_logs_2')}</div>`;
+  }
+
+  function renderTerminal(project){
+    const prefix = document.getElementById('termPromptPrefix');
+    const output = document.getElementById('termOutput');
+    const title = document.getElementById('termTitle');
+    if(!project){
+      if(prefix) prefix.textContent = '$';
+      if(title) title.textContent = 'Terminal';
+      if(output) output.innerHTML = '<div class="t-line t-out">Ready. Type a command below.</div>';
+      return;
+    }
+    const slug = project.name.toLowerCase().replace(/\s+/g,'-');
+    if(prefix) prefix.textContent = slug + ' $';
+    if(title) title.textContent = 'Terminal — ' + project.name;
+    if(output && output.children.length === 0){
+      output.innerHTML = '<div class="t-line t-out">Ready. Working directory: ' + (project.path || '~') + '</div>';
+    }
+  }
+
+  // Notifications system
+  function showNotification({ type = 'success', title, message, duration = 3500 }) {
+    const container = document.getElementById('notifications');
+    const icons = {
+      success: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>',
+      error: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>',
+      warning: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>'
+    };
+    const notif = document.createElement('div');
+    notif.className = 'notif';
+    notif.innerHTML = `
+      <div class="notif-icon ${type}">${icons[type]}</div>
+      <div class="notif-content">
+        <div class="notif-title">${title}</div>
+        ${message ? `<div class="notif-msg">${message}</div>` : ''}
+      </div>
+    `;
+    container.appendChild(notif);
+    setTimeout(() => {
+      notif.style.animation = 'notif-out .2s ease forwards';
+      setTimeout(() => notif.remove(), 200);
+    }, duration);
+  }
+
+  function fmtUptime(sec){ const m=Math.floor(sec/60), s=sec%60; return m+'m '+String(s).padStart(2,'0')+'s'; }
+
+  function renderStatus(project){
+    const running = project && project.status === 'running';
+    $('#statusView').innerHTML = `
+      <div class="stat-card"><div class="l">${t('stat_pid')}</div><div class="v">${running ? (12000+Math.floor(Math.random()*900)) : '—'}</div></div>
+      <div class="stat-card"><div class="l">${t('stat_uptime')}</div><div class="v" id="uptimeStat">${running ? fmtUptime(uptimeSec) : '—'}</div></div>
+      <div class="stat-card"><div class="l">${t('stat_mem')}</div><div class="v">${running ? (60+Math.floor(Math.random()*90))+' MB' : '—'}</div></div>
+      <div class="stat-card"><div class="l">${t('stat_port')}</div><div class="v">${project && project.port ? project.port : '—'}</div></div>
+    `;
+  }
+
+  function tickUptime(){
+    if(uptimeTimer) clearInterval(uptimeTimer);
+    uptimeTimer = setInterval(()=>{
+      const p = activeId ? getProject(activeId) : null;
+      if(p && p.status==='running'){
+        uptimeSec++;
+        const el = $('#uptimeStat');
+        if(el) el.textContent = fmtUptime(uptimeSec);
+      }
+    }, 1000);
+  }
+
+  function renderBadge(target, project){
+    const fw = project.framework?.toLowerCase() || '';
+    // Try SVG icon first
+    const svgIcon = GLYPH_SVG[project.framework];
+    if (svgIcon) {
+      target.innerHTML = `<span class="fw-icon">${svgIcon}</span>`;
+    } else {
+      target.textContent = GLYPH[project.framework] || project.framework?.[0] || '?';
+    }
+  }
+
+  function previewMarkup(project){
+    if(!project){
+      return `<div class="preview-noproj">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18"/></svg>
+        <span>—</span>
+      </div>`;
+    }
+    if(project.status !== 'running'){
+      return `<div class="preview-stopped">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="9.5"/><polygon points="10 8 16 12 10 16" fill="currentColor" stroke="none"/></svg>
+        <span>${project.name} ${t('stopped_preview_line1')}</span>
+      </div>`;
+    }
+    if(project.type === 'api'){
+      return `<div class="preview-api"><span class="c">// GET /api/health</span><br>
+{<br>
+&nbsp;&nbsp;<span class="k">"status"</span>: <span class="s">"ok"</span>,<br>
+&nbsp;&nbsp;<span class="k">"service"</span>: <span class="s">"${project.name}"</span>,<br>
+&nbsp;&nbsp;<span class="k">"port"</span>: ${project.port},<br>
+&nbsp;&nbsp;<span class="k">"uptime"</span>: <span class="s">"${fmtUptime(uptimeSec)}"</span>,<br>
+&nbsp;&nbsp;<span class="k">"env"</span>: <span class="s">"development"</span><br>
+}</div>`;
+    }
+    return `<div class="preview-site">
+      <div class="p-nav"><div class="p-logo"><i></i>${project.name}</div><div class="p-links"><span>Home</span><span>Docs</span><span>About</span></div></div>
+      <div class="p-hero">
+        <span class="p-eyebrow">${project.framework.toUpperCase()}</span>
+        <div class="p-title">${tf('site_title_generic',{name:'<em>'+project.name+'</em>'})}</div>
+        <div class="p-sub">${t('site_sub_generic')}</div>
+        <button class="p-cta">${t('site_cta_generic')} →</button>
+        <svg class="p-wave" viewBox="0 0 400 120" preserveAspectRatio="none"><path d="M0,60 C100,120 300,0 400,60 L400,120 L0,120 Z" fill="#fff"/></svg>
+      </div>
+    </div>`;
+  }
+
+  function renderHero(){
+    const p = activeId ? getProject(activeId) : null;
+
+    if(!p){
+      $('#heroEmpty').style.display = 'flex';
+      $('#heroContent').style.display = 'none';
+      showNoProjectLogs();
+      renderTerminal(null);
+      renderStatus(null);
+      renderList();
+      return;
+    }
+    $('#heroEmpty').style.display = 'none';
+    $('#heroContent').style.display = 'grid';
+
+    const line = $('#heroStatusLine');
+    line.querySelector('.dot').className = 'dot' + (p.status==='running' ? ' live' : ' off');
+    $('#heroStatusText').textContent = p.status === 'running' ? t('status_active') : t('status_selected');
+
+    renderBadge($('#heroBadge'), p);
+    $('#heroName').textContent = p.name;
+
+    $('#heroTags').innerHTML = `
+      <span class="tag on">${p.framework}</span>
+      <span class="tag">${p.port ? p.port : '----'}</span>
+      <span class="tag ${p.status==='running' ? 'on':''}"><span class="tdot ${p.status==='running'?'live':''}"></span>${p.status==='running' ? t('running') : t('stopped')}</span>
+    `;
+
+    const urlEl = $('#heroUrl'), urlText = $('#heroUrlText');
+    if(p.status === 'running' && p.port){
+      urlEl.classList.remove('disabled');
+      urlText.textContent = 'http://localhost:'+p.port;
+      urlEl.href = '#';
+    } else {
+      urlEl.classList.add('disabled');
+      urlText.textContent = t('not_running');
+    }
+    $('#chromeUrlText').textContent = p.status === 'running' && p.port ? 'localhost:'+p.port : 'localhost';
+
+    const actionBtn = $('#heroActionBtn');
+    if(p.status === 'running'){
+      actionBtn.className = 'pill-btn pill-btn--outline';
+      actionBtn.innerHTML = STOP_ICON + ' ' + t('stop_project');
+    } else {
+      actionBtn.className = 'pill-btn pill-btn--solid';
+      actionBtn.innerHTML = RUN_ICON + ' ' + t('run_project');
+    }
+
+    $('#previewBody').innerHTML = previewMarkup(p);
+
+    if(p.status === 'running') startLogStream(p); else showReadyPanel(p);
+    renderTerminal(p);
+    renderStatus(p);
+    renderList();
+  }
+
+  function renderList(opts = {}){
+    const wrap = $('#projList');
+    const viewAll = $('#viewAllBtn');
+    const filter = opts.filter || 'all';
+    const currentNav = typeof window !== 'undefined' ? window.currentNav : 'dashboard';
+
+    // Filter by navigation
+    let filtered = [...projects];
+    if (filter === 'favorites') {
+      filtered = filtered.filter(p => p.favorite);
+    } else if (filter === 'recent') {
+      filtered = filtered.sort((a, b) => (b.last || '').localeCompare(a.last || '')).slice(0, 5);
+    }
+
+    if(projects.length === 0 || filtered.length === 0){
+      viewAll.style.display = 'none';
+      wrap.innerHTML = `<div class="rb-empty">
+        <div class="ic-circle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></svg></div>
+        <h3>${filter === 'favorites' ? 'No favorites yet' : filter === 'recent' ? 'No recent projects' : t('empty_projects_title')}</h3>
+        <p>${filter === 'favorites' ? 'Star projects to add them here' : filter === 'recent' ? 'Projects you run will appear here' : t('empty_projects_sub')}</p>
+        <button class="pill-btn pill-btn--outline" id="rbEmptyAddBtn">${t('add_project_btn')}</button>
+      </div>`;
+      $('#rbEmptyAddBtn').addEventListener('click', openModal);
+      return;
+    }
+    viewAll.style.display = 'flex';
+
+    const q = $('#searchInput').value.trim().toLowerCase();
+    filtered = filtered.filter(p => !q || p.name.toLowerCase().includes(q) || p.framework.toLowerCase().includes(q) || p.status.includes(q));
+    if(filtered.length === 0){
+      wrap.innerHTML = `<div class="empty-search">${tf('empty_search',{q:$('#searchInput').value.trim()})}</div>`;
+      return;
+    }
+
+    wrap.innerHTML = filtered.map(p => `
+      <div class="proj-card ${p.id===activeId ? 'active':''}" data-id="${p.id}">
+        <div class="badge" data-role="badge"></div>
+        <div class="proj-card-info">
+          <div class="n">${p.name}</div>
+          <div class="m ${p.status==='running' ? 'running':''}">
+            <span class="rdot"></span>${p.status==='running' ? t('running') : t('stopped')}
+            <span class="port">${p.port ? p.port : '----'}</span>
+            ${p.gitBranch ? '<span class="git-branch" title="Git branch">⌥ ' + p.gitBranch + '</span>' : ''}
+          </div>
+        </div>
+        <button class="run-toggle ${p.status==='running' ? 'is-running':''}" data-run="${p.id}">
+          ${p.status==='running' ? STOP_ICON : RUN_ICON}
+        </button>
+        <div class="card-actions">
+          <button class="card-menu-btn" data-menu="${p.id}">
+            <svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="12" cy="19" r="1.5"/></svg>
+          </button>
+          <div class="card-menu" id="menu-${p.id}">
+            <button class="card-menu-item" data-action="open" data-id="${p.id}">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+              Open Folder
+            </button>
+            <button class="card-menu-item" data-action="scripts" data-id="${p.id}">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
+              Quick Commands
+            </button>
+            <button class="card-menu-item" data-action="env" data-id="${p.id}">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18"/><path d="M3 9h18"/></svg>
+              .env Editor
+            </button>
+            <button class="card-menu-item" data-action="refresh" data-id="${p.id}">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+              Refresh
+            </button>
+            <button class="card-menu-item" data-action="logs" data-id="${p.id}">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+              View Logs
+            </button>
+            <div class="card-menu-divider"></div>
+            <button class="card-menu-item danger" data-action="delete" data-id="${p.id}">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+              Delete Project
+            </button>
+          </div>
+        </div>
+      </div>
+    `).join('');
+
+    filtered.forEach(p => renderBadge(wrap.querySelector(`.proj-card[data-id="${p.id}"] [data-role="badge"]`), p));
+
+    wrap.querySelectorAll('.proj-card').forEach(card => {
+      card.addEventListener('click', (e) => {
+        if(e.target.closest('[data-run]')) return;
+        activeId = card.dataset.id;
+        uptimeSec = 0;
+        renderHero();
+      });
+    });
+    wrap.querySelectorAll('[data-run]').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const id = btn.dataset.run;
+        const proj = getProject(id);
+        proj.status === 'running' ? stopProject(id) : startProject(id);
+      });
+    });
+
+    // Card menu button clicks
+    wrap.querySelectorAll('.card-menu-btn').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const id = btn.dataset.menu;
+        const menu = document.getElementById('menu-' + id);
+        // Close all other menus
+        wrap.querySelectorAll('.card-menu.show').forEach(m => {
+          if (m !== menu) m.classList.remove('show');
+        });
+        menu?.classList.toggle('show');
+      });
+    });
+
+    // Card menu actions
+    wrap.querySelectorAll('.card-menu-item').forEach(item => {
+      item.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const action = item.dataset.action;
+        const id = item.dataset.id;
+        const menu = document.getElementById('menu-' + id);
+        menu?.classList.remove('show');
+
+        if (action === 'delete') {
+          if (confirm('Delete project "' + getProject(id)?.name + '"?')) {
+            deleteProject(id);
+            saveHistory();
+          }
+        } else if (action === 'open') {
+          const proj = getProject(id);
+          if (proj?.path) {
+            openFolderInExplorer(proj.path);
+          }
+        } else if (action === 'scripts') {
+          openScriptsModal(id);
+        } else if (action === 'env') {
+          openEnvModal(id);
+        } else if (action === 'refresh') {
+          const proj = getProject(id);
+          if (proj) {
+            addLog('tag-info', 'Project refreshed: ' + proj.name);
+            renderHero();
+          }
+        } else if (action === 'logs') {
+          activeId = id;
+          renderHero();
+          $$('.tab')[0]?.click(); // Click Logs tab
+        }
+      });
+    });
+
+    // Close menus when clicking outside
+    document.addEventListener('click', () => {
+      wrap.querySelectorAll('.card-menu.show').forEach(m => m.classList.remove('show'));
+      document.querySelectorAll('.ctx-menu.show').forEach(m => m.classList.remove('show'));
+    });
+
+    // Context menu on project cards
+    wrap.querySelectorAll('.proj-card').forEach(card => {
+      card.addEventListener('contextmenu', (e) => {
+        e.preventDefault();
+        const id = card.dataset.id;
+        const proj = getProject(id);
+        if (!proj) return;
+        showContextMenu(e.clientX, e.clientY, [
+          { label: proj.status === 'running' ? 'Stop Project' : 'Run Project', action: () => startProject(id) },
+          { label: 'Restart', action: () => { stopProject(id); setTimeout(() => startProject(id), 500); } },
+          { divider: true },
+          { label: 'Open in Browser', action: () => proj.port && window.open('http://localhost:' + proj.port, '_blank') },
+          { label: 'Open in VS Code', action: () => fetch('/api/dev/vscode', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ path: proj.path }) }) },
+          { label: 'Reveal in Explorer', action: () => openFolderInExplorer(proj.path) },
+          { label: 'Copy Path', action: () => navigator.clipboard.writeText(proj.path) },
+          { divider: true },
+          { label: 'Refresh', action: () => renderHero() },
+          { label: 'Delete Project', danger: true, action: () => { if (confirm('Delete "' + proj.name + '"?')) deleteProject(id); } }
+        ]);
+      });
+    });
+
+    // Load git branches for all projects
+    filtered.forEach(async (p) => {
+      if (p.path && !p.gitBranch) {
+        try {
+          const res = await fetch('/api/dev/git-branch', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ cwd: p.path })
+          });
+          const data = await res.json();
+          if (data.git && data.branch) {
+            p.gitBranch = data.branch;
+            const branchEl = wrap.querySelector(`.proj-card[data-id="${p.id}"] .git-branch`);
+            if (!branchEl) {
+              const mEl = wrap.querySelector(`.proj-card[data-id="${p.id}"] .m`);
+              if (mEl) {
+                const span = document.createElement('span');
+                span.className = 'git-branch';
+                span.title = 'Git branch';
+                span.textContent = '⌥ ' + data.branch;
+                mEl.appendChild(span);
+              }
+            }
+          }
+        } catch(e) {}
+      }
+    });
+  }
+
+  // Delete project
+  function deleteProject(id) {
+    const idx = projects.findIndex(p => p.id === id);
+    if (idx > -1) {
+      const proj = projects[idx];
+      if (proj.status === 'running') {
+        stopProject(id);
+      }
+      projects.splice(idx, 1);
+      if (activeId === id) {
+        activeId = projects[0]?.id || null;
+      }
+      saveHistory();
+      renderHero();
+      renderList();
+    }
+  }
+
+  // Open folder in explorer via API
+  function openFolderInExplorer(folderPath) {
+    if (folderPath && folderPath !== '.') {
+      fetch('/api/system/open-folder', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ folderPath })
+      });
+    }
+  }
+
+  // Save history to server - MUST preserve ALL project fields
+  async function saveHistory() {
+    try {
+      // CRITICAL: Save ALL fields, not just a subset
+      // This ensures loadHistory() can restore complete state
+      const history = {
+        projects: projects.map(p => ({
+          // Identity
+          id: p.id,
+          name: p.name,
+          path: p.path,
+          // Framework & commands
+          framework: p.framework,
+          customCommand: p.customCommand || null,
+          previewCommand: p.previewCommand || null,
+          packageManager: p.packageManager || 'npm',
+          defaultPort: p.defaultPort || null,
+          preferredPort: p.preferredPort || null,
+          // Metadata
+          last: p.last,
+          lastOpened: p.lastOpened || null,
+          gitBranch: p.gitBranch || null,
+          favorite: p.favorite || false,
+          hasWebSupport: p.hasWebSupport !== false,
+        })),
+        savedAt: new Date().toISOString()
+      };
+      await fetch('/api/history/save', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(history)
+      });
+    } catch (e) {
+      console.warn('Failed to save history:', e);
+    }
+  }
+
+  // Load history from server
+  async function loadHistory() {
+    try {
+      const res = await fetch('/api/history/load');
+      const data = await res.json();
+      if (data.success && data.data?.projects) {
+        projects.length = 0;
+        data.data.projects.forEach(p => {
+          // Restore COMPLETE state - all saved fields preserved
+          projects.push({
+            // Identity - required
+            id: p.id,
+            name: p.name,
+            path: p.path,
+            // Framework & commands
+            framework: p.framework || 'unknown',
+            customCommand: p.customCommand || null,
+            previewCommand: p.previewCommand || null,
+            packageManager: p.packageManager || 'npm',
+            defaultPort: p.defaultPort || null,
+            preferredPort: p.preferredPort || null,
+            // Metadata
+            last: p.last || null,
+            lastOpened: p.lastOpened || null,
+            gitBranch: p.gitBranch || null,
+            favorite: p.favorite || false,
+            hasWebSupport: p.hasWebSupport !== false,
+            // Runtime state - ALWAYS reset on load (these are transient)
+            status: 'stopped',
+            pid: null,
+            port: null, // Will be re-assigned on next start
+          });
+        });
+      }
+    } catch (e) {
+      console.error('Failed to load history:', e);
+    }
+  }
+
+  function startProjectLocal(id){
+    const target = getProject(id);
+    if(focusMode){
+      projects.forEach(p => {
+        if(p.id !== id && p.status === 'running'){
+          p.status = 'stopped';
+          if(p.id === activeId) addLog('tag-warn', t('focus_stop_log'));
+        }
+      });
+    }
+    target.status = 'running';
+    target.last = t('just_now');
+    uptimeSec = 0;
+    activeId = id;
+    renderHero();
+  }
+
+  function stopProjectLocal(id){
+    const target = getProject(id);
+    target.status = 'stopped';
+    if(activeId === id){
+      addLog('tag-err', t('kill_log'));
+      setTimeout(renderHero, 300);
+    } else {
+      renderList();
+    }
+  }
+
+  // Default: use API, fallback to local
+  function startProject(id) {
+    startProjectAPI(id);
+  }
+
+  function stopProject(id) {
+    stopProjectAPI(id);
+  }
+
+  /* ---------------- add project modal ---------------- */
+  const FRAMEWORKS = ['auto','React','Next.js','Vue','Vite','Node.js','Flutter'];
+  function chipLabel(k){ return k === 'auto' ? (lang==='tr' ? 'Otomatik' : 'Auto-detect') : k; }
+
+  function renderChips(){
+    $('#frameworkChips').innerHTML = FRAMEWORKS.map(k =>
+      `<button type="button" class="chip ${selectedChip===k?'active':''}" data-chip="${k}">${chipLabel(k)}</button>`
+    ).join('');
+    $$('.chip').forEach(c => c.addEventListener('click', () => { selectedChip = c.dataset.chip; renderChips(); }));
+  }
+
+  function detectFramework(text){
+    text = text.toLowerCase();
+    if(text.includes('next')) return 'Next.js';
+    if(text.includes('vue')) return 'Vue';
+    if(text.includes('flutter')) return 'Flutter';
+    if(text.includes('vite')) return 'Vite';
+    if(text.includes('node') || text.includes('api') || text.includes('server') || text.includes('backend')) return 'Node.js';
+    return 'React';
+  }
+
+  function openModal(){
+    $('#modalName').value = '';
+    $('#modalPath').value = '';
+    selectedChip = 'auto';
+    renderChips();
+    $('#modalSubmitBtn').disabled = true;
+    $('#modalOverlay').classList.add('show');
+    setTimeout(()=> $('#modalName').focus(), 60);
+  }
+  function closeModal(){ $('#modalOverlay').classList.remove('show'); }
+
+  function slugify(name){ return name.toLowerCase().trim().replace(/[^a-z0-9]+/g,'-').replace(/(^-|-$)/g,'') || ('project-'+Date.now()); }
+
+  // Submit new project form
+  function submitModal(){
+    const name = $('#modalName')?.value?.trim();
+    if(!name) return;
+    const path = $('#modalPath')?.value?.trim() || '.';
+    const framework = selectedChip === 'auto' ? 'auto' : selectedChip;
+    let id = slugify(name);
+    while(getProject(id)) id = id + '-2';
+    const project = {
+      id, name, framework, path,
+      type: TYPE(framework),
+      status:'stopped',
+      port: PORT_DEFAULT[framework],
+      last: t('just_now')
+    };
+    projects.unshift(project);
+    activeId = id;
+    closeModal();
+    renderHero();
+    renderList();
+  }
+
+  /* ---------------- events ---------------- */
+  // OPTIMIZED: Debounced search input to prevent excessive renders
+  const debouncedRenderList = debounce(() => renderList(), 200);
+  $('#searchInput').addEventListener('input', debouncedRenderList);
+
+  $('#heroActionBtn').addEventListener('click', () => {
+    const p = getProject(activeId);
+    p.status === 'running' ? stopProject(p.id) : startProject(p.id);
+  });
+
+  // Hero menu - three dots button
+  const heroMenu = document.getElementById('heroMenu');
+  document.getElementById('heroMoreBtn')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    heroMenu?.classList.toggle('show');
+  });
+
+  // Hero menu actions
+  heroMenu?.querySelectorAll('.hero-menu-item').forEach(item => {
+    item.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const action = item.dataset.action;
+      heroMenu.classList.remove('show');
+
+      const proj = getProject(activeId);
+      if (!proj) return;
+
+      if (action === 'open') {
+        if (proj.path) openFolderInExplorer(proj.path);
+      } else if (action === 'terminal') {
+        toggleTerminal(activeId);
+      } else if (action === 'copy') {
+        if (proj.path) navigator.clipboard.writeText(proj.path);
+        else if (proj.name) navigator.clipboard.writeText(proj.name);
+      } else if (action === 'delete') {
+        if (confirm('Delete project "' + proj.name + '"?')) {
+          deleteProject(activeId);
+        }
+      }
+    });
+  });
+
+  // Close hero menu when clicking outside
+  document.addEventListener('click', () => {
+    heroMenu?.classList.remove('show');
+  });
+
+  $$('.tab').forEach(tab => {
+    tab.addEventListener('click', () => {
+      $$('.tab').forEach(t2 => t2.classList.remove('active'));
+      tab.classList.add('active');
+      $('#logsView').classList.remove('show');
+      $('#readyPanel').classList.remove('show');
+      $('#termView').classList.remove('show');
+      $('#statusView').classList.remove('show');
+      const p = activeId ? getProject(activeId) : null;
+      if(tab.dataset.tab === 'logs'){
+        if(p && p.status==='running') $('#logsView').classList.add('show');
+        else if(p) $('#readyPanel').classList.add('show');
+        else $('#logsView').classList.add('show');
+      } else if(tab.dataset.tab === 'term'){
+        $('#termView').classList.add('show');
+      } else {
+        $('#statusView').classList.add('show');
+        renderStatus(p);
+      }
+    });
+  });
+
+  $('#clearLogsBtn').addEventListener('click', () => { $('#logsView').innerHTML = ''; });
+
+  $('#pauseBtn').addEventListener('click', function(){
+    paused = !paused;
+    this.style.color = paused ? 'var(--ink-1)' : '';
+    this.style.background = paused ? 'var(--surface-strong)' : '';
+  });
+
+  $('#focusModeToggle').addEventListener('change', function(){ focusMode = this.checked; });
+  $('#autoStopToggle').addEventListener('change', function(){ autoStop = this.checked; });
+
+  let currentNav = 'dashboard';
+
+  $$('.nav-item').forEach(item => {
+    item.addEventListener('click', (e) => {
+      e.preventDefault();
+      $$('.nav-item').forEach(i => i.classList.remove('active'));
+      item.classList.add('active');
+
+      // Navigation logic - filter projects
+      currentNav = item.dataset.nav;
+
+      // Handle special views
+      if (currentNav === 'settings') {
+        openSettingsModal();
+        return;
+      } else if (currentNav === 'favorites') {
+        // Show only favorites
+        renderList({ filter: 'favorites' });
+      } else if (currentNav === 'recent') {
+        // Show recent
+        renderList({ filter: 'recent' });
+      } else {
+        // Dashboard - show all
+        renderList({ filter: 'all' });
+      }
+    });
+  });
+
+  $('#themeBtn').addEventListener('click', () => document.body.classList.toggle('dimmed'));
+
+  $('#refreshBtn').addEventListener('click', function(){ this.classList.add('spin'); setTimeout(()=> this.classList.remove('spin'), 600); });
+
+  $('#newProjectBtn').addEventListener('click', openModal);
+  $('#heroEmptyBtn').addEventListener('click', openModal);
+  $('#rbAddBtn').addEventListener('click', openModal);
+  $('#modalCloseBtn').addEventListener('click', closeModal);
+  $('#modalCancelBtn').addEventListener('click', closeModal);
+  $('#modalOverlay').addEventListener('click', (e)=>{ if(e.target.id==='modalOverlay') closeModal(); });
+  $('#modalName').addEventListener('input', function(){ $('#modalSubmitBtn').disabled = !this.value.trim(); });
+  $('#modalSubmitBtn').addEventListener('click', submitModal);
+
+  $('#portManagerBtn').addEventListener('click', () => alert(t('port_alert')));
+
+  // Language dropdown - fallback languages
+  const FALLBACK_LANGUAGES = [
+    { code: 'tr', name: 'Türkçe' },
+    { code: 'en', name: 'English' },
+    { code: 'ru', name: 'Русский' },
+    { code: 'de', name: 'Deutsch' },
+    { code: 'fr', name: 'Français' },
+    { code: 'zh', name: '中文' },
+    { code: 'ja', name: '日本語' },
+    { code: 'es', name: 'Español' },
+    { code: 'ko', name: '한국어' },
+    { code: 'ar', name: 'العربية' },
+    { code: 'pt', name: 'Português' },
+    { code: 'hi', name: 'हिन्दी' }
+  ];
+
+  // Build language dropdown
+  async function buildLangDropdown() {
+    const dropdown = document.getElementById('langDropdown');
+    const currentEl = document.getElementById('langCurrent');
+    if (!dropdown) return;
+
+    let languages = FALLBACK_LANGUAGES;
+
+    // Try to fetch from backend
+    try {
+      const res = await fetch('/api/i18n/languages');
+      const data = await res.json();
+      if (data.success && data.languages && data.languages.length > 0) {
+        languages = data.languages;
+      }
+    } catch (e) {
+      console.warn('Using fallback languages:', e);
+    }
+
+    // Build dropdown HTML
+    dropdown.innerHTML = languages.map(l =>
+      '<button class="lang-option" data-lang="' + l.code + '">' +
+      l.name + '<span>' + l.code.toUpperCase() + '</span></button>'
+    ).join('');
+
+    // Add click handlers
+    dropdown.querySelectorAll('.lang-option').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const code = btn.dataset.lang;
+        setLang(code);
+        dropdown.classList.remove('show');
+      });
+    });
+
+    // Update current language display
+    if (currentEl) {
+      currentEl.textContent = (lang || 'tr').toUpperCase();
+    }
+  }
+
+  // Language button - toggle dropdown
+  document.getElementById('langBtn')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const dropdown = document.getElementById('langDropdown');
+    if (dropdown) dropdown.classList.toggle('show');
+  });
+
+  // Close dropdown when clicking outside
+  document.addEventListener('click', (e) => {
+    if (!e.target.closest('.lang-switch')) {
+      const dropdown = document.getElementById('langDropdown');
+      if (dropdown) dropdown.classList.remove('show');
+    }
+  });
+
+  function setLang(l) {
+    lang = l;
+    localStorage.setItem('localhub_lang', l);
+    applyStaticI18n();
+    buildLangDropdown();
+    renderHero();
+  }
+
+  // File picker - native folder selection
+  document.getElementById('browseFolderBtn')?.addEventListener('click', () => {
+    const folderPicker = document.getElementById('folderPicker');
+    folderPicker.click();
+  });
+
+  document.getElementById('folderPicker')?.addEventListener('change', (e) => {
+    const pathInput = document.getElementById('modalPath');
+    const nameInput = document.getElementById('modalName');
+    const files = e.target.files;
+
+    if (files && files.length > 0) {
+      // Get the first file's path (folder path)
+      const filePath = files[0].webkitRelativePath || files[0].path;
+      const folderPath = filePath.split('/')[0];
+
+      if (pathInput) {
+        pathInput.value = folderPath || files[0].path;
+        pathInput.style.borderColor = 'var(--white-solid)';
+        setTimeout(() => { pathInput.style.borderColor = ''; }, 1500);
+      }
+
+      // Auto-fill name from folder name
+      if (!nameInput.value) {
+        const folderName = (folderPath || files[0].name).split(/[\\/]/).pop();
+        nameInput.value = folderName;
+      }
+
+      // Trigger input event to validate
+      pathInput?.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+
+    // Reset input so same folder can be selected again
+    e.target.value = '';
+  });
+
+  // ==================== API FUNCTIONS ==================== */
+  // Lightweight system stats - updates every 5 seconds
+  let statsInterval = null;
+
+  async function updateSystemStats() {
+    try {
+      const res = await fetch('/api/system/realtime');
+      const data = await res.json();
+
+      // CPU
+      const cpuVal = document.getElementById('cpuVal');
+      const cpuBar = document.getElementById('cpuBar');
+      if (cpuVal) cpuVal.textContent = data.cpu.usage.toFixed(1) + '%';
+      if (cpuBar) cpuBar.style.width = Math.min(data.cpu.usage, 100) + '%';
+
+      // RAM
+      const ramVal = document.getElementById('ramVal');
+      const ramBar = document.getElementById('ramBar');
+      if (ramVal) ramVal.textContent = data.memory.used.toFixed(1) + ' / ' + data.memory.total.toFixed(1) + ' GB';
+      if (ramBar) ramBar.style.width = Math.min(data.memory.percent, 100) + '%';
+
+      // Disk - show C: drive info or fallback
+      const diskVal = document.getElementById('diskVal');
+      const diskBar = document.getElementById('diskBar');
+      if (diskVal) {
+        if (data.disk.total > 0) {
+          diskVal.textContent = data.disk.used.toFixed(1) + ' / ' + data.disk.total.toFixed(1) + ' GB';
+        } else {
+          diskVal.textContent = '-- GB'; // Fallback when disk info unavailable
+        }
+      }
+      if (diskBar) diskBar.style.width = Math.min(data.disk.percent, 100) + '%';
+    } catch (e) {
+      console.error('Failed to update system stats:', e);
+    }
+  }
+
+  // Start lightweight polling (every 5 seconds)
+  let systemInfo = { dataDir: 'data' };
+  fetch('/api/system/info').then(r => r.json()).then(info => {
+    systemInfo = info;
+    const pathEl = document.getElementById('settingsDataPath');
+    if (pathEl) pathEl.textContent = info.dataDir || 'data';
+  }).catch(() => {});
+
+  function startStatsPolling() {
+    if (statsInterval) clearInterval(statsInterval);
+    updateSystemStats(); // Initial update
+    // Poll every 10 seconds - low frequency to minimize system load
+    statsInterval = setInterval(updateSystemStats, 10000);
+  }
+
+  async function loadProjects() {
+    // Try to load from API first
+    try {
+      const res = await fetch('/api/projects');
+      const data = await res.json();
+      if (data.success && data.projects && data.projects.length > 0) {
+        projects.length = 0;
+        data.projects.forEach(p => {
+          p.status = p.status || 'stopped';
+          projects.push(p);
+        });
+        updateSidebarStats();
+        renderHero();
+        renderList();
+        return;
+      }
+    } catch (e) {}
+
+    // Fallback: load from history API
+    await loadHistory();
+    updateSidebarStats();
+    renderHero();
+    renderList();
+  }
+
+  async function startProjectAPI(id) {
+    try {
+      const res = await fetch('/api/process/start/' + id, { method: 'POST' });
+      const data = await res.json();
+      if (data.success) {
+        const p = getProject(id);
+        if (p) { p.status = 'running'; p.port = data.port; p.pid = data.pid; }
+        updateSidebarStats();
+        renderHero();
+        renderList();
+      }
+    } catch (e) {
+      startProject(id);
+    }
+  }
+
+  async function stopProjectAPI(id) {
+    try {
+      await fetch('/api/process/stop/' + id, { method: 'POST' });
+      const p = getProject(id);
+      if (p) { p.status = 'stopped'; p.port = null; }
+      updateSidebarStats();
+      renderHero();
+      renderList();
+    } catch (e) {
+      stopProject(id);
+    }
+  }
+
+  // Submit project to backend
+  async function submitProjectToBackend(name, folderPath, framework) {
+    try {
+      const res = await fetch('/api/projects', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name, path: folderPath, framework })
+      });
+      const data = await res.json();
+      if (data.success) {
+        await loadProjects();
+        return true;
+      }
+      return false;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  // ==================== API FUNCTIONS ==================== */
+  // Project operations use API backend
+
+  // Update button handlers for project list
+  document.addEventListener('click', (e) => {
+    const runBtn = e.target.closest('[data-run]');
+    if (runBtn) {
+      e.stopPropagation();
+      const id = runBtn.dataset.run;
+      const proj = getProject(id);
+      if (proj?.status === 'running') {
+        stopProjectAPI(id);
+      } else {
+        startProjectAPI(id);
+      }
+    }
+  });
+
+  // ==================== TERMINAL ==================== */
+  // Opens system terminal in project folder via server API
+  async function openSystemTerminal(projectId) {
+    const proj = getProject(projectId);
+    const workDir = proj?.path || '.';
+    try {
+      await fetch('/api/system/open-terminal', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ path: workDir })
+      });
+    } catch (e) {
+      console.error('Failed to open terminal:', e);
+    }
+  }
+
+  // Terminal button - opens system terminal
+  document.getElementById('terminalBtn')?.addEventListener('click', () => {
+    if (activeId) {
+      openSystemTerminal(activeId);
+    } else {
+      // Open terminal in home directory
+      openSystemTerminal('default');
+    }
+  });
+
+  // Hero menu terminal option
+  function toggleTerminal(projectId) {
+    openSystemTerminal(projectId || activeId);
+  }
+
+  /* ==================== INTEGRATED TERMINAL ==================== */
+  const termHistory = [];
+  let termHistIdx = -1;
+
+  function termAppendLine(text, cls) {
+    const output = document.getElementById('termOutput');
+    if (!output) return;
+    const div = document.createElement('div');
+    div.className = 't-line ' + (cls || 't-out');
+    div.textContent = text;
+    output.appendChild(div);
+    output.scrollTop = output.scrollHeight;
+  }
+
+  function termRunCommand(cmd) {
+    const p = activeId ? getProject(activeId) : null;
+    const prefix = document.getElementById('termPromptPrefix');
+    const promptText = prefix ? prefix.textContent : '$';
+
+    termAppendLine(promptText + ' ' + cmd, 't-cmd');
+
+    if (!cmd.trim()) return;
+
+    // Save to history
+    termHistory.unshift(cmd);
+    if (termHistory.length > 50) termHistory.pop();
+    termHistIdx = -1;
+
+    // Execute via API
+    fetch('/api/terminal/exec', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        command: cmd,
+        cwd: p?.path || process.env.USERPROFILE || 'C:\\'
+      })
+    }).then(r => r.json()).then(data => {
+      if (data.stdout) data.stdout.split('\n').forEach(line => termAppendLine(line, 't-out'));
+      if (data.stderr) data.stderr.split('\n').forEach(line => termAppendLine(line, 't-err'));
+      if (data.error) termAppendLine('Error: ' + data.error, 't-err');
+      if (data.success && !data.stdout && !data.stderr) termAppendLine('Done.', 't-ok');
+    }).catch(e => termAppendLine('Request failed: ' + e.message, 't-err'));
+  }
+
+  // Terminal input handler
+  document.getElementById('termInput')?.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      const val = e.target.value;
+      e.target.value = '';
+      termRunCommand(val);
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      if (termHistIdx < termHistory.length - 1) {
+        termHistIdx++;
+        e.target.value = termHistory[termHistIdx] || '';
+      }
+    } else if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      if (termHistIdx > 0) {
+        termHistIdx--;
+        e.target.value = termHistory[termHistIdx] || '';
+      } else {
+        termHistIdx = -1;
+        e.target.value = '';
+      }
+    } else if (e.key === 'l' && e.ctrlKey) {
+      e.preventDefault();
+      document.getElementById('termOutput').innerHTML = '';
+    }
+  });
+
+  // Terminal reset button
+  document.getElementById('termResetBtn')?.addEventListener('click', () => {
+    const output = document.getElementById('termOutput');
+    if (output) output.innerHTML = '';
+    const input = document.getElementById('termInput');
+    if (input) input.value = '';
+    termHistory.length = 0;
+    termHistIdx = -1;
+    const p = activeId ? getProject(activeId) : null;
+    renderTerminal(p);
+    termAppendLine('Terminal reset.', 't-ok');
+  });
+
+  // Terminal clear button
+  document.getElementById('termClearBtn')?.addEventListener('click', () => {
+    const output = document.getElementById('termOutput');
+    if (output) output.innerHTML = '';
+  });
+
+  // Start system stats polling (lightweight, every 5 seconds)
+  startStatsPolling();
+  buildLangDropdown();
+  loadProjects();
+
+  // ============================================================
+  // PWA: Register Service Worker
+  // ============================================================
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', async () => {
+      try {
+        const registration = await navigator.serviceWorker.register('/sw.js');
+        console.log('[PWA] Service Worker registered:', registration.scope);
+
+        registration.addEventListener('updatefound', () => {
+          const newWorker = registration.installing;
+          newWorker?.addEventListener('statechange', () => {
+            if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
+              showNotification({
+                type: 'success',
+                title: 'Update Available',
+                message: 'New version ready. Refresh to update.'
+              });
+            }
+          });
+        });
+      } catch (error) {
+        console.warn('[PWA] Service Worker registration failed:', error);
+      }
+    });
+  }
+
+  /* ==================== SETTINGS MODAL ==================== */
+  function openSettingsModal() {
+    loadSettingsToUI();
+    document.getElementById('settingsOverlay').classList.add('show');
+  }
+
+  function closeSettingsModal() {
+    document.getElementById('settingsOverlay').classList.remove('show');
+    // Reset nav to dashboard
+    $$('.nav-item').forEach(i => i.classList.remove('active'));
+    $$('.nav-item[data-nav="dashboard"]')[0]?.classList.add('active');
+    currentNav = 'dashboard';
+  }
+
+  function loadSettingsToUI() {
+    const s = JSON.parse(localStorage.getItem('localhub_settings') || '{}');
+    const set = (id, val) => { const el = document.getElementById(id); if (el) el.checked = !!val; };
+    const setVal = (id, val) => { const el = document.getElementById(id); if (el) el.value = val || ''; };
+
+    setVal('settingsLang', s.lang || lang);
+    set('settingsAutoSave', s.autoSave !== false);
+    set('settingsTerminalPath', s.terminalInProject !== false);
+    setVal('settingsTerminal', s.defaultTerminal || 'powershell');
+    setVal('settingsEditor', s.externalEditor || 'auto');
+    setVal('settingsAiCmd', s.aiCommand || 'claude');
+    set('settingsGit', s.gitIntegration !== false);
+    set('settingsAnimations', s.animations !== false);
+    set('settingsSystemStats', s.systemStats !== false);
+    set('settingsCompact', s.compactView || false);
+    setVal('settingsPortMin', s.portMin || 3000);
+    setVal('settingsPortMax', s.portMax || 9000);
+  }
+
+  function saveSettingsFromUI() {
+    const get = (id) => { const el = document.getElementById(id); return el ? el.checked : false; };
+    const getVal = (id) => { const el = document.getElementById(id); return el ? el.value : ''; };
+
+    const settings = {
+      lang: getVal('settingsLang'),
+      autoSave: get('settingsAutoSave'),
+      terminalInProject: get('settingsTerminalPath'),
+      defaultTerminal: getVal('settingsTerminal'),
+      externalEditor: getVal('settingsEditor'),
+      aiCommand: getVal('settingsAiCmd'),
+      gitIntegration: get('settingsGit'),
+      animations: get('settingsAnimations'),
+      systemStats: get('settingsSystemStats'),
+      compactView: get('settingsCompact'),
+      portMin: parseInt(getVal('settingsPortMin')) || 3000,
+      portMax: parseInt(getVal('settingsPortMax')) || 9000,
+    };
+
+    localStorage.setItem('localhub_settings', JSON.stringify(settings));
+
+    // Apply language change
+    if (settings.lang && settings.lang !== lang) {
+      setLang(settings.lang);
+    }
+
+    // Apply animations
+    if (!settings.animations) {
+      document.documentElement.style.setProperty('--anim-duration', '0s');
+    } else {
+      document.documentElement.style.removeProperty('--anim-duration');
+    }
+
+    // Apply compact view
+    document.body.classList.toggle('compact-view', settings.compactView);
+
+    // Apply system stats visibility
+    const sysBlock = document.querySelector('.system');
+    if (sysBlock) sysBlock.style.display = settings.systemStats ? '' : 'none';
+
+    closeSettingsModal();
+  }
+
+  function resetSettings() {
+    localStorage.removeItem('localhub_settings');
+    loadSettingsToUI();
+  }
+
+  // Settings modal event listeners
+  document.getElementById('settingsNav')?.addEventListener('click', (e) => {
+    e.preventDefault();
+    openSettingsModal();
+  });
+
+  document.getElementById('settingsCloseBtn')?.addEventListener('click', closeSettingsModal);
+  document.getElementById('settingsCancelBtn')?.addEventListener('click', closeSettingsModal);
+  document.getElementById('settingsSaveBtn')?.addEventListener('click', saveSettingsFromUI);
+  document.getElementById('settingsReset')?.addEventListener('click', () => {
+    if (confirm('Reset all settings to defaults?')) resetSettings();
+  });
+  document.getElementById('settingsOverlay')?.addEventListener('click', (e) => {
+    if (e.target.id === 'settingsOverlay') closeSettingsModal();
+  });
+  document.getElementById('settingsOpenData')?.addEventListener('click', () => {
+    openFolderInExplorer(systemInfo.dataDir || 'data');
+  });
+
+  // Apply saved settings on load
+  (function applySavedSettings() {
+    const s = JSON.parse(localStorage.getItem('localhub_settings') || '{}');
+    if (s.lang && s.lang !== lang) setLang(s.lang);
+    if (s.compactView) document.body.classList.add('compact-view');
+    if (s.systemStats === false) { const b = document.querySelector('.system'); if (b) b.style.display = 'none'; }
+    if (s.animations === false) document.documentElement.style.setProperty('--anim-duration', '0s');
+  })();
+
+  /* ==================== DEVELOPER FEATURES ==================== */
+
+  // Context Menu
+  function showContextMenu(x, y, items) {
+    // Remove existing menu
+    document.querySelectorAll('.ctx-menu').forEach(m => m.remove());
+    const menu = document.createElement('div');
+    menu.className = 'ctx-menu';
+    menu.style.left = x + 'px';
+    menu.style.top = y + 'px';
+    items.forEach(item => {
+      if (item.divider) {
+        menu.innerHTML += '<div class="ctx-divider"></div>';
+      } else {
+        const btn = document.createElement('button');
+        btn.className = 'ctx-item' + (item.danger ? ' danger' : '');
+        btn.textContent = item.label;
+        btn.addEventListener('click', () => { item.action(); menu.remove(); });
+        menu.appendChild(btn);
+      }
+    });
+    document.body.appendChild(menu);
+    // Adjust if off-screen
+    const rect = menu.getBoundingClientRect();
+    if (rect.right > window.innerWidth) menu.style.left = (x - rect.width) + 'px';
+    if (rect.bottom > window.innerHeight) menu.style.top = (y - rect.height) + 'px';
+  }
+
+  // Quick Commands Modal
+  let scriptsProjectId = null;
+
+  async function openScriptsModal(projectId) {
+    const proj = getProject(projectId);
+    if (!proj || !proj.path) return;
+    scriptsProjectId = projectId;
+
+    const list = document.getElementById('scriptsList');
+    list.innerHTML = '<div class="dev-empty">Loading scripts...</div>';
+    document.getElementById('scriptsOverlay').classList.add('show');
+
+    try {
+      const res = await fetch('/api/dev/scripts', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ cwd: proj.path })
+      });
+      const data = await res.json();
+
+      if (!data.success || Object.keys(data.scripts).length === 0) {
+        list.innerHTML = '<div class="dev-empty">No scripts found in package.json</div>';
+        return;
+      }
+
+      list.innerHTML = Object.entries(data.scripts).map(([name, cmd]) => `
+        <div class="dev-script-item" data-cmd="npm run ${name}">
+          <span class="dev-script-name">${name}</span>
+          <span class="dev-script-cmd">${cmd}</span>
+          <button class="dev-script-run" data-run-cmd="npm run ${name}">Run</button>
+        </div>
+      `).join('');
+
+      list.querySelectorAll('.dev-script-run').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const cmd = btn.dataset.runCmd;
+          document.getElementById('scriptsOverlay').classList.remove('show');
+          // Switch to terminal tab and run
+          $$('.tab')[1]?.click();
+          setTimeout(() => {
+            const input = document.getElementById('termInput');
+            if (input) { input.value = cmd; input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' })); }
+          }, 100);
+        });
+      });
+    } catch (e) {
+      list.innerHTML = '<div class="dev-empty">Failed to load scripts</div>';
+    }
+  }
+
+  // .env Editor Modal
+  let envProjectId = null;
+
+  async function openEnvModal(projectId) {
+    const proj = getProject(projectId);
+    if (!proj || !proj.path) return;
+    envProjectId = projectId;
+
+    const grid = document.getElementById('envGrid');
+    grid.innerHTML = '';
+    document.getElementById('envOverlay').classList.add('show');
+
+    try {
+      const res = await fetch('/api/dev/env-read', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ cwd: proj.path })
+      });
+      const data = await res.json();
+
+      const env = data.env || {};
+      const entries = Object.entries(env);
+
+      if (entries.length === 0) {
+        addEnvRow('', '');
+      } else {
+        entries.forEach(([key, val]) => addEnvRow(key, val));
+      }
+    } catch (e) {
+      addEnvRow('', '');
+    }
+  }
+
+  function addEnvRow(key, val) {
+    const grid = document.getElementById('envGrid');
+    const row = document.createElement('div');
+    row.className = 'env-row';
+    row.innerHTML = `
+      <input class="env-key" placeholder="KEY" value="${key}" spellcheck="false">
+      <input class="env-val" placeholder="value" value="${val}" spellcheck="false">
+      <button class="env-del" title="Remove">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    `;
+    row.querySelector('.env-del').addEventListener('click', () => row.remove());
+    grid.appendChild(row);
+  }
+
+  document.getElementById('envAddBtn')?.addEventListener('click', () => addEnvRow('', ''));
+
+  document.getElementById('envSaveBtn')?.addEventListener('click', async () => {
+    const proj = envProjectId ? getProject(envProjectId) : null;
+    if (!proj?.path) return;
+
+    const env = {};
+    document.querySelectorAll('#envGrid .env-row').forEach(row => {
+      const key = row.querySelector('.env-key')?.value?.trim();
+      const val = row.querySelector('.env-val')?.value || '';
+      if (key) env[key] = val;
+    });
+
+    try {
+      await fetch('/api/dev/env-save', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ cwd: proj.path, env })
+      });
+      document.getElementById('envOverlay').classList.remove('show');
+      addLog('tag-ok', '.env saved for ' + proj.name);
+    } catch (e) {
+      addLog('tag-err', 'Failed to save .env');
+    }
+  });
+
+  /* ==================== PORT MANAGER ==================== */
+  function openPortManager() {
+    document.getElementById('portOverlay').classList.add('show');
+    loadPortRange();
+    refreshActivePorts();
+  }
+
+  function loadPortRange() {
+    const s = JSON.parse(localStorage.getItem('localhub_settings') || '{}');
+    document.getElementById('portRangeMin').value = s.portMin || 3000;
+    document.getElementById('portRangeMax').value = s.portMax || 9000;
+  }
+
+  function savePortRange() {
+    const s = JSON.parse(localStorage.getItem('localhub_settings') || '{}');
+    s.portMin = parseInt(document.getElementById('portRangeMin').value) || 3000;
+    s.portMax = parseInt(document.getElementById('portRangeMax').value) || 9000;
+    localStorage.setItem('localhub_settings', JSON.stringify(s));
+    addLog('tag-ok', 'Port range saved: ' + s.portMin + '-' + s.portMax);
+  }
+
+  async function checkPort() {
+    const port = parseInt(document.getElementById('portCheckInput').value);
+    if (!port) return;
+    const resultEl = document.getElementById('portCheckResult');
+    resultEl.style.display = 'block';
+    resultEl.innerHTML = '<span class="port-status-dot"></span> Checking...';
+    
+    try {
+      const res = await fetch('/api/dev/check-port', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ port })
+      });
+      const data = await res.json();
+      const inUse = data.inUse;
+      resultEl.innerHTML = `
+        <span class="port-status-dot ${inUse ? 'used' : 'free'}"></span>
+        <span>Port ${port}: ${inUse ? 'IN USE' : 'FREE'}</span>
+      `;
+      resultEl.className = 'port-status ' + (inUse ? 'port-used' : 'port-free');
+    } catch (e) {
+      resultEl.innerHTML = '<span class="port-status-dot used"></span> Check failed';
+      resultEl.className = 'port-status port-used';
+    }
+  }
+
+  async function refreshActivePorts() {
+    const listEl = document.getElementById('activePortsList');
+    listEl.innerHTML = '<div class="dev-empty">Loading...</div>';
+    
+    try {
+      // Try backend for accurate LocalHub ports
+      const res = await fetch('/api/dev/active-ports');
+      const data = await res.json();
+      
+      let html = '';
+      if (data.ports && data.ports.length > 0) {
+        html = data.ports.map(p => `
+          <div class="dev-script-item">
+            <span class="dev-script-name">${p.project}</span>
+            <span class="dev-script-cmd">Port ${p.port} (PID: ${p.pid || '?'})</span>
+            <button class="dev-script-run" onclick="killPort(${p.port})">Kill</button>
+          </div>
+        `).join('');
+      } else {
+        // Fallback to local state
+        const running = projects.filter(p => p.status === 'running' && p.port);
+        if (running.length > 0) {
+          html = running.map(p => `
+            <div class="dev-script-item">
+              <span class="dev-script-name">${p.name}</span>
+              <span class="dev-script-cmd">Port ${p.port} (PID: ${p.pid || '?'})</span>
+              <button class="dev-script-run" onclick="killPort(${p.port})">Kill</button>
+            </div>
+          `).join('');
+        } else {
+          html = '<div class="dev-empty">No running LocalHub projects</div>';
+        }
+      }
+      listEl.innerHTML = html;
+    } catch (e) {
+      // Fallback
+      const running = projects.filter(p => p.status === 'running' && p.port);
+      if (running.length > 0) {
+        listEl.innerHTML = running.map(p => `
+          <div class="dev-script-item">
+            <span class="dev-script-name">${p.name}</span>
+            <span class="dev-script-cmd">Port ${p.port} (PID: ${p.pid || '?'})</span>
+            <button class="dev-script-run" onclick="killPort(${p.port})">Kill</button>
+          </div>
+        `).join('');
+      } else {
+        listEl.innerHTML = '<div class="dev-empty">No running LocalHub projects</div>';
+      }
+    }
+  }
+
+  // Global for inline onclick
+  window.killPort = async (port) => {
+    try {
+      await fetch('/api/dev/kill-port', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ port })
+      });
+      addLog('tag-ok', 'Port ' + port + ' freed');
+      refreshActivePorts();
+    } catch (e) {
+      addLog('tag-err', 'Failed to kill port ' + port);
+    }
+  };
+
+  // Keyboard shortcuts
+  document.addEventListener('keydown', (e) => {
+    const ctrl = e.ctrlKey || e.metaKey;
+    if (ctrl && e.key === 'p') {
+      e.preventDefault();
+      document.getElementById('searchInput')?.focus();
+    }
+    if (ctrl && e.shiftKey && e.key === 'T') {
+      e.preventDefault();
+      document.querySelector('[data-tab="term"]')?.click();
+    }
+    if (ctrl && e.key === 'r' && activeId) {
+      e.preventDefault();
+      stopProject(activeId);
+      setTimeout(() => startProject(activeId), 500);
+    }
+    if (ctrl && e.key === 'b' && activeId) {
+      e.preventDefault();
+      const p = getProject(activeId);
+      if (p?.status === 'running' && p?.port) {
+        window.open('http://localhost:' + p.port, '_blank');
+      }
+    }
+    if (ctrl && e.key === 'n') {
+      e.preventDefault();
+      openModal();
+    }
+  });
+
+  // Port Manager event listeners
+  document.getElementById('portManagerBtn')?.addEventListener('click', openPortManager);
+  document.getElementById('portCheckBtn')?.addEventListener('click', checkPort);
+  document.getElementById('portCheckInput')?.addEventListener('keydown', (e) => { if(e.key==='Enter') checkPort(); });
+  document.getElementById('portRangeSaveBtn')?.addEventListener('click', savePortRange);
+
+  // Preview Controls
+  let previewWidth = '100%';
+  document.querySelectorAll('.res-tab').forEach(tab => {
+    tab.addEventListener('click', () => {
+      document.querySelectorAll('.res-tab').forEach(t => t.classList.remove('active'));
+      tab.classList.add('active');
+      previewWidth = tab.dataset.w;
+      const browser = document.querySelector('.browser');
+      if (browser) {
+        browser.style.width = previewWidth;
+        browser.style.maxWidth = '100%';
+        browser.style.margin = '0 auto';
+        browser.style.transition = 'width 0.3s ease';
+      }
+    });
+  });
+  document.getElementById('reloadPreview')?.addEventListener('click', () => {
+    const p = activeId ? getProject(activeId) : null;
+    if (p?.status === 'running') {
+      addLog('tag-info', 'Preview reloaded for ' + p.name);
+      renderHero();
+    }
+  });
+  document.getElementById('openPreviewBrowser')?.addEventListener('click', () => {
+    const p = activeId ? getProject(activeId) : null;
+    if (p?.status === 'running' && p?.port) {
+      window.open('http://localhost:' + p.port, '_blank');
+    }
+  });
+  document.getElementById('fullscreenPreview')?.addEventListener('click', () => {
+    const p = activeId ? getProject(activeId) : null;
+    if (p?.status === 'running' && p?.port) {
+      const url = 'http://localhost:' + p.port;
+      const fullscreenWindow = window.open(url, 'fullscreen', 'fullscreen=yes');
+      if (fullscreenWindow) {
+        fullscreenWindow.moveTo(0, 0);
+        fullscreenWindow.resizeTo(screen.width, screen.height);
+      }
+    }
+  });
+
+})();
+</script>
+</body>
+</html>

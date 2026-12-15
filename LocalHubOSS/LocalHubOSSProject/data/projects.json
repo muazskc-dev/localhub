@@ -1,0 +1,26 @@
+[
+  {
+    "name": "Test Project",
+    "path": "C:/Users/muazs/test",
+    "framework": "react",
+    "preferredPort": 3000,
+    "id": "test-project",
+    "createdAt": 1784899630110,
+    "updatedAt": 1784899630110,
+    "status": "stopped",
+    "favorite": false
+  },
+  {
+    "name": "LocalHub",
+    "path": "C:/LocalHubOSSProject",
+    "framework": "node",
+    "preferredPort": 3000,
+    "id": "localhub",
+    "createdAt": 1784899652708,
+    "updatedAt": 1784908335747,
+    "status": "stopped",
+    "favorite": false,
+    "port": null,
+    "pid": 23780
+  }
+]

@@ -1,0 +1,32 @@
+{
+  "name": "localhub",
+  "version": "1.0.0",
+  "description": "The simplest developer workspace for managing local development projects",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "test": "echo \"No tests yet\""
+  },
+  "keywords": [
+    "developer-tools",
+    "workspace",
+    "local-development",
+    "project-manager",
+    "dev-server"
+  ],
+  "author": "LocalHub Contributors",
+  "license": "MIT",
+  "dependencies": {
+    "cors": "^2.8.5",
+    "express": "^4.18.2",
+    "ws": "^8.21.1"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/localhub/localhub"
+  }
+}

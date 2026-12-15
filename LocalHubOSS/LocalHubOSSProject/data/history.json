@@ -1,0 +1,11 @@
+{
+  "projects": [
+    {
+      "id": "localhub",
+      "name": "LocalHub",
+      "path": "C:/LocalHubOSSProject",
+      "framework": "node"
+    }
+  ],
+  "savedAt": "2026-07-24T15:52:11.115Z"
+}
