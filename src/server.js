@@ -8,6 +8,7 @@
 
 const http = require('node:http');
 const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const system = require('./system');
@@ -25,7 +26,12 @@ const STATIC = {
   '/theme.js': ['theme.js', 'text/javascript; charset=utf-8'],
   '/fonts/Geist-Variable.woff2': ['fonts/Geist-Variable.woff2', 'font/woff2'],
   '/fonts/GeistMono-Variable.woff2': ['fonts/GeistMono-Variable.woff2', 'font/woff2'],
+  '/i18n.js': ['i18n.js', 'text/javascript; charset=utf-8'],
+  '/favicon.svg': ['favicon.svg', 'image/svg+xml'],
 };
+const LOCALES = ['en', 'tr', 'zh-CN', 'es', 'fr', 'ru', 'pt-BR'];
+for (const l of LOCALES) STATIC[`/locales/${l}.json`] = [`locales/${l}.json`, 'application/json; charset=utf-8'];
+const MAX_ACTIVITY = 100;
 const MAX_BODY = 16 * 1024;
 const MAX_SSE_BUFFER = 1 << 20;
 
@@ -46,7 +52,7 @@ class HttpError extends Error {
 }
 
 function send(res, status, body, type = 'application/json; charset=utf-8') {
-  const data = type.startsWith('application/json') ? JSON.stringify(body) : body;
+  const data = Buffer.isBuffer(body) || typeof body === 'string' ? body : JSON.stringify(body);
   res.writeHead(status, { ...SECURITY_HEADERS, 'Content-Type': type, 'Cache-Control': 'no-store' });
   res.end(data);
 }
@@ -93,6 +99,8 @@ function createServer({ port, version }) {
   const state = config.load();
   const runner = new Runner();
   const clients = new Set();
+  const activity = []; // recent events for the Overview page, oldest first
+  let lastCpu = cpuTimes();
 
   const save = () => config.save(state);
   const tokenOk = (given) => {
@@ -117,7 +125,36 @@ function createServer({ port, version }) {
     }
   }
   runner.on('log', (line) => broadcast('log', line));
-  runner.on('run', (run) => broadcast('run', run));
+  runner.on('run', (run) => {
+    broadcast('run', run);
+    const project = state.projects.find((p) => p.id === run.projectId);
+    record('run', { project: project?.name || null, projectId: run.projectId, script: run.script, status: run.status, exitCode: run.exitCode, stopped: !!run.stopped });
+  });
+
+  function record(type, data) {
+    const event = { t: Date.now(), type, ...data };
+    activity.push(event);
+    if (activity.length > MAX_ACTIVITY) activity.shift();
+    broadcast('activity', event);
+  }
+
+  // CPU use since the previous call (the panel polls this), memory, and the disk holding the home folder.
+  function systemView() {
+    const now = cpuTimes();
+    const total = now.total - lastCpu.total;
+    const cpu = total > 0 ? Math.round((1 - (now.idle - lastCpu.idle) / total) * 100) : null;
+    lastCpu = now;
+    let disk = null;
+    try {
+      const s = fs.statfsSync(os.homedir());
+      disk = { total: s.blocks * s.bsize, free: s.bavail * s.bsize };
+    } catch { /* not supported here */ }
+    return {
+      cpu, cores: os.cpus().length, memory: { total: os.totalmem(), free: os.freemem() }, disk,
+      hostname: os.hostname(), platform: process.platform, arch: process.arch, node: process.version,
+      version, pid: process.pid, configDir: config.configDir(),
+    };
+  }
 
   function getProject(id) {
     const p = state.projects.find((x) => x.id === id);
@@ -162,6 +199,7 @@ function createServer({ port, version }) {
     const project = { id: crypto.randomUUID(), path: dir, name: projects.inspect(dir).name, lastPort: null };
     state.projects.push(project);
     save();
+    record('project-add', { project: project.name });
     return project;
   }
 
@@ -182,6 +220,21 @@ function createServer({ port, version }) {
       state.projects = state.projects.filter((x) => x !== p);
       runner.remove(id);
       save();
+      record('project-remove', { project: p.name || projects.inspect(p.path).name });
+      return { ok: true };
+    },
+    'POST /api/projects/favorite': async (req) => {
+      const { id, favorite } = await readJson(req);
+      const p = getProject(id);
+      if (favorite) p.favorite = true;
+      else delete p.favorite;
+      save();
+      return { ok: true };
+    },
+    // Opens a registered project's folder in the system file manager.
+    'POST /api/open': async (req) => {
+      const { id } = await readJson(req);
+      system.openPath(getProject(id).path);
       return { ok: true };
     },
     'POST /api/projects/scan': async (req) => {
@@ -210,6 +263,7 @@ function createServer({ port, version }) {
         if (owner) {
           if (owner.protected) throw new HttpError(403, `Refusing to stop PID ${owner.pid}: ${owner.protected}`);
           await system.killTree(owner.pid);
+          record('kill', { port: owner.port, pid: owner.pid, name: owner.name });
         }
       }
       try {
@@ -246,7 +300,9 @@ function createServer({ port, version }) {
       if (!entry) throw new HttpError(409, `PID ${pid} is no longer listening on port ${targetPort}`);
       if (entry.protected) throw new HttpError(403, `Refusing to stop PID ${pid}: ${entry.protected}`);
       try {
-        return await system.killTree(pid);
+        const result = await system.killTree(pid);
+        record('kill', { port: targetPort, pid, name: entry.name });
+        return result;
       } catch (err) {
         if (err.code === 'PROTECTED') throw new HttpError(403, err.message);
         if (err.code === 'STILL_RUNNING') throw new HttpError(500, err.message);
@@ -264,6 +320,8 @@ function createServer({ port, version }) {
     },
 
     'GET /api/network': () => ({ networks: localNetworks() }),
+    'GET /api/system': () => systemView(),
+    'GET /api/activity': () => ({ activity }),
     'POST /api/scan': async (req) => {
       const body = await readJson(req);
       const ports = body.ports === undefined ? undefined : Array.isArray(body.ports) ? body.ports.map(toPort) : null;
@@ -323,4 +381,14 @@ function createServer({ port, version }) {
   return server;
 }
 
-module.exports = { createServer };
+function cpuTimes() {
+  let idle = 0;
+  let total = 0;
+  for (const c of os.cpus()) {
+    idle += c.times.idle;
+    for (const v of Object.values(c.times)) total += v;
+  }
+  return { idle, total };
+}
+
+module.exports = { createServer, LOCALES };

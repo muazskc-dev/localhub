@@ -166,6 +166,12 @@ function snapshot() {
   return inflight;
 }
 
+// Opens a folder in the system file manager. Best effort: explorer.exe exits 1 even on success.
+function openPath(target) {
+  const cmd = IS_WIN ? 'explorer.exe' : process.platform === 'darwin' ? 'open' : 'xdg-open';
+  execFile(cmd, [target], { windowsHide: false }, () => {});
+}
+
 // ---------- protection ----------
 
 const PROTECTED_NAMES = new Set([
@@ -361,6 +367,6 @@ async function killTree(pid, { graceMs = 3000 } = {}) {
 }
 
 module.exports = {
-  listPorts, killTree, snapshot, protectionReason, selfChain, isAlive,
+  listPorts, killTree, snapshot, protectionReason, selfChain, isAlive, openPath,
   parseNetstat, parseSs, parseLsof, parsePs, parseEtime, parseWinProcs, descendants,
 };

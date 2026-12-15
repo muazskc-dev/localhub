@@ -287,6 +287,29 @@ test('port conflict: reports the owner, force stops it and starts', async () => 
   assert.equal((await json(post('/api/stop', { id: project.id, script: 'dev' }))).status, 200);
 });
 
+test('panel assets, system info, activity and favorites', async () => {
+  for (const lang of require('../src/server').LOCALES) {
+    const res = await request(hubPort, { path: `/locales/${lang}.json` });
+    assert.equal(res.status, 200, lang);
+    assert.match(res.headers['content-type'], /^application\/json/);
+    assert.equal(typeof JSON.parse(res.body)['nav.overview'], 'string', `${lang} is served as the file itself`);
+  }
+  assert.match((await request(hubPort, { path: '/favicon.svg' })).headers['content-type'], /^image\/svg\+xml/);
+
+  const sys = await getJson('/api/system');
+  assert.ok(sys.memory.total > 0 && sys.cores > 0);
+  assert.equal(sys.configDir, CONFIG_DIR);
+
+  const { activity } = await getJson('/api/activity');
+  const types = activity.map((e) => e.type);
+  assert.ok(types.includes('project-add') && types.includes('run') && types.includes('kill'), types.join());
+
+  assert.equal((await json(post('/api/projects/favorite', { id: project.id, favorite: true }))).status, 200);
+  assert.equal((await getJson('/api/projects')).projects[0].favorite, true);
+  assert.equal((await json(post('/api/projects/favorite', { id: 'nope', favorite: true }))).status, 404);
+  assert.equal((await json(post('/api/open', { id: 'nope' }))).status, 404);
+});
+
 test('network scan refuses public or oversized ranges', async () => {
   assert.equal((await json(post('/api/scan', { cidr: '8.8.8.0/24' }))).status, 400);
   assert.equal((await json(post('/api/scan', { cidr: '10.0.0.0/8' }))).status, 400);
