@@ -1,0 +1,161 @@
+# LocalHub
+
+**Run your local projects, follow their output, and see which process holds which port, from one panel.**
+
+<!-- TODO: demo GIF (projects tab: run a script, follow its output, stop it; ports tab: find and stop an orphaned dev server) -->
+![LocalHub demo](docs/screenshots/projects-light.png)
+
+LocalHub is a small local web panel and CLI for developers who juggle several dev servers.
+It starts any `package.json` script, streams its output, shows the port it really opened,
+and stops it together with every child process. It also lists every listening TCP port on
+your machine, tells you which project it belongs to, and flags orphaned dev servers that
+keep a port busy after their terminal is gone.
+
+- Zero runtime dependencies. Node.js 20 or newer.
+- Runs only on `127.0.0.1`. Works offline.
+
+## Install and run
+
+```sh
+npx localhub
+```
+
+This opens the panel at <http://127.0.0.1:7709>. Or install it globally:
+
+```sh
+npm install -g localhub
+localhub
+```
+
+## Usage
+
+### Panel
+
+- **Projects:** paste a project folder, or a folder that holds several projects and choose
+  **Find Projects**. LocalHub detects npm, pnpm, yarn or bun and lists every script.
+  - **Run / Stop:** any script, with live output.
+  - **Install needed:** shown when `node_modules` is missing or the lockfile changed.
+  - **Port conflict:** if the port a project used last time is taken, LocalHub shows who
+    holds it and stops it only if you confirm.
+- **Ports:** every listening TCP port with process, PID, project, uptime and memory.
+  - **Source:** LocalHub / External / Orphan / Service / System.
+  - **Actions:** HTTP check, open in the browser, copy URL, label a port, and stop the
+    owning process tree (with confirmation; system processes are protected).
+- **Network:** scan your local network (private ranges only) for common dev ports on other
+  devices.
+
+Keyboard: `/` search, `r` refresh, `Esc` close or clear, arrow keys switch tabs.
+
+### CLI
+
+```sh
+localhub [--port <n>] [--no-open]    # start the panel (default port 7709)
+localhub ports [--json]              # list listening TCP ports and their processes
+localhub kill <port> [--yes]         # stop the process tree listening on <port>
+localhub scan [<cidr>] [--ports a,b] # find open dev ports on your local network
+```
+
+Example (illustrative output):
+
+```text
+$ localhub ports
+PORT  PID    PROCESS   SOURCE          PROJECT    UPTIME  MEMORY  ADDRESS
+3000  18288  node.exe  orphan (stale)  my-app     2d 4h   61 MB   ::1
+5173  20412  node.exe  localhub        dashboard  12m     88 MB   127.0.0.1
+
+$ localhub kill 3000
+Port 3000: PID 18288 node.exe [orphan] project: my-app
+Stop this process and its children? [y/N] y
+Stopped PID 18288 and 2 child process(es) (forced).
+```
+
+When LocalHub exits (Ctrl+C or closing the terminal), it stops every script it started.
+
+## Security
+
+LocalHub can start scripts and stop processes, so it is locked down to your own browser:
+
+- It listens on `127.0.0.1` only, never on your network interfaces.
+- Requests with any `Host` header other than `127.0.0.1:<port>` / `localhost:<port>` are
+  rejected (protects against DNS rebinding).
+- Every state-changing request needs a same-origin `Origin` header and a random per-run
+  token that only the panel page can read. No CORS headers are sent.
+- External commands run with argument arrays, never through a shell with user input.
+  Script names must exist in `package.json`.
+- Before stopping a process, LocalHub re-checks that the PID still owns the port. It refuses
+  to stop system processes, itself, or the terminal that started it.
+- The network scan accepts only private IPv4 ranges (10.x, 172.16–31.x, 192.168.x,
+  100.64–127.x), at most 1,024 addresses, one scan at a time. Scan only networks you own or
+  are allowed to scan.
+
+Anyone who can run programs as your user can also use LocalHub; it adds no extra access.
+Please report security problems privately (see [Contributing](#contributing)).
+
+## Platforms
+
+| Platform | Status |
+|---|---|
+| Windows 10/11 | Tested (Windows 11, Node 26) |
+| macOS | Implemented with `lsof` and `ps`; parsers are unit-tested, **not tested on a real Mac yet** |
+| Linux | Implemented with `ss` (falls back to `lsof`) and `ps`; parsers are unit-tested, **not tested on a real Linux machine yet** |
+
+Reports from macOS and Linux users are very welcome.
+
+## How it compares
+
+LocalHub combines two kinds of tools: project runners and port inspectors.
+
+| Tool | What it does well | Difference to LocalHub |
+|---|---|---|
+| [hotel](https://github.com/typicode/hotel) | Starts registered apps from the browser and gives them local domains | No longer maintained; relies on apps reading `PORT`; does not inspect ports it did not start |
+| [portless](https://github.com/vercel-labs/portless) | Stable named `*.localhost` URLs with HTTPS | A proxy and runner, not a process/port inspector; LocalHub has no named URLs yet |
+| [PortKiller](https://github.com/productdevbook/port-killer), Port Pilot | Native tray / desktop apps to find and stop the process on a port | No project runner; LocalHub runs in the browser with `npx`, no install |
+| [kill-port](https://www.npmjs.com/package/kill-port) | One command to free a port | No listing, project context, protection or tree-kill reporting |
+| process-compose, mprocs | Powerful multi-process runners in the terminal | Need a config file and a terminal UI; LocalHub reads `package.json` and needs no config |
+
+The comparison is based on each project's public documentation in December 2026. If something
+is out of date, please open an issue.
+
+## Known limitations
+
+- **Windows: no graceful stop.** Console programs (node, python) cannot be stopped gracefully
+  without native code, so they are force-stopped (`taskkill /F`), children first.
+- **Slower stops right after a start.** Stopping a script within about two seconds of starting
+  it takes a few seconds, because LocalHub waits for the process tree to finish starting.
+- **Other users' processes.** Their command lines are hidden and they cannot be stopped
+  without elevated rights.
+- **Project guessing.** The project of an external process is guessed from paths in its
+  command line. The working directory of another process cannot be read on Windows, so
+  `python manage.py runserver` style processes show no project.
+- **What is shown.** TCP only (no UDP), IPv4 network scan only. Docker containers show up as
+  the Docker process, not per container.
+- **Logs are read-only.** You cannot type into a running script.
+
+All heuristics are documented in [docs/HEURISTICS.md](docs/HEURISTICS.md).
+
+## Contributing
+
+```sh
+git clone <this repository>
+cd localhub
+npm test          # unit tests and an end-to-end smoke test (starts throwaway servers on 127.0.0.1)
+node bin/localhub.js
+```
+
+- Keep it dependency-free unless there is no reasonable alternative; explain why in the PR.
+- Every external command goes through `execFile`/`spawn` with an argument array.
+- Bug reports: please include your OS, Node version and the output of `localhub ports --json`
+  for the affected port (remove anything private). See the issue template.
+- Security issues: do not open a public issue; contact the maintainer privately first.
+- Ideas for later versions are collected in [docs/SONRAKI-SURUM.md](docs/SONRAKI-SURUM.md)
+  (Turkish).
+
+## Design and credits
+
+Design inspired by Vercel's Geist design system. Not affiliated with Vercel.
+Fonts: [Geist and Geist Mono](https://github.com/vercel/geist-font), SIL Open Font License 1.1
+(see `public/fonts/OFL.txt`). Details in [docs/DESIGN.md](docs/DESIGN.md).
+
+## License
+
+[MIT](LICENSE)

@@ -9,7 +9,8 @@
   "files": [
     "bin",
     "src",
-    "public"
+    "public",
+    "CHANGELOG.md"
   ],
   "engines": {
     "node": ">=20"
