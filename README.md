@@ -2,8 +2,7 @@
 
 **Run your local projects, follow their output, and see which process holds which port, from one panel.**
 
-<!-- TODO: demo GIF (projects tab: run a script, follow its output, stop it; ports tab: find and stop an orphaned dev server) -->
-![LocalHub demo](docs/screenshots/projects-light.png)
+![LocalHub demo: run a script and follow its output, find the port it opened, stop an orphaned dev server, stop the script](docs/demo.gif)
 
 LocalHub is a small local web panel and CLI for developers who juggle several dev servers.
 It starts any `package.json` script, streams its output, shows the port it really opened,
