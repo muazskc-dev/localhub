@@ -2,13 +2,17 @@
 
 v0.1'e alınmayacak ama ileride değerlendirilebilecek fikirler. Bu dosyadaki maddeler uygulanmadı.
 
-- Proje başlatıcı: klasör ekle, framework algıla, `dev` scriptini çalıştır, logları canlı göster (mevcut kodun asıl odağı buydu).
-- Entegre terminal / komut çalıştırma (stdin yazma dahil). Güvenlik modeli ayrıca tasarlanmalı.
-- `.env` okuma/yazma, VS Code ya da editörde açma, git dalı gösterimi.
-- Sistem geneli CPU/RAM/disk göstergesi.
-- Çoklu dil (i18n). Mevcut `i18n.js` 11 dil içeriyor.
-- Electron / tepsi (tray) uygulaması, global kısayol.
-- PWA / service worker.
-- UDP portları, Docker konteyner portları ve WSL portlarının eşleştirilmesi.
-- Otomatik "yetim süreçleri temizle" (toplu kill) ve zamanlanmış tarama.
-- Bir port boşaldığında / dolduğunda bildirim.
+- **Adlandırılmış URL'ler:** `my-app.localhost` gibi sabit adlar, yerel proxy ve isteğe bağlı HTTPS (vercel-labs/portless ve hotel'deki fikir).
+- **MCP sunucusu:** AI kodlama ajanları çalışan projeleri ve portları görebilsin, ikinci bir dev sunucu başlatmasınlar.
+- **Monorepo:** pnpm/npm/yarn workspace'lerini algılayıp alt paketleri ayrı proje olarak gösterme.
+- **Docker Compose** servislerini ve konteyner portlarını gösterme.
+- **Etkileşimli terminal:** node-pty (native bağımlılık) ile. Güvenlik modeli ayrıca tasarlanmalı.
+- **Projeye özel ayarlar:** `.env` okuma/yazma, ortam değişkeni profilleri.
+- **Entegrasyonlar:** editörde açma (VS Code/Cursor), git dalı gösterimi.
+- **Paketler:** güncel olmayan paketler / `npm audit` özeti.
+- **Gelişmiş başlatma:** birden fazla projeyi birlikte başlatma (gruplar), bağımlılık sırası.
+- **Yeniden başlatma politikaları:** çökünce yeniden başlat.
+- **Bildirimler:** port boşaldığında ya da dolduğunda, proje çöktüğünde.
+- **Ek port türleri:** UDP, WSL ve Docker port eşleştirmesi.
+- **Masaüstü kabuğu:** tepsi uygulaması, global kısayol.
+- **Arayüz:** çoklu dil (i18n), sistem geneli CPU/RAM/disk göstergesi.

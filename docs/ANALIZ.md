@@ -207,6 +207,8 @@ Kısaltmalar: `OSS/` = `LocalHubOSS/LocalHubOSSProject/`, `EL/` = `electron/main
 
 ## 6. Amaç boşluğu
 
+> **Güncelleme:** Amaç netleşti ve kapsam genişledi. Proje başlatma artık kapsam içinde. Güncel kapsam için §9'a bakın. Bu bölüm ilk varsayımla yazıldı ve kayıt olarak duruyor.
+
 Görev metnindeki "Projenin amacı" alanı **doldurulmamış** (`[BURAYA 1-2 CÜMLE YAZ…]`). Aşağıdaki analiz Bağlam bölümündeki tanıma göre yapıldı: *"açık kalmış veya eskimiş localhost portlarını ve bunları tutan süreçleri tek bir web panelinde gösteren ve yöneten yerel araç"*.
 
 | Çekirdek ihtiyaç | Mevcut durum |
@@ -244,7 +246,7 @@ Ekran görüntüleri: `docs/analiz-ekran/desktop-light.png`, `desktop-dark.png`,
 
 ---
 
-## 8. Önerilen fazlar (güncellenmiş)
+## 8. Önerilen fazlar (ilk taslak — §9.6 ile güncellendi)
 
 1. **Faz 2 — Temizlik + güvenli çekirdek iskeleti:**
    - Kapsam kararı (Soru 1) sonrası eski kodu kaldır ya da `legacy/` altına taşı.
@@ -256,3 +258,96 @@ Ekran görüntüleri: `docs/analiz-ekran/desktop-light.png`, `desktop-dark.png`,
    - Sağlık kontrolü, yetim tespiti, ağaç kill (nazik → zorla), etiketler.
 3. **Faz 4 — Arayüz (Geist yönergesiyle):** sade HTML/CSS/JS, yerel Geist fontları.
 4. **Faz 5 — Yayın:** README, LICENSE, `bin`, `files`, `engines`, `npm pack` doğrulaması.
+
+---
+
+## 9. Netleşen amaç, benzer projeler ve yeni kapsam
+
+### 9.1 Amaç (kullanıcı tarafından netleştirildi)
+
+> Geliştiricinin yerelde proje çalıştırırken karmaşık terminallerle, paketlerle ve portlarla tek tek uğraşması yerine, bunların hepsini **tek bir panelden** yönetebilmesi.
+
+Eski vizyon belgesi (`LocalHubOSS/docs/about/VISION.md`) aynı fikri şöyle özetliyor: *"Click project → Server starts → Preview shows. That's it."* Belgedeki "terminal emülasyonu yok, git yok, AI yok" odak ilkesi de bu amaçla uyumlu. Sorun fikirde değil uygulamada: üç yarım uygulama, hiçbirinin çekirdeği çalışmıyor (§5).
+
+### 9.2 Benzer projeler (araştırma: 2026-12-15, web araması; özellikler üçüncü taraf özetlerinden alındı, her biri tek tek kurulup denenmedi)
+
+| Proje | Tür | Ne yapıyor | LocalHub için çıkarım |
+|---|---|---|---|
+| [typicode/hotel](https://github.com/djyde/hotel) (+ çatallar: chalet) | npm CLI + tarayıcı UI | Uygulamayı bir kez kaydet, tarayıcıdan başlat/durdur, port yerine yerel alan adı. Uygulamanın `PORT` env değişkenini okuması gerekiyor. | En yakın öncül. Artık bakımı yapılmıyor. **`PORT`'a güvenmek zayıf nokta** (Vite gibi araçlar bu değişkeni yok sayıyor). |
+| [vercel-labs/portless](https://github.com/vercel-labs/portless) | CLI + proxy | `portless run next dev` → `https://myapp.localhost`. Sabit adlar, 4000–4999 aralığından geçici port, HTTPS, AI ajanları için MCP. 1.0 öncesi; Windows desteği resmi sürümde listelenmiyor (bir çatal ekliyor). | Adlandırılmış URL fikri güçlü ama proxy ve sertifika yönetimi v0.1 için büyük iş → sonraki sürüm. |
+| [getlocalhost.app](https://mcpservers.org/servers/marcellosso/localhost) | Masaüstü uygulaması | Dev sunucuları, worker'ları ve DB'leri tek pencereden yönetiyor. **Süreç ağacını öldürüyor**. Docker Compose desteği ve AI ajanları için MCP sunucusu var. | Doğrudan rakip. Masaüstü kurulumu gerektiriyor. LocalHub `npx` ile sıfır kurulumda çalışmalı. |
+| [jeffreese/localhost](https://github.com/jeffreese/localhost) | Web paneli | Dinleyen TCP portlarını pasif olarak tarayıp JS dev sunucularını projelerle eşleştiriyor. Nasıl başlatıldığı fark etmiyor. | **Pasif keşif** fikri doğrudan alınmalı. Proje erken aşamada görünüyor. |
+| [PortKiller](https://docsearch.algolia.com/mcp/docs/repo/productdevbook/port-killer), [Port Pilot](https://flaviocopes.com/apps/port-pilot/?os=windows) | Tepsi / menü çubuğu | Dinleyen portlar → süreç, arama, nazik ya da zorla kill. Port Pilot kill öncesi süreç zincirini ve projeyi gösterip onay istiyor. | Port paneli ve güvenli kill akışı için iyi referans. Bu araçlar proje çalıştırmıyor. |
+| process-compose, exo, mprocs | Terminal (TUI) | Procfile/YAML ile çoklu süreç, bağımlılık sırası, yeniden başlatma politikası. | Güçlü ama terminal tabanlı ve yapılandırma istiyor. LocalHub'ın hedefi sıfır yapılandırma. |
+
+**Pazardaki boşluk:** Araçlar ikiye ayrılıyor. Ya proje başlatıyorlar (hotel, getlocalhost) ya da portları gösterip kill ediyorlar (PortKiller, Port Pilot). İkisini birleştirip **"bu portu ne tutuyor, hangi projeye ait, benim mi başlattım, yetim mi"** sorusunu tek ekranda yanıtlayan, `npx` ile kurulumsuz çalışan, çapraz platform bir web paneli yok. LocalHub'ın dürüst farkı bu olabilir.
+
+### 9.3 v0.1 kapsamı (önerilen, onay bekliyor)
+
+**A. Projeler (başlatıcı)**
+1. Proje ekleme. Tarayıcı gerçek klasör yolu veremediği için iki yöntem:
+   - (a) yol yapıştırma + doğrulama (klasör var mı, `package.json` içeriyor mu);
+   - (b) bir kök klasörü (ör. `~/dev`) bir seviye tarayıp `package.json` içeren klasörleri listeleme.
+2. Paket yöneticisini lock dosyasından algılama (npm, pnpm, yarn, bun). `package.json` içindeki **tüm scriptleri** listeleyip herhangi birini çalıştırma. Script adı yalnızca `package.json` anahtarlarından seçilebilir, serbest komut yok.
+3. **Paket durumu:** `node_modules` yok ya da lock dosyası `node_modules`'tan yeni → "Install needed" uyarısı ve tek tıkla `<pm> install`.
+4. Canlı log: SSE ile push, ANSI renkleri, temizleme. Sahte log yok. Etkileşimli terminal yok (v0.1 dışı).
+5. **Gerçek port tespiti:** Başlatılan sürecin ağacına ait dinleyen portlar OS'tan okunur. Yedek yöntem logdaki `http://localhost:NNNN` satırı. `PORT` env değişkeni yalnızca bir öneri olarak verilir.
+6. Durdurma ve yeniden başlatma süreç **ağacını** sonlandırır: önce nazik, zaman aşımında zorla. LocalHub kapanırken başlattığı her şeyi kapatır.
+7. **Port çakışması akışı:** "3000 portu PID 1234 tarafından tutuluyor (my-app, yetim) — kapatıp başlatılsın mı?"
+
+**B. Portlar (pasif keşif)**
+8. Sistemdeki dinleyen TCP portlarının listesi: port, PID, süreç adı, komut, tahmini proje, çalışma süresi, bellek.
+9. Kayıtlı projelerle eşleştirme. Kaynak etiketi: "LocalHub başlattı" / "dışarıdan başlatıldı" / "yetim" (ebeveyni ölmüş).
+10. HTTP sağlık kontrolü (yanıt var mı, durum kodu, süre).
+11. Güvenli kill: onay adımı, ağaç kill, sistem süreçlerini ve LocalHub'ın kendisini koruma.
+12. Tarayıcıda aç, URL kopyala, filtre ve arama, yenile, porta etiket verme.
+
+**C. Altyapı**
+13. Tek npm paketi, `npx localhub`. Node ≥ 20. **Hedef sıfır runtime bağımlılığı**: Node yerleşik `http` + SSE + `child_process` yeterli; Express, ws ve cors gerekmiyor.
+14. Güvenlik: yalnızca `127.0.0.1`, Host ve Origin kontrolü, oturum başına rastgele token (durum değiştiren her istekte), `execFile`/`spawn` + argüman dizisi, girdi doğrulama.
+15. Yapılandırma OS'a uygun klasörde: `%APPDATA%\localhub`, `~/Library/Application Support/localhub`, `$XDG_CONFIG_HOME/localhub`.
+16. `npm test`: `node:test` + sahte sunucularla smoke test (biri takılı).
+
+**Platform notları (önceden belirlenen riskler):**
+- Windows'ta bir sürecin çalışma dizini (cwd) WMI ile okunamıyor. Proje tahmini komut satırındaki yollardan yukarı doğru `package.json` aranarak yapılacak; sezgi belgelenecek.
+- Windows'ta konsol süreçlerine "nazik" sonlandırma sinyali göndermenin güvenilir yolu yok. Akış: `taskkill /T`, olmazsa `taskkill /T /F`. Bu sınırlama dürüstçe belgelenecek.
+- Türkçe Windows: durum metnine bağlı olmamak için `Get-NetTCPConnection -State Listen` (enum değer) kullanılacak.
+
+### 9.4 Silinecekler (öneri)
+
+Git geçmişinde (`master`, commit `f3ee22c`) duracakları için kalıcı kayıp yok.
+
+| Silinecek | Neden |
+|---|---|
+| `electron/` (kaynak + iki derleme kopyası) | `npx` hedefiyle çelişiyor. ~150 MB çalışma zamanı, 44 açık. |
+| `renderer/` (Next.js, Tailwind, zustand, xterm) | Tek sayfalık bir panel için framework ve derleme adımı gereksiz. |
+| Kök `index.js`, `package.json`, `package-lock.json` | Yenisiyle değişecek. |
+| Boş `server/`, `shared/` | Boş. |
+| `LocalHubOSS/` tamamı: `server.js`, 174 KB `index.html`, ölü servisler, `i18n.js`, `sw.js`/PWA, `data/`, `README (2).md`, ~200 KB vizyon/mimari/plugin/PostgreSQL/Redis belgesi | Çalışmıyor ya da var olmayan özellikleri anlatıyor. Tek değerli fikirler (vizyon, framework → varsayılan port tablosu) yeni koda ve README'ye taşınacak. |
+
+**Korunacak / yeniden kullanılacak:**
+- Fikirler: vizyon cümlesi, framework algılama tablosu, `PortManager`'daki ayrılmış portlar (DB portları) listesi.
+- Kod doğrudan taşınmayacak; hataları ve güvenlik açıkları nedeniyle temiz yazılacak.
+
+### 9.5 Sonraki sürüme bırakılanlar
+
+`docs/SONRAKI-SURUM.md` dosyasına bakın. Öne çıkanlar:
+- Adlandırılmış `.localhost` URL'leri (portless benzeri)
+- AI ajanları için MCP sunucusu (getlocalhost ve portless'ta var)
+- Monorepo workspace'leri
+- Docker Compose
+- Etkileşimli terminal (node-pty)
+- `.env` düzenleyici
+- Tepsi uygulaması
+
+### 9.6 Güncel faz planı
+
+1. **Faz 2 — Temizlik + güvenli çekirdek:**
+   - §9.4'teki silmeler.
+   - Yeni iskelet (`bin/`, `src/`, `public/`).
+   - Güvenlik katmanı (madde 14).
+   - OS port/süreç okuyucuları (Windows öncelikli) ve ağaç kill.
+   - Smoke testler.
+2. **Faz 3 — Çekirdek işlev:** §9.3 A ve B maddeleri (minimal UI ile).
+3. **Faz 4 — Arayüz:** Geist yönergesi, yerel fontlar, açık/koyu tema, kısayollar, erişilebilirlik.
+4. **Faz 5 — Yayın:** README (benzer araçlarla dürüst karşılaştırma dahil), LICENSE, CHANGELOG, `npm pack` doğrulaması.
