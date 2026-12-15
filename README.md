@@ -105,6 +105,32 @@ Stopped PID 18288 and 2 child process(es) (forced).
 
 When LocalHub exits (Ctrl+C or closing the terminal), it stops every script it started.
 
+### For coding agents (MCP)
+
+`lochub mcp` is an [MCP](https://modelcontextprotocol.io) server on stdio, so Claude Code, Codex,
+Cursor and other agents can see what runs on your ports and manage your dev servers. Tools:
+`list_ports`, `stop_port`, `check_port`, `list_projects`, `run_script`, `stop_script`, `get_logs`.
+They go through the same checks as the panel: system processes and LocalHub itself are never
+stopped, and Docker ports stop their container.
+
+Claude Code:
+
+```sh
+claude mcp add lochub -- npx -y lochub mcp
+```
+
+Other clients (`mcpServers` JSON):
+
+```json
+{ "mcpServers": { "lochub": { "command": "npx", "args": ["-y", "lochub", "mcp"] } } }
+```
+
+On Windows some clients need `"command": "cmd", "args": ["/c", "npx", "-y", "lochub", "mcp"]`.
+If a LocalHub panel or terminal UI is already running, the MCP server uses it and scripts keep
+running after the agent session ends; otherwise it serves the panel itself and stops the scripts
+it started when the session ends. It speaks MCP 2026-07-28 and the earlier `initialize`-based
+versions.
+
 ## Security
 
 LocalHub can start scripts and stop processes, so it is locked down to your own browser:

@@ -1,0 +1,229 @@
+// MCP server over stdio (newline-delimited JSON-RPC), so coding agents can see and manage local
+// ports and project scripts. Every action goes through the panel's HTTP API, so the same checks
+// apply (protected processes, PID re-check, script names from package.json). Dual-era: answers
+// modern per-request `_meta` (2026-07-28) and the legacy `initialize` handshake.
+import readline from 'node:readline';
+import { connect, startOrAttach } from './tui/client.js';
+import { strip } from './tui/term.js';
+
+const MODERN = ['2026-07-28'];
+const LEGACY = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'];
+const VERSION_KEY = 'io.modelcontextprotocol/protocolVersion';
+const INSTRUCTIONS = 'LocalHub sees every listening TCP port on this computer and the npm/pnpm/yarn/bun scripts of '
+  + 'registered projects. Use list_ports before stopping anything; stop_port refuses system processes and stops '
+  + 'Docker containers instead of Docker itself. Scripts started here stop when LocalHub exits, unless a LocalHub '
+  + 'panel or terminal UI was already running.';
+
+const portArg = { type: 'integer', minimum: 1, maximum: 65535, description: 'TCP port number' };
+const projectArg = { type: 'string', description: 'Project name or id, as list_projects returns it' };
+
+export const TOOLS = [
+  {
+    name: 'list_ports',
+    description: 'List listening TCP ports with the owning process, project, source (localhub, external, orphan, docker, system), uptime, memory and whether other devices on the network can reach it.',
+    inputSchema: { type: 'object', properties: { filter: { type: 'string', enum: ['dev', 'all', 'exposed', 'orphan'], description: 'dev (default) hides system processes; exposed: reachable from the network; orphan: dev servers whose terminal is gone' }, port: portArg } },
+    annotations: { readOnlyHint: true },
+  },
+  {
+    name: 'stop_port',
+    description: 'Free a port: stops the process tree listening on it (or its Docker container). Refuses system processes and LocalHub itself.',
+    inputSchema: { type: 'object', properties: { port: portArg }, required: ['port'] },
+    annotations: { destructiveHint: true, idempotentHint: true },
+  },
+  {
+    name: 'check_port',
+    description: 'HTTP GET http://localhost:<port>/ and report the status code and response time, or why it failed.',
+    inputSchema: { type: 'object', properties: { port: portArg }, required: ['port'] },
+    annotations: { readOnlyHint: true },
+  },
+  {
+    name: 'list_projects',
+    description: 'List projects registered in LocalHub with their package manager, scripts and which scripts are running (with PID and port).',
+    inputSchema: { type: 'object', properties: {} },
+    annotations: { readOnlyHint: true },
+  },
+  {
+    name: 'run_script',
+    description: 'Start a package.json script of a registered project (like "npm run dev"). If the port the project used last time is held by another process, fails unless force is true, which stops that process first.',
+    inputSchema: { type: 'object', properties: { project: projectArg, script: { type: 'string', description: 'Script name from package.json, or "install"' }, force: { type: 'boolean' } }, required: ['project', 'script'] },
+    annotations: { destructiveHint: false },
+  },
+  {
+    name: 'stop_script',
+    description: 'Stop a running script of a registered project and its child processes.',
+    inputSchema: { type: 'object', properties: { project: projectArg, script: { type: 'string' } }, required: ['project', 'script'] },
+    annotations: { destructiveHint: true, idempotentHint: true },
+  },
+  {
+    name: 'get_logs',
+    description: 'Recent output (stdout and stderr) of a script LocalHub started.',
+    inputSchema: { type: 'object', properties: { project: projectArg, script: { type: 'string' }, lines: { type: 'integer', minimum: 1, maximum: 1000, description: 'default 100' } }, required: ['project', 'script'] },
+    annotations: { readOnlyHint: true },
+  },
+];
+
+class ToolError extends Error {}
+
+function portView(p) {
+  return {
+    port: p.port, pid: p.pid, process: p.name, source: p.source, exposed: p.exposed, addresses: p.addresses,
+    project: p.project?.name ?? null, projectPath: p.project?.path ?? null, container: p.container, label: p.label,
+    script: p.run?.script ?? null, uptimeSeconds: p.uptime, memoryBytes: p.memory, stale: p.stale, protected: p.protected, command: p.cmd,
+  };
+}
+
+const isSystem = (p) => ['system', 'service', 'self'].includes(p.source);
+
+async function findProject(api, ref) {
+  const { projects } = await api.get('/api/projects');
+  const want = String(ref ?? '').toLowerCase();
+  const hits = projects.filter((p) => p.id === ref || p.name.toLowerCase() === want);
+  if (hits.length === 1) return hits[0];
+  if (hits.length > 1) throw new ToolError(`Several projects are named "${ref}"; use one of these ids: ${hits.map((p) => p.id).join(', ')}`);
+  throw new ToolError(`No project "${ref}". Registered: ${projects.map((p) => p.name).join(', ') || 'none (add one in the LocalHub panel)'}`);
+}
+
+// Runs one tool against the LocalHub HTTP API. Returns plain data; throws ToolError for user errors.
+export async function callTool(api, name, args = {}) {
+  const port = args.port;
+  if ((port !== undefined || ['stop_port', 'check_port'].includes(name)) && !(Number.isInteger(port) && port >= 1 && port <= 65535)) {
+    throw new ToolError('port must be an integer from 1 to 65535');
+  }
+  switch (name) {
+    case 'list_ports': {
+      const filter = args.filter ?? 'dev';
+      const keep = { dev: (p) => !isSystem(p), all: () => true, exposed: (p) => p.exposed && !isSystem(p), orphan: (p) => p.source === 'orphan' }[filter];
+      if (!keep) throw new ToolError(`Unknown filter "${filter}"`);
+      const ports = (await api.get('/api/ports')).ports.filter((p) => keep(p) && (args.port === undefined || p.port === args.port));
+      return { ports: ports.map(portView) };
+    }
+    case 'stop_port': {
+      const owners = (await api.get('/api/ports')).ports.filter((p) => p.port === args.port);
+      if (owners.length === 0) return { stopped: [], note: `Nothing is listening on port ${args.port}` };
+      const container = owners.find((p) => p.container)?.container;
+      if (container) {
+        await api.post('/api/docker/stop', { id: container.id });
+        return { stopped: [{ container: container.name, image: container.image }] };
+      }
+      const blocked = owners.find((p) => p.protected);
+      if (blocked) throw new ToolError(`Refusing to stop PID ${blocked.pid} (${blocked.name}): ${blocked.protected}`);
+      const stopped = [];
+      for (const pid of new Set(owners.map((p) => p.pid))) {
+        const r = await api.post('/api/kill', { port: args.port, pid });
+        stopped.push({ pid, process: owners.find((p) => p.pid === pid).name, children: r.tree.length - 1, forced: r.forced });
+      }
+      return { stopped };
+    }
+    case 'check_port':
+      return api.get(`/api/check?port=${encodeURIComponent(args.port)}`);
+    case 'list_projects': {
+      const { projects } = await api.get('/api/projects');
+      return {
+        projects: projects.map((p) => ({
+          id: p.id, name: p.name, path: p.path, packageManager: p.pm, scripts: p.scripts, needsInstall: p.needsInstall,
+          running: p.runs.filter((r) => r.status === 'running').map((r) => ({ script: r.script, pid: r.pid, port: r.logPort ?? p.lastPort, startedAt: new Date(r.startedAt).toISOString() })),
+        })),
+      };
+    }
+    case 'run_script': {
+      const project = await findProject(api, args.project);
+      try {
+        const { run } = await api.post('/api/run', { id: project.id, script: args.script, force: args.force === true });
+        return { started: { project: project.name, script: run.script, pid: run.pid }, note: 'Use get_logs to see its output and the URL it prints.' };
+      } catch (err) {
+        const c = err.body?.conflict;
+        if (c) throw new ToolError(`${err.message}. Call again with force: true to stop ${c.name || 'it'} (PID ${c.pid}) first.`);
+        throw err;
+      }
+    }
+    case 'stop_script': {
+      const project = await findProject(api, args.project);
+      await api.post('/api/stop', { id: project.id, script: args.script });
+      return { stopped: { project: project.name, script: args.script } };
+    }
+    case 'get_logs': {
+      const project = await findProject(api, args.project);
+      const n = Math.min(1000, Math.max(1, Number(args.lines) || 100));
+      const { lines } = await api.get(`/api/logs?id=${encodeURIComponent(project.id)}&script=${encodeURIComponent(args.script)}`);
+      if (lines.length === 0) return { output: '', note: `${args.script} has no output; it has not run since LocalHub started` };
+      return { output: lines.slice(-n).map((l) => strip(l.text)).join('\n') };
+    }
+    default:
+      return undefined;
+  }
+}
+
+const rpcError = (id, code, message, data) => ({ jsonrpc: '2.0', id, error: { code, message, ...(data && { data }) } });
+
+// One JSON-RPC message in, one response (or null for notifications) out.
+export async function handle(msg, { version, getApi }) {
+  if (!msg || msg.jsonrpc !== '2.0' || typeof msg.method !== 'string') return rpcError(msg?.id ?? null, -32600, 'Invalid request');
+  const { id, method, params = {} } = msg;
+  if (id === undefined) return null; // notification (initialized, cancelled, ...)
+  const ok = (result) => ({ jsonrpc: '2.0', id, result: { resultType: 'complete', ...result } });
+
+  const requested = params._meta?.[VERSION_KEY];
+  if (requested !== undefined && ![...MODERN, ...LEGACY].includes(requested) && method !== 'initialize') {
+    return rpcError(id, -32022, 'Unsupported protocol version', { supported: [...MODERN, ...LEGACY], requested });
+  }
+  switch (method) {
+    case 'initialize': {
+      const protocolVersion = LEGACY.includes(params.protocolVersion) ? params.protocolVersion : LEGACY[0];
+      return ok({ protocolVersion, capabilities: { tools: {} }, serverInfo: { name: 'lochub', version }, instructions: INSTRUCTIONS });
+    }
+    case 'server/discover':
+      return ok({ supportedVersions: [...MODERN, ...LEGACY], capabilities: { tools: {} }, _meta: { 'io.modelcontextprotocol/serverInfo': { name: 'lochub', version } }, instructions: INSTRUCTIONS });
+    case 'ping':
+      return ok({});
+    case 'tools/list':
+      return ok({ tools: TOOLS });
+    case 'tools/call': {
+      if (!TOOLS.some((t) => t.name === params.name)) return rpcError(id, -32602, `Unknown tool: ${params.name}`);
+      try {
+        const data = await callTool(await getApi(), params.name, params.arguments ?? {});
+        return ok({ content: [{ type: 'text', text: JSON.stringify(data, null, 2) }], structuredContent: data });
+      } catch (err) {
+        // Tool failures are results the model can read and act on, not protocol errors.
+        return ok({ content: [{ type: 'text', text: err.message }], isError: true });
+      }
+    }
+    default:
+      return rpcError(id, -32601, `Method not found: ${method}`);
+  }
+}
+
+export async function runMcp({ port, version }) {
+  // stdout carries only protocol messages; anything else goes to stderr.
+  console.log = console.error;
+  let server = null;
+  let apiPromise = null;
+  // The panel server starts on the first tool call, so a client can list tools even if the port is busy.
+  const getApi = () => (apiPromise ??= (async () => {
+    server = await startOrAttach(port, version);
+    return connect(port);
+  })().catch((err) => {
+    apiPromise = null;
+    throw err;
+  }));
+
+  const write = (msg) => process.stdout.write(`${JSON.stringify(msg)}\n`);
+  const pending = new Set();
+  const rl = readline.createInterface({ input: process.stdin, crlfDelay: Infinity });
+  rl.on('line', (line) => {
+    if (!line.trim()) return;
+    let msg;
+    try {
+      msg = JSON.parse(line);
+    } catch {
+      return write(rpcError(null, -32700, 'Parse error'));
+    }
+    const job = handle(msg, { version, getApi }).then((res) => res && write(res), (err) => write(rpcError(msg.id ?? null, -32603, err.message)));
+    pending.add(job);
+    job.finally(() => pending.delete(job));
+  });
+  rl.on('close', async () => {
+    await Promise.allSettled([...pending]);
+    if (server) await server.shutdown().catch(() => {});
+    process.exit(0);
+  });
+}

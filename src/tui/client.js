@@ -1,6 +1,8 @@
 // HTTP client for a running LocalHub server, used by the terminal UI and the CLI.
 // It reads the per-run token from the panel page, exactly as the browser does.
 
+import { createServer } from '../server.js';
+
 const TOKEN = /name="localhub-token" content="([0-9a-f]{64})"/;
 
 export async function isLocalHub(port) {
@@ -10,6 +12,18 @@ export async function isLocalHub(port) {
   } catch {
     return false;
   }
+}
+
+// Serves the panel from this process, or returns null when a LocalHub already runs on `port`.
+export async function startOrAttach(port, version) {
+  const server = createServer({ port, version });
+  const err = await new Promise((resolve) => {
+    server.once('error', resolve);
+    server.listen(port, '127.0.0.1', () => resolve(null));
+  });
+  if (!err) return server;
+  if (err.code === 'EADDRINUSE' && (await isLocalHub(port))) return null;
+  throw new Error(err.code === 'EADDRINUSE' ? `port ${port} is in use by another program. Try --port <n> or "lochub kill ${port}".` : err.message);
 }
 
 export async function connect(port) {

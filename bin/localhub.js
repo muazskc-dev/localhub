@@ -23,6 +23,7 @@ Usage (localhub works as an alias of lochub):
   lochub ports [--json]             List listening TCP ports and their processes
   lochub kill <port> [--yes]        Stop the process tree listening on <port>
   lochub scan [<cidr>] [--ports a,b] Find open dev ports on your local network (private ranges only)
+  lochub mcp [--port <n>]           MCP server on stdio, for coding agents (Claude Code, Codex, Cursor...)
 
 Options:
   --port <n>   Panel port (default ${DEFAULT_PORT}); ports/kill use a running panel's data
@@ -204,6 +205,10 @@ async function main() {
   if (command === 'ports') return cmdPorts(flags);
   if (command === 'kill') return cmdKill(arg, flags);
   if (command === 'scan') return cmdScan(arg, flags);
+  if (command === 'mcp') {
+    const { runMcp } = await import('../src/mcp.js');
+    return runMcp({ port: flags.port === undefined ? DEFAULT_PORT : Number(flags.port), version });
+  }
   fail(`unknown command "${command}"\n\n${HELP}`);
 }
 

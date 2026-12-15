@@ -13,6 +13,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   Logs, Network tabs) with a short logo intro; it serves the web panel from the same process or
   attaches to one that is already running. `--web` keeps the previous behaviour.
 - `lochub scan` shows a live progress bar with the number of open ports found.
+- MCP server (`lochub mcp`, stdio, zero dependencies) for coding agents: `list_ports`, `stop_port`,
+  `check_port`, `list_projects`, `run_script`, `stop_script`, `get_logs`, with the panel's
+  protections. Supports MCP 2026-07-28 and the earlier `initialize`-based versions.
 - Live network scan: the server streams scan progress (`scan` events); the panel shows a radar
   sweep with a blip for every address that answers and one dot per address in the range, and the
   terminal UI shows the same progress. Reduced-motion settings stop the sweep.

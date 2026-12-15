@@ -1,25 +1,13 @@
 // Interactive terminal UI. Starts the panel server in this process (or attaches to one that is
 // already running) and drives everything through the same HTTP API the web panel uses.
 import readline from 'node:readline';
-import { createServer } from '../server.js';
 import { openUrl } from '../system.js';
-import { connect, isLocalHub } from './client.js';
+import { connect, startOrAttach } from './client.js';
 import { SCREEN } from './term.js';
 import { TABS, SOURCES, initialState, frame, introDone, visiblePorts, scriptRows, allRuns } from './view.js';
 
 const MAX_LOG_LINES = 1000;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-
-async function startOrAttach(port, version) {
-  const server = createServer({ port, version });
-  const err = await new Promise((resolve) => {
-    server.once('error', resolve);
-    server.listen(port, '127.0.0.1', () => resolve(null));
-  });
-  if (!err) return server;
-  if (err.code === 'EADDRINUSE' && (await isLocalHub(port))) return null;
-  throw new Error(err.code === 'EADDRINUSE' ? `port ${port} is in use by another program. Try --port <n> or "lochub kill ${port}".` : err.message);
-}
 
 export async function runTui({ port, version }) {
   const server = await startOrAttach(port, version);
