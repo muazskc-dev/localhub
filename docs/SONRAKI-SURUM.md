@@ -15,4 +15,3 @@ v0.1'e alınmayacak ama ileride değerlendirilebilecek fikirler. Bu dosyadaki ma
 - **Bildirimler:** port boşaldığında ya da dolduğunda, proje çöktüğünde.
 - **Ek port türleri:** UDP, WSL ve Docker port eşleştirmesi.
 - **Masaüstü kabuğu:** tepsi uygulaması, global kısayol.
-- **Arayüz:** çoklu dil (i18n), sistem geneli CPU/RAM/disk göstergesi.

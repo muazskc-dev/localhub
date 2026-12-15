@@ -4,6 +4,30 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.2.0] - 2026-12-15
+
+### Added
+
+- New panel layout: sidebar with live counts, system meters (CPU, memory, disk), connection
+  status, language and theme switches; collapsible to icons.
+- Overview page: running scripts, listening ports, orphaned and stale counts, Stop All
+  Scripts, Clean Up Orphans, and an activity feed (`GET /api/activity`).
+- Interface languages: English, Turkish, Simplified Chinese, Spanish, French, Russian and
+  Brazilian Portuguese, chosen from the browser and switchable at any time.
+- Projects: restart, favorites (`POST /api/projects/favorite`), running/favorite filters,
+  card or list view, open folder in the file manager (`POST /api/open`).
+- Ports: filter by source, sortable columns, multi-select with Stop Selected, details panel
+  with command line, parent PID, addresses and HTTP check.
+- Output panel with one tab per script, filter with highlighting, follow, copy and resizing.
+- Command palette (`Ctrl+K`), page shortcuts (`1`–`5`), Settings page (refresh interval,
+  confirmations, system processes, compact sidebar).
+- Logo: an inverted equilateral triangle with its incircle; used as the favicon.
+- `GET /api/system` for the system meters.
+
+### Changed
+
+- README screenshots show the new panel.
+
 ## [0.1.1] - 2026-12-15
 
 ### Changed

@@ -2,7 +2,7 @@
 
 **Run your local projects, follow their output, and see which process holds which port, from one panel.**
 
-![LocalHub demo: run a script and follow its output, find the port it opened, stop an orphaned dev server, stop the script](docs/demo.gif)
+![LocalHub overview in dark mode: running scripts, listening ports, orphaned and stale counts, the scripts running now and recent activity](docs/screenshots/overview-dark.png)
 
 LocalHub is a small local web panel and CLI for developers who juggle several dev servers.
 It starts any `package.json` script, streams its output, shows the port it really opened,
@@ -12,6 +12,7 @@ keep a port busy after their terminal is gone.
 
 - Zero runtime dependencies. Node.js 20 or newer.
 - Runs only on `127.0.0.1`. Works offline.
+- Interface in English, Türkçe, 简体中文, Español, Français, Русский and Português (Brasil).
 
 ## Install and run
 
@@ -31,20 +32,34 @@ localhub
 
 ### Panel
 
+- **Overview:** running scripts, listening ports, orphaned and stale dev servers at a glance,
+  with **Stop All Scripts**, **Clean Up Orphans** and a live activity feed.
 - **Projects:** paste a project folder, or a folder that holds several projects and choose
   **Find Projects**. LocalHub detects npm, pnpm, yarn or bun and lists every script.
-  - **Run / Stop:** any script, with live output.
+  - **Run / Stop / Restart:** any script, with live output in the output panel.
+  - **Favorites, filters, card or list view**, and **Open folder** in your file manager.
   - **Install needed:** shown when `node_modules` is missing or the lockfile changed.
   - **Port conflict:** if the port a project used last time is taken, LocalHub shows who
     holds it and stops it only if you confirm.
 - **Ports:** every listening TCP port with process, PID, project, uptime and memory.
-  - **Source:** LocalHub / External / Orphan / Service / System.
-  - **Actions:** HTTP check, open in the browser, copy URL, label a port, and stop the
-    owning process tree (with confirmation; system processes are protected).
+  - **Filter by source** (LocalHub / External / Orphaned / Stale / System) and sort by any column.
+  - **Details panel:** command line, parent PID, addresses, project folder, HTTP check, label.
+  - **Stop** one process tree or several selected ones (with confirmation; system processes
+    are protected).
 - **Network:** scan your local network (private ranges only) for common dev ports on other
   devices.
+- **Output panel:** one tab per script, filter with highlighting, follow, copy, resize.
+- **System meters:** CPU, memory and disk of this computer in the sidebar.
+- **Settings:** language, theme (system, light, dark), refresh interval, confirmations,
+  compact sidebar.
 
-Keyboard: `/` search, `r` refresh, `Esc` close or clear, arrow keys switch tabs.
+Keyboard: `Ctrl+K` command palette, `/` search, `r` refresh, `1`–`5` pages, `[` compact
+sidebar, `Esc` close.
+
+| Projects and output | Port details |
+|---|---|
+| ![Projects page with two running projects and the output panel](docs/screenshots/projects-dark.png) | ![Ports page with the details panel of port 5173](docs/screenshots/ports-dark.png) |
+| ![Overview in light mode](docs/screenshots/overview-light.png) | ![Ports page in light mode](docs/screenshots/ports-light.png) |
 
 ### CLI
 
@@ -96,8 +111,8 @@ Please report security problems privately (see [Contributing](#contributing)).
 | Platform | Status |
 |---|---|
 | Windows 10/11 | Tested (Windows 11, Node 26) |
-| macOS | Implemented with `lsof` and `ps`; parsers are unit-tested, **not tested on a real Mac yet** |
-| Linux | Implemented with `ss` (falls back to `lsof`) and `ps`; parsers are unit-tested, **not tested on a real Linux machine yet** |
+| macOS | Implemented with `lsof` and `ps`; the test suite passes in CI (GitHub Actions), **not tried by hand on a Mac yet** |
+| Linux | Implemented with `ss` (falls back to `lsof`) and `ps`; the test suite passes in CI (Ubuntu), **not tried by hand yet** |
 
 Reports from macOS and Linux users are very welcome.
 
