@@ -22,7 +22,7 @@ Usage:
   localhub scan [<cidr>] [--ports a,b] Find open dev ports on your local network (private ranges only)
 
 Options:
-  --port <n>   Panel port (default ${DEFAULT_PORT})
+  --port <n>   Panel port (default ${DEFAULT_PORT}); ports/kill use a running panel's data
   --no-open    Do not open the browser
   --json       Machine-readable output
   --ports      Comma-separated ports for scan (default: common dev ports)
@@ -65,14 +65,28 @@ function printTable(rows) {
   for (const r of [cols, ...data]) console.log(r.map((v, i) => v.padEnd(width[i])).join('  ').trimEnd());
 }
 
-async function annotatedPorts() {
+// A running panel knows which ports its own scripts hold; ask it first so both views agree.
+async function panelPorts(port) {
+  if (!(await isLocalHub(port))) return null;
+  try {
+    const res = await fetch(`http://127.0.0.1:${port}/api/ports`, { signal: AbortSignal.timeout(15000) });
+    const body = await res.json();
+    return res.ok && Array.isArray(body.ports) ? body.ports : null;
+  } catch {
+    return null;
+  }
+}
+
+async function annotatedPorts(flags) {
+  const panel = await panelPorts(flags.port === undefined ? DEFAULT_PORT : Number(flags.port));
+  if (panel) return panel;
   const snap = await system.snapshot();
   const { projects, labels } = config.load();
   return annotate(await system.listPorts(snap), { procs: snap.procs, runs: [], projects, labels });
 }
 
 async function cmdPorts(flags) {
-  const ports = await annotatedPorts();
+  const ports = await annotatedPorts(flags);
   if (flags.json) return console.log(JSON.stringify(ports, null, 2));
   if (ports.length === 0) return console.log('No listening TCP ports found.');
   printTable(ports);
@@ -81,7 +95,7 @@ async function cmdPorts(flags) {
 async function cmdKill(arg, flags) {
   if (!/^\d+$/.test(arg || '') || Number(arg) < 1 || Number(arg) > 65535) fail('kill needs a port number (1-65535)');
   const port = Number(arg);
-  const owners = (await annotatedPorts()).filter((p) => p.port === port);
+  const owners = (await annotatedPorts(flags)).filter((p) => p.port === port);
   if (owners.length === 0) fail(`nothing is listening on port ${port}`);
 
   for (const o of owners) {

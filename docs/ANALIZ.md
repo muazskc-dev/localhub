@@ -1,5 +1,7 @@
 # LocalHub — Faz 1 Analiz Raporu
 
+> **Tarihsel belge.** Bu rapor yeniden yazımdan önceki kodu (Express/Electron/Next.js sürümleri) anlatır. O kod artık repoda yok; güncel yapı için `README.md` ve `src/` dosyalarına bakın.
+
 Tarih: 2026-12-15 · Branch: `refactor/v0.1` · Ortam: Windows 11 Pro (en-US), Node v26.13.1, npm 11.20.0
 Bu fazda hiçbir kod dosyası değiştirilmedi. Eklenenler: `.gitignore` (yalnızca `node_modules/` ve `renderer/.next/`), `docs/ANALIZ.md`, `docs/SONRAKI-SURUM.md` ve `docs/analiz-ekran/*.png`.
 

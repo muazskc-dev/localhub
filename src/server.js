@@ -27,6 +27,7 @@ const STATIC = {
   '/fonts/GeistMono-Variable.woff2': ['fonts/GeistMono-Variable.woff2', 'font/woff2'],
 };
 const MAX_BODY = 16 * 1024;
+const MAX_SSE_BUFFER = 1 << 20;
 
 const SECURITY_HEADERS = {
   'Content-Security-Policy':
@@ -107,7 +108,13 @@ function createServer({ port, version }) {
 
   function broadcast(event, data) {
     const msg = `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
-    for (const res of clients) res.write(msg);
+    for (const res of clients) {
+      // A client that stopped reading would buffer output without limit: drop it, EventSource reconnects.
+      if (res.writableLength > MAX_SSE_BUFFER) {
+        clients.delete(res);
+        res.destroy();
+      } else res.write(msg);
+    }
   }
   runner.on('log', (line) => broadcast('log', line));
   runner.on('run', (run) => broadcast('run', run));

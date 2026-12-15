@@ -201,6 +201,11 @@ test('CLI: ports --json and kill --yes', async () => {
   assert.equal(list.code, 0, list.stderr);
   assert.ok(JSON.parse(list.stdout).some((p) => p.port === normal.port));
 
+  // With --port pointing at a running panel, the panel's view is used (it marks itself "self").
+  const viaPanel = await cli(['ports', '--json', '--port', String(hubPort)]);
+  assert.equal(viaPanel.code, 0, viaPanel.stderr);
+  assert.equal(JSON.parse(viaPanel.stdout).find((p) => p.port === hubPort)?.source, 'self');
+
   assert.notEqual((await cli(['kill', 'abc'])).code, 0);
   const kill = await cli(['kill', String(normal.port), '--yes']);
   assert.equal(kill.code, 0, kill.stderr);
