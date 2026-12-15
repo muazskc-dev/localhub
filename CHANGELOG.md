@@ -4,6 +4,12 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.1.1] - 2026-12-15
+
+### Changed
+
+- The npm package page now links to the GitHub repository, its issues and README.
+
 ## [0.1.0] - 2026-12-15
 
 First public version. A rewrite of earlier private prototypes (Electron, Next.js and Express),
