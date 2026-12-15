@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <style>
+    path, circle { color: #000; }
+    @media (prefers-color-scheme: dark) { path, circle { color: #fff; } }
+  </style>
+  <!-- Inverted equilateral triangle (side 28) with its incircle touching the inner edge of the stroke. -->
+  <path d="M2 3.876H30L16 28.124Z" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linejoin="round"/>
+  <circle cx="16" cy="11.959" r="6.958" fill="currentColor"/>
+</svg>

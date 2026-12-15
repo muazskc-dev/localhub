@@ -131,3 +131,20 @@ test('scanHosts and healthCheck against local fixtures', async () => {
     stuck.close();
   }
 });
+
+test('every locale has the English keys, plural forms and placeholders', () => {
+  const dir = path.join(__dirname, '..', 'public', 'locales');
+  const read = (l) => JSON.parse(fs.readFileSync(path.join(dir, `${l}.json`), 'utf8'));
+  const en = read('en');
+  const placeholders = (v) => [...new Set(Object.values(typeof v === 'object' ? v : { v }).join(' ').match(/\{\w+\}/g) || [])].sort();
+  for (const lang of require('../src/server').LOCALES) {
+    const dict = read(lang);
+    assert.deepEqual(Object.keys(dict).sort(), Object.keys(en).sort(), `${lang}: keys differ from en`);
+    for (const [k, v] of Object.entries(dict)) {
+      assert.equal(typeof v, typeof en[k], `${lang} ${k}: plural object vs string`);
+      if (typeof v === 'object') assert.ok(v.other, `${lang} ${k}: needs an "other" form`);
+      // Every placeholder must be one English uses (a translation may leave {count} out of a form).
+      for (const p of placeholders(v)) assert.ok(placeholders(en[k]).includes(p), `${lang} ${k}: unknown ${p}`);
+    }
+  }
+});
