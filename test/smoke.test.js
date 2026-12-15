@@ -312,6 +312,11 @@ test('panel assets, system info, activity and favorites', async () => {
   assert.equal((await json(post('/api/open', { id: 'nope' }))).status, 404);
 });
 
+test('stopping a container needs the token and a running container', async () => {
+  assert.equal((await json(post('/api/docker/stop', { id: 'abc123def456' }, { 'X-LocalHub-Token': 'x'.repeat(64) }))).status, 403);
+  assert.equal((await json(post('/api/docker/stop', { id: 'abc123def456' }))).status, 404);
+});
+
 test('network scan refuses public or oversized ranges', async () => {
   assert.equal((await json(post('/api/scan', { cidr: '8.8.8.0/24' }))).status, 400);
   assert.equal((await json(post('/api/scan', { cidr: '10.0.0.0/8' }))).status, 400);

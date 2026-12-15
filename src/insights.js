@@ -2,7 +2,7 @@
 // whether it looks orphaned or stale. The heuristics are documented in docs/HEURISTICS.md.
 
 import path from 'node:path';
-import { descendants } from './system.js';
+import { descendants, isDockerProcess } from './system.js';
 import { findProjectRoot, readPackage } from './projects.js';
 
 const DEV_RUNTIMES = new Set([
@@ -68,8 +68,12 @@ function isService(entry, procs) {
   return parent === 'services' || parent === 'svchost';
 }
 
-// ctx: { procs, runs (running run objects), projects (config entries with name), labels }
-function annotate(ports, { procs, runs, projects, labels }) {
+// Loopback-only sockets cannot be reached from other machines; anything else (0.0.0.0, ::, a LAN IP) can.
+const isLoopback = (a) => /^127\./.test(a) || a === '::1' || /^::ffff:127\./i.test(a);
+const isExposed = (p) => p.addresses.some((a) => !isLoopback(a));
+
+// ctx: { procs, runs (running run objects), projects (config entries with name), labels, containers }
+function annotate(ports, { procs, runs, projects, labels, containers = [] }) {
   const owners = new Map(); // pid -> run
   for (const run of runs) for (const pid of descendants(run.pid, procs)) owners.set(pid, run);
 
@@ -77,7 +81,10 @@ function annotate(ports, { procs, runs, projects, labels }) {
     const run = owners.get(p.pid);
     const project = run ? projects.find((x) => x.id === run.projectId) : null;
     const orphan = !run && isOrphan(p, procs);
+    const docker = isDockerProcess(p.name);
+    const container = docker ? containers.find((c) => c.ports.includes(p.port)) : null;
     const source = run ? 'localhub'
+      : docker ? 'docker'
       : p.protected?.startsWith('LocalHub') ? 'self'
       : p.protected ? 'system'
       : orphan ? 'orphan'
@@ -90,8 +97,10 @@ function annotate(ports, { procs, runs, projects, labels }) {
       project: project ? { id: project.id, name: project.name, path: project.path } : projectFor(p, projects),
       stale: source !== 'localhub' && isDevProcess(p) && (p.uptime ?? 0) > STALE_SECONDS,
       label: labels[p.port] || null,
+      exposed: isExposed(p),
+      container: container ? { id: container.id, name: container.name, image: container.image } : null,
     };
   });
 }
 
-export { annotate, isOrphan, isDevProcess, pathsIn, projectFor };
+export { annotate, isOrphan, isDevProcess, isExposed, pathsIn, projectFor };

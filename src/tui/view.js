@@ -4,8 +4,10 @@ import { paint, fit, width, spread, spinner, bar, formatBytes, formatUptime } fr
 
 export const TABS = ['ports', 'projects', 'logs', 'network'];
 const TAB_LABEL = { ports: 'Ports', projects: 'Projects', logs: 'Logs', network: 'Network' };
-export const SOURCES = ['all', 'localhub', 'external', 'orphan', 'system'];
-const SOURCE_STYLE = { localhub: 'green', self: 'cyan', orphan: 'yellow', external: 'white', service: 'gray', system: 'gray' };
+export const SOURCES = ['all', 'localhub', 'external', 'orphan', 'lan', 'docker', 'system'];
+const isSystem = (p) => ['system', 'service', 'self'].includes(p.source);
+const onLan = (p) => p.exposed && !isSystem(p);
+const SOURCE_STYLE = { localhub: 'green', self: 'cyan', docker: 'cyan', orphan: 'yellow', external: 'white', service: 'gray', system: 'gray' };
 const LOGO = ['▀▀▀▀▀▀▀▀▀', ' ▀▄ ● ▄▀ ', '   ▀▄▀   '];
 const INTRO_MS = 650;
 
@@ -25,8 +27,8 @@ export function initialState({ version, url, owned }) {
 export function visiblePorts(s) {
   const q = s.filter.toLowerCase();
   return (s.ports || []).filter((p) =>
-    (s.source === 'all' || p.source === s.source || (s.source === 'system' && ['system', 'service', 'self'].includes(p.source))) &&
-    (!q || [p.port, p.name, p.project?.name, p.label, p.cmd].some((v) => String(v ?? '').toLowerCase().includes(q))));
+    (s.source === 'all' || p.source === s.source || (s.source === 'system' && isSystem(p)) || (s.source === 'lan' && onLan(p))) &&
+    (!q || [p.port, p.name, p.project?.name, p.container?.name, p.label, p.cmd].some((v) => String(v ?? '').toLowerCase().includes(q))));
 }
 
 export function projectRows(s) {
@@ -127,8 +129,8 @@ function portsView(s, W, H, t) {
   if (!s.ports) return [paint('gray', ` ${spinner(t)} Reading ports…`)];
   const list = visiblePorts(s);
   const detailH = s.detail && list.length ? 6 : 0;
-  const flex = Math.max(8, W - 70);
-  const head = row([['PORT', 6, null, 'right'], ['PROCESS', 16], ['PID', 7, null, 'right'], ['PROJECT', flex], ['SOURCE', 14], ['UPTIME', 7, null, 'right'], ['MEMORY', 8, null, 'right']], W);
+  const flex = Math.max(8, W - 74);
+  const head = row([['PORT', 6, null, 'right'], ['PROCESS', 16], ['PID', 7, null, 'right'], ['PROJECT', flex], ['NET', 3], ['SOURCE', 14], ['UPTIME', 7, null, 'right'], ['MEMORY', 8, null, 'right']], W);
   const out = [paint('gray', head)];
   if (list.length === 0) {
     out.push(paint('gray', s.filter || s.source !== 'all' ? '  Nothing matches the filter.' : '  No listening TCP ports.'));
@@ -137,10 +139,10 @@ function portsView(s, W, H, t) {
   const sel = Math.min(s.sel.ports, list.length - 1);
   const view = windowed(list, sel, H - 1 - detailH);
   view.items.forEach((p, i) => {
-    const note = p.label || p.project?.name || '';
+    const note = p.label || p.project?.name || (p.container ? `${p.container.name} (${p.container.image})` : '');
     const source = p.source + (p.stale ? ' · stale' : '');
     out.push(row([
-      [p.port, 6, 'cyan', 'right'], [p.name ?? '-', 16], [p.pid ?? '-', 7, 'gray', 'right'], [note, flex],
+      [p.port, 6, 'cyan', 'right'], [p.name ?? '-', 16], [p.pid ?? '-', 7, 'gray', 'right'], [note, flex], [onLan(p) ? 'LAN' : '', 3, 'yellow'],
       [source, 14, SOURCE_STYLE[p.source]], [formatUptime(p.uptime), 7, 'gray', 'right'], [formatBytes(p.memory), 8, 'gray', 'right'],
     ], W, view.start + i === sel));
   });
@@ -151,8 +153,8 @@ function portsView(s, W, H, t) {
     out.push(paint('gray', ` ${'╌'.repeat(W - 2)}`),
       line('command', p.cmd),
       line('process', `PID ${p.pid ?? '?'}  parent ${p.ppid ?? '?'}  ${p.protected ? `protected: ${p.protected}` : ''}`),
-      line('address', p.addresses.map((a) => `${a}:${p.port}`).join('  ')),
-      line('project', p.project ? `${p.project.name}  ${p.project.path ?? ''}` : null),
+      line('address', p.addresses.map((a) => `${a}:${p.port}`).join('  ') + (onLan(p) ? '   reachable from your network' : '')),
+      line(p.container ? 'container' : 'project', p.container ? `${p.container.name}  ${p.container.image}  ${p.container.id.slice(0, 12)}` : p.project ? `${p.project.name}  ${p.project.path ?? ''}` : null),
       line('started', p.run ? `by LocalHub (${p.run.script})` : p.source));
   }
   return out;
@@ -247,7 +249,7 @@ function networkView(s, W, H, t) {
 const HELP = [
   ['1-4  tab', 'switch tabs (or Tab / Shift+Tab)'],
   ['↑ ↓', 'move   PgUp PgDn Home End jump'],
-  ['Ports', 'enter details · k stop owner · o open in browser · c HTTP check · / search · f source filter'],
+  ['Ports', 'enter details · k stop owner (or its container) · o open in browser · c HTTP check · / search · f filter'],
   ['Projects', 'enter run / stop · r restart · l show output · i install · a add folder · x remove'],
   ['Logs', '← → switch script · enter run / stop'],
   ['Network', 's scan · o open first port'],

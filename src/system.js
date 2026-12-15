@@ -179,6 +179,44 @@ function openUrl(url) {
   execFile(cmd, args, () => {});
 }
 
+// ---------- Docker ----------
+
+// Processes that publish container ports on the host. Killing them stops Docker (or every
+// container), so LocalHub stops the container instead.
+const DOCKER_PROCESS = /^(com\.docker\.backend|com\.docker\.vpnkit|vpnkit|docker-proxy|wslrelay)(\.exe)?$/i;
+const isDockerProcess = (name) => DOCKER_PROCESS.test(name || '');
+
+// `docker ps --format '{{json .}}'`: one JSON object per line. Ports look like
+// "0.0.0.0:5432->5432/tcp, [::]:5432->5432/tcp, 6379/tcp" (unpublished ports have no "->").
+function parseDockerPs(text) {
+  const out = [];
+  for (const line of text.split(/\r?\n/)) {
+    if (!line.trim()) continue;
+    try {
+      const c = JSON.parse(line);
+      const ports = [...new Set([...String(c.Ports || '').matchAll(/:(\d+)->\d+\/tcp/g)].map((m) => Number(m[1])))];
+      out.push({ id: String(c.ID), name: String(c.Names || '').split(',')[0], image: String(c.Image || ''), ports });
+    } catch {
+      // not JSON (older docker or an error line): skip
+    }
+  }
+  return out;
+}
+
+// Running containers; empty when Docker is not installed or not running.
+async function readContainers() {
+  try {
+    return parseDockerPs(await run('docker', ['ps', '--format', '{{json .}}'], { timeout: 5000 }));
+  } catch {
+    return [];
+  }
+}
+
+async function stopContainer(id) {
+  if (!/^[0-9a-f]{12,64}$/.test(String(id))) throw new Error('Invalid container id');
+  await run('docker', ['stop', id], { timeout: 60000 });
+}
+
 // ---------- protection ----------
 
 const PROTECTED_NAMES = new Set([
@@ -208,6 +246,7 @@ function protectionReason(pid, procs, chain = selfChain(procs)) {
   if (chain.has(pid)) return 'LocalHub or the terminal that started it';
   const name = procs.get(pid)?.name?.toLowerCase();
   if (name && PROTECTED_NAMES.has(name)) return `protected system process (${procs.get(pid).name})`;
+  if (isDockerProcess(name)) return 'Docker: stop the container instead';
   return null;
 }
 
@@ -371,5 +410,6 @@ async function killTree(pid, { graceMs = 3000 } = {}) {
 
 export {
   listPorts, killTree, snapshot, protectionReason, selfChain, isAlive, openPath, openUrl,
+  isDockerProcess, parseDockerPs, readContainers, stopContainer,
   parseNetstat, parseSs, parseLsof, parsePs, parseEtime, parseWinProcs, descendants,
 };

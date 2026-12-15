@@ -295,5 +295,15 @@
   "toast.portsFailed": "Не удалось обновить порты: {error}",
   "toast.refreshed": "Обновлено",
 
-  "error.request": "Запрос не выполнен ({status})"
+  "error.request": "Запрос не выполнен ({status})",
+  "ports.lan": "LAN",
+  "ports.exposedHint": "Доступен с других устройств в вашей сети ({addresses})",
+  "ports.filter.exposed": "В сети",
+  "source.docker": "Docker",
+  "ports.container": "Контейнер",
+  "action.stopContainer": "Остановить контейнер",
+  "dialog.containerTitle": "Остановить контейнер {name}?",
+  "dialog.containerText": "Выполняет docker stop для {name} ({image}). Docker и другие контейнеры продолжат работать.",
+  "toast.containerStopped": "Контейнер {name} остановлен",
+  "activity.containerStopped": "Контейнер {name} на порту {port} остановлен"
 }

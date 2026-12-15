@@ -70,6 +70,21 @@ test('descendants ignores children older than their parent (PID reuse)', () => {
   assert.deepEqual(s.descendants(10, procs), [10, 11, 12]);
 });
 
+test('parseDockerPs reads published TCP ports per container', () => {
+  const text = [
+    JSON.stringify({ ID: 'abc123def456', Names: 'db', Image: 'postgres:17', Ports: '0.0.0.0:5432->5432/tcp, [::]:5432->5432/tcp' }),
+    JSON.stringify({ ID: 'fff000fff000', Names: 'cache,alias', Image: 'redis', Ports: '6379/tcp' }),
+    JSON.stringify({ ID: '111222333444', Names: 'web', Image: 'nginx', Ports: '0.0.0.0:8080->80/tcp, 0.0.0.0:8443->443/tcp, 0.0.0.0:53->53/udp' }),
+    'not json',
+  ].join('\n');
+  assert.deepEqual(s.parseDockerPs(text), [
+    { id: 'abc123def456', name: 'db', image: 'postgres:17', ports: [5432] },
+    { id: 'fff000fff000', name: 'cache', image: 'redis', ports: [] },
+    { id: '111222333444', name: 'web', image: 'nginx', ports: [8080, 8443] },
+  ]);
+  assert.ok(s.isDockerProcess('com.docker.backend.exe') && s.isDockerProcess('docker-proxy') && !s.isDockerProcess('node'));
+});
+
 test('protectionReason guards system processes and LocalHub itself', () => {
   const procs = new Map([
     [100, { pid: 100, ppid: 1, name: 'svchost.exe' }],

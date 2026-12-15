@@ -359,7 +359,7 @@ function renderOverview() {
 
 function activityTone(e) {
   if (e.type === 'run') return e.status === 'running' ? 'green' : e.stopped || e.exitCode === 0 ? null : 'red';
-  if (e.type === 'kill') return 'amber';
+  if (e.type === 'kill' || e.type === 'container-stop') return 'amber';
   return 'blue';
 }
 
@@ -372,6 +372,7 @@ function activityText(e) {
     return t('activity.crashed', { script: e.script, project, code: String(e.exitCode ?? '?') });
   }
   if (e.type === 'kill') return t('activity.killed', { name: e.name || t('common.unknownProcess'), pid: String(e.pid), port: String(e.port) });
+  if (e.type === 'container-stop') return t('activity.containerStopped', { name: e.name, port: String(e.port) });
   if (e.type === 'project-add') return t('activity.projectAdded', { project });
   if (e.type === 'project-remove') return t('activity.projectRemoved', { project });
   return e.type;
@@ -645,6 +646,7 @@ const PORT_FILTERS = {
   localhub: (p) => p.source === 'localhub',
   external: (p) => p.source === 'external',
   orphan: (p) => p.source === 'orphan',
+  exposed: (p) => p.exposed && !isSystem(p),
   stale: (p) => p.stale,
   system: (p) => isSystem(p),
 };
@@ -652,7 +654,7 @@ const SORTS = {
   port: (p) => p.port,
   process: (p) => (p.name || '').toLowerCase(),
   source: (p) => p.source,
-  project: (p) => (p.label || p.project?.name || '￿').toLowerCase(),
+  project: (p) => (p.label || p.project?.name || p.container?.name || '￿').toLowerCase(),
   uptime: (p) => p.uptime ?? -1,
   memory: (p) => p.memory ?? -1,
 };
@@ -735,7 +737,7 @@ function portsHead(rows) {
 function portRow(p) {
   const key = portKey(p);
   const health = state.health.get(p.port);
-  const project = [p.label, p.project?.name].filter(Boolean).join(' · ');
+  const project = [p.label, p.project?.name, p.container && `${p.container.name} (${p.container.image})`].filter(Boolean).join(' · ');
   const stop = (e) => { e.stopPropagation(); killPort(p); };
   return el('tr', {
     'data-clickable': '', 'aria-selected': state.detail === key ? 'true' : null,
@@ -747,7 +749,7 @@ function portRow(p) {
   })),
   el('td', { class: 'port' }, el('button', { type: 'button', class: 'sort', text: String(p.port), 'aria-label': t('ports.details', { port: String(p.port) }), on: { click: () => openDrawer(key) } })),
   el('td', { title: p.cmd || '' }, el('span', { text: p.name || t('common.unknownProcess') }), ' ', el('span', { class: 'pid', text: p.pid ?? '' })),
-  el('td', {}, badge(t(`source.${p.source}`), SOURCE_TONE[p.source])),
+  el('td', {}, badge(t(`source.${p.source}`), SOURCE_TONE[p.source]), exposedBadge(p)),
   el('td', { title: p.project?.path || '', text: project || '—' }),
   el('td', { class: 'num' }, fmtDuration(p.uptime), p.stale && el('span', {}, ' ', badge(t('status.stale'), 'amber'))),
   el('td', { class: 'num', text: fmtBytes(p.memory) }),
@@ -755,8 +757,30 @@ function portRow(p) {
   el('td', { class: 'actions' }, el('div', { class: 'row' },
     iconButton('external', t('action.openPort', { port: String(p.port) }), () => window.open(urlFor(p.port), '_blank', 'noreferrer')),
     iconButton('copy', t('action.copyUrl', { port: String(p.port) }), () => copyText(urlFor(p.port))),
-    p.protected ? el('span', { class: 'small muted', title: p.protected, text: t('ports.protected') })
+    p.container ? el('button', { type: 'button', class: 'btn', 'data-size': 'small', on: { click: (e) => { e.stopPropagation(); stopContainer(p); } } }, t('action.stopContainer'))
+      : p.protected ? el('span', { class: 'small muted', title: p.protected, text: t('ports.protected') })
       : el('button', { type: 'button', class: 'btn', 'data-size': 'small', 'aria-label': t('action.stopProcessOn', { port: String(p.port) }), on: { click: stop } }, t('action.stop')))));
+}
+
+// Dev servers bound to every interface (0.0.0.0, ::) or a LAN address can be reached by other devices.
+function exposedBadge(p) {
+  if (!p.exposed || isSystem(p)) return null;
+  const b = badge(t('ports.lan'), 'amber');
+  b.title = t('ports.exposedHint', { addresses: p.addresses.join(', ') });
+  return el('span', {}, ' ', b);
+}
+
+async function stopContainer(p) {
+  const c = p.container;
+  const ok = await confirmStop({ title: t('dialog.containerTitle', { name: c.name }), text: t('dialog.containerText', { name: c.name, image: c.image }), ok: t('action.stopContainer') });
+  if (!ok) return;
+  try {
+    await api('POST', '/api/docker/stop', { id: c.id });
+    toast(t('toast.containerStopped', { name: c.name }));
+  } catch (err) {
+    toast(err.message, 'error');
+  }
+  refreshAll();
 }
 
 function healthBadge(h) {
@@ -864,8 +888,10 @@ function renderDrawer() {
         button(t('action.open'), () => window.open(urlFor(p.port), '_blank', 'noreferrer'), { iconName: 'external' }),
         button(t('action.copy'), () => copyText(urlFor(p.port)), { iconName: 'copy' }),
         button(t('action.label'), () => labelPort(p), { iconName: 'tag' }),
-        p.protected ? null : button(t('action.stop'), () => killPort(p), { variant: 'error', iconName: 'stop' })),
-      p.protected && el('p', { class: 'small muted', text: t('ports.protectedReason', { reason: p.protected }) })),
+        p.container ? button(t('action.stopContainer'), () => stopContainer(p), { variant: 'error', iconName: 'stop' })
+          : p.protected ? null : button(t('action.stop'), () => killPort(p), { variant: 'error', iconName: 'stop' })),
+      p.protected && !p.container && el('p', { class: 'small muted', text: t('ports.protectedReason', { reason: p.protected }) }),
+      p.exposed && !isSystem(p) && el('p', { class: 'small', text: t('ports.exposedHint', { addresses: p.addresses.join(', ') }) })),
     el('div', { class: 'drawer-section' }, kv([
       [t('ports.col.process'), p.name || t('common.unknownProcess')],
       [t('ports.pid'), el('span', { class: 'mono', text: String(p.pid ?? '—') })],
@@ -875,6 +901,7 @@ function renderDrawer() {
       [t('ports.col.uptime'), [fmtDuration(p.uptime), p.stale ? ' ' : '', p.stale && badge(t('status.stale'), 'amber')]],
       [t('ports.col.memory'), fmtBytes(p.memory)],
       p.label && [t('ports.label'), p.label],
+      p.container && [t('ports.container'), [el('div', { text: p.container.name }), el('div', { class: 'mono small muted', text: `${p.container.image} · ${p.container.id.slice(0, 12)}` })]],
       p.project && [t('ports.col.project'), [el('div', { text: p.project.name }), el('div', { class: 'mono small muted', text: p.project.path })]],
       p.run && [t('ports.startedBy'), t('ports.startedByScript', { script: p.run.script })],
     ])),
@@ -882,7 +909,7 @@ function renderDrawer() {
       el('div', { class: 'row spread' }, el('h3', { class: 'section-title', text: t('ports.col.http') }),
         button(health ? t('action.checkAgain') : t('action.check'), () => check(p).then(renderDrawer), { variant: 'tertiary' })),
       health && el('div', { class: 'gap-top' }, healthBadge(health))),
-    p.cmd && el('div', { class: 'drawer-section' },
+    (p.cmd || '') && el('div', { class: 'drawer-section' },
       el('div', { class: 'row spread' }, el('h3', { class: 'section-title', text: t('ports.command') }), iconButton('copy', t('action.copy'), () => copyText(p.cmd))),
       el('pre', { class: 'code-box', text: p.cmd }))));
 }

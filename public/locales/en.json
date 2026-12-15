@@ -295,5 +295,15 @@
   "toast.portsFailed": "Could not refresh ports: {error}",
   "toast.refreshed": "Refreshed",
 
-  "error.request": "Request failed ({status})"
+  "error.request": "Request failed ({status})",
+  "ports.lan": "LAN",
+  "ports.exposedHint": "Reachable from other devices on your network ({addresses})",
+  "ports.filter.exposed": "On Network",
+  "source.docker": "Docker",
+  "ports.container": "Container",
+  "action.stopContainer": "Stop Container",
+  "dialog.containerTitle": "Stop container {name}?",
+  "dialog.containerText": "Runs docker stop for {name} ({image}). Docker and other containers keep running.",
+  "toast.containerStopped": "Stopped container {name}",
+  "activity.containerStopped": "Stopped container {name} on port {port}"
 }

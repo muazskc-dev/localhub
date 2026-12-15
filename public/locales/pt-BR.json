@@ -295,5 +295,15 @@
   "toast.portsFailed": "Não foi possível atualizar as portas: {error}",
   "toast.refreshed": "Atualizado",
 
-  "error.request": "A solicitação falhou ({status})"
+  "error.request": "A solicitação falhou ({status})",
+  "ports.lan": "LAN",
+  "ports.exposedHint": "Acessível por outros dispositivos da sua rede ({addresses})",
+  "ports.filter.exposed": "Na rede",
+  "source.docker": "Docker",
+  "ports.container": "Contêiner",
+  "action.stopContainer": "Parar contêiner",
+  "dialog.containerTitle": "Parar o contêiner {name}?",
+  "dialog.containerText": "Executa docker stop para {name} ({image}). O Docker e os outros contêineres continuam rodando.",
+  "toast.containerStopped": "Contêiner {name} parado",
+  "activity.containerStopped": "Contêiner {name} parado na porta {port}"
 }

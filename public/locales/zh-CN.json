@@ -295,5 +295,15 @@
   "toast.portsFailed": "无法刷新端口：{error}",
   "toast.refreshed": "已刷新",
 
-  "error.request": "请求失败（{status}）"
+  "error.request": "请求失败（{status}）",
+  "ports.lan": "局域网",
+  "ports.exposedHint": "网络中的其他设备可以访问（{addresses}）",
+  "ports.filter.exposed": "网络可见",
+  "source.docker": "Docker",
+  "ports.container": "容器",
+  "action.stopContainer": "停止容器",
+  "dialog.containerTitle": "停止容器 {name}？",
+  "dialog.containerText": "将对 {name}（{image}）运行 docker stop。Docker 和其他容器会继续运行。",
+  "toast.containerStopped": "已停止容器 {name}",
+  "activity.containerStopped": "已停止端口 {port} 上的容器 {name}"
 }

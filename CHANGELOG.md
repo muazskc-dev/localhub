@@ -16,6 +16,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Live network scan: the server streams scan progress (`scan` events); the panel shows a radar
   sweep with a blip for every address that answers and one dot per address in the range, and the
   terminal UI shows the same progress. Reduced-motion settings stop the sweep.
+- Network exposure: ports bound to every interface or a LAN address are flagged as reachable
+  from your network ("LAN" badge, "On Network" filter, `exposed` in `lochub ports --json`).
+- Docker: ports published by Docker show their container (name, image) with source `docker`;
+  stopping one runs `docker stop` on the container (`POST /api/docker/stop`, `lochub kill <port>`)
+  instead of killing Docker's port proxy, which is now protected.
+
+### Fixed
+
+- The port details panel showed the text "null" for processes whose command line cannot be read.
 - Type checking of the source with `tsc --checkJs` in CI (`npm run typecheck`).
 - npm releases are published from GitHub Actions with trusted publishing and provenance.
 

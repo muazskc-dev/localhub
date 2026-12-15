@@ -170,7 +170,10 @@ function createServer({ port, version }) {
   async function portsView() {
     const snap = await system.snapshot();
     const named = state.projects.map((p) => ({ ...p, name: p.name || projects.inspect(p.path).name }));
-    const ports = annotate(await system.listPorts(snap), { procs: snap.procs, runs: runner.running(), projects: named, labels: state.labels });
+    const raw = await system.listPorts(snap);
+    // Ask Docker only when one of its processes holds a port: `docker ps` is slow without Docker.
+    const containers = raw.some((p) => system.isDockerProcess(p.name)) ? await system.readContainers() : [];
+    const ports = annotate(raw, { procs: snap.procs, runs: runner.running(), projects: named, labels: state.labels, containers });
     // A project's main port: the one its output printed as a URL, else the lowest it listens on.
     const byProject = new Map();
     for (const p of ports) {
@@ -308,6 +311,19 @@ function createServer({ port, version }) {
         if (err.code === 'STILL_RUNNING') throw new HttpError(500, err.message);
         throw err;
       }
+    },
+    // Stops a running container that publishes a port, instead of killing Docker's port proxy.
+    'POST /api/docker/stop': async (req) => {
+      const { id } = await readJson(req);
+      const container = (await system.readContainers()).find((c) => c.id === id && c.ports.length);
+      if (!container) throw new HttpError(404, 'No running container with published ports has this id');
+      try {
+        await system.stopContainer(container.id);
+      } catch (err) {
+        throw new HttpError(500, `docker stop failed: ${err.stderr?.trim() || err.message}`);
+      }
+      record('container-stop', { name: container.name, image: container.image, port: container.ports[0] });
+      return { ok: true, container };
     },
     'POST /api/labels': async (req) => {
       const body = await readJson(req);

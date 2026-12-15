@@ -11,8 +11,8 @@ function state() {
   s.system = { cpu: 7, memory: { total: 100, free: 40 } };
   s.ports = [
     { port: 3000, pid: 11, name: 'node', source: 'localhub', project: { name: 'shop', path: '/p/shop' }, uptime: 60, memory: 1 << 26, addresses: ['127.0.0.1'], cmd: 'node dev', run: { script: 'dev' } },
-    { port: 5173, pid: 22, name: 'node', source: 'orphan', stale: true, uptime: 90000, memory: null, addresses: ['0.0.0.0'], cmd: 'vite' },
-    { port: 5432, pid: 33, name: 'postgres', source: 'service', uptime: 5, memory: 0, addresses: ['::'] },
+    { port: 5173, pid: 22, name: 'node', source: 'orphan', stale: true, uptime: 90000, memory: null, addresses: ['0.0.0.0'], exposed: true, cmd: 'vite' },
+    { port: 5432, pid: 33, name: 'postgres', source: 'service', uptime: 5, memory: 0, addresses: ['::'], exposed: true },
   ];
   s.projects = [
     { id: 'a', name: 'shop', pm: 'pnpm', path: '/p/shop', scripts: { dev: 'next dev', test: 'vitest' }, runs: [
@@ -55,6 +55,15 @@ test('ports screen shows rows, sources and the selected details', () => {
   assert.match(text, /5173 .* orphan · stale/);
   assert.match(text, /command\s+node dev/);
   assert.match(text, /3 ports · 1 running · 1 orphaned/);
+});
+
+test('ports screen flags dev servers reachable from the network', () => {
+  const s = state();
+  const text = frame(s, 110, 20, T).join('\n');
+  assert.match(text, /5173 .* LAN +orphan/, '0.0.0.0 dev server');
+  assert.doesNotMatch(text, /5432 .* LAN/, 'services are not flagged');
+  s.source = 'lan';
+  assert.deepEqual(visiblePorts(s).map((p) => p.port), [5173]);
 });
 
 test('port search and source filter', () => {

@@ -102,6 +102,21 @@ test('insights: project from command line, sources, orphan and stale flags', () 
   assert.equal(p.source, 'external');
 });
 
+test('insights: network exposure and Docker containers', () => {
+  const ctx = { procs: new Map(), runs: [], projects: [], labels: {} };
+  const port = (addresses, extra) => insights.annotate([{ port: 5432, pid: 9, ppid: 1, name: 'node', addresses, uptime: 5, protected: null, ...extra }], ctx)[0];
+  assert.equal(port(['127.0.0.1', '::1']).exposed, false, 'loopback only');
+  assert.equal(port(['0.0.0.0']).exposed, true);
+  assert.equal(port(['::']).exposed, true);
+  assert.equal(port(['192.168.1.20']).exposed, true);
+
+  const containers = [{ id: 'abc123def456', name: 'db', image: 'postgres:17', ports: [5432] }];
+  const [p] = insights.annotate([{ port: 5432, pid: 7, ppid: 1, name: 'com.docker.backend.exe', addresses: ['0.0.0.0'], uptime: 5, protected: 'Docker: stop the container instead' }], { ...ctx, containers });
+  assert.equal(p.source, 'docker');
+  assert.deepEqual(p.container, { id: 'abc123def456', name: 'db', image: 'postgres:17' });
+  assert.equal(port(['0.0.0.0']).container, null, 'only Docker processes get a container');
+});
+
 test('isPrivate and expandCidr only allow private ranges of limited size', () => {
   for (const ip of ['10.1.2.3', '172.16.0.1', '172.31.255.1', '192.168.1.10', '100.100.1.1']) assert.ok(net.isPrivate(ip), ip);
   for (const ip of ['8.8.8.8', '172.32.0.1', '127.0.0.1', '1.1.1.1', '192.169.0.1', 'abc']) assert.ok(!net.isPrivate(ip), ip);

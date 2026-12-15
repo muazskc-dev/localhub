@@ -295,5 +295,15 @@
   "toast.portsFailed": "Portlar yenilenemedi: {error}",
   "toast.refreshed": "Yenilendi",
 
-  "error.request": "İstek başarısız oldu ({status})"
+  "error.request": "İstek başarısız oldu ({status})",
+  "ports.lan": "LAN",
+  "ports.exposedHint": "Ağdaki diğer cihazlardan erişilebilir ({addresses})",
+  "ports.filter.exposed": "Ağa Açık",
+  "source.docker": "Docker",
+  "ports.container": "Container",
+  "action.stopContainer": "Container'ı Durdur",
+  "dialog.containerTitle": "{name} container'ı durdurulsun mu?",
+  "dialog.containerText": "{name} ({image}) için docker stop çalıştırılır. Docker ve diğer container'lar çalışmaya devam eder.",
+  "toast.containerStopped": "{name} container'ı durduruldu",
+  "activity.containerStopped": "{port} portundaki {name} container'ı durduruldu"
 }

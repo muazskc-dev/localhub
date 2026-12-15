@@ -42,7 +42,7 @@ function fail(message) {
 function printTable(rows) {
   const cols = ['PORT', 'PID', 'PROCESS', 'SOURCE', 'PROJECT', 'UPTIME', 'MEMORY', 'ADDRESS'];
   const data = rows.map((p) => [
-    String(p.port), String(p.pid ?? '-'), p.name ?? '-', p.source + (p.stale ? ' (stale)' : ''), p.label || p.project?.name || '-',
+    String(p.port), String(p.pid ?? '-'), p.name ?? '-', p.source + (p.stale ? ' (stale)' : ''), p.label || p.project?.name || (p.container ? `container ${p.container.name}` : '-'),
     formatUptime(p.uptime), formatBytes(p.memory), p.addresses.join(', '),
   ]);
   const width = cols.map((c, i) => Math.max(c.length, ...data.map((r) => r[i].length)));
@@ -66,7 +66,9 @@ async function annotatedPorts(flags) {
   if (panel) return panel;
   const snap = await system.snapshot();
   const { projects, labels } = config.load();
-  return annotate(await system.listPorts(snap), { procs: snap.procs, runs: [], projects, labels });
+  const raw = await system.listPorts(snap);
+  const containers = raw.some((p) => system.isDockerProcess(p.name)) ? await system.readContainers() : [];
+  return annotate(raw, { procs: snap.procs, runs: [], projects, labels, containers });
 }
 
 async function cmdPorts(flags) {
@@ -82,16 +84,24 @@ async function cmdKill(arg, flags) {
   const owners = (await annotatedPorts(flags)).filter((p) => p.port === port);
   if (owners.length === 0) fail(`nothing is listening on port ${port}`);
 
+  // A Docker-published port is freed by stopping its container, not Docker's port proxy.
+  const container = owners.find((o) => o.container)?.container;
   for (const o of owners) {
     console.log(`Port ${port}: PID ${o.pid ?? '?'} ${o.name ?? ''} [${o.source}]${o.project ? ` project: ${o.project.name}` : ''}${o.cmd ? `\n  ${o.cmd}` : ''}`);
-    if (o.protected) fail(`refusing to stop PID ${o.pid}: ${o.protected}`);
+    if (o.protected && !container) fail(`refusing to stop PID ${o.pid}: ${o.protected}`);
   }
+  if (container) console.log(`Container: ${container.name} (${container.image})`);
   if (!flags.yes) {
     if (!process.stdin.isTTY) fail('confirmation needed: run in a terminal or pass --yes');
     const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
-    const answer = await rl.question(`Stop ${owners.length > 1 ? 'these processes' : 'this process'} and its children? [y/N] `);
+    const what = container ? `container ${container.name}` : `${owners.length > 1 ? 'these processes' : 'this process'} and its children`;
+    const answer = await rl.question(`Stop ${what}? [y/N] `);
     rl.close();
     if (!/^y(es)?$/i.test(answer.trim())) return console.log('Cancelled.');
+  }
+  if (container) {
+    await system.stopContainer(container.id);
+    return console.log(`Stopped container ${container.name}.`);
   }
   for (const o of owners) {
     const r = await system.killTree(o.pid);

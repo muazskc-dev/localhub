@@ -109,6 +109,13 @@ export async function runTui({ port, version }) {
   }
 
   function killPort(p) {
+    if (p.container) {
+      const c = p.container;
+      return ask(`Stop container ${c.name} (${c.image})? Docker keeps running.`, async () => {
+        await client.post('/api/docker/stop', { id: c.id }).then(() => toast(`Stopped container ${c.name}`, 'ok'), fail);
+        await loaders.ports().catch(fail);
+      });
+    }
     if (p.protected) return toast(`PID ${p.pid} is protected: ${p.protected}`, 'error');
     ask(`Stop ${p.name || 'process'} (PID ${p.pid}) and its children on port ${p.port}?`, async () => {
       try {

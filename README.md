@@ -58,7 +58,9 @@ Animations are off when `NO_COLOR`, `CI` or `LOCALHUB_NO_ANIM` is set.
   - **Install needed:** shown when `node_modules` is missing or the lockfile changed.
   - **Port conflict:** if the port a project used last time is taken, LocalHub shows who
     holds it and stops it only if you confirm.
-- **Ports:** every listening TCP port with process, PID, project, uptime and memory.
+- **Ports:** every listening TCP port with process, PID, project, uptime and memory. Dev servers
+  reachable from other devices on your network get a **LAN** badge, and ports published by Docker
+  show their container; stopping one stops the container, not Docker.
   - **Filter by source** (LocalHub / External / Orphaned / Stale / System) and sort by any column.
   - **Details panel:** command line, parent PID, addresses, project folder, HTTP check, label.
   - **Stop** one process tree or several selected ones (with confirmation; system processes
