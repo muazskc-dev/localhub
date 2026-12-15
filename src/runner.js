@@ -79,13 +79,14 @@ class Runner extends EventEmitter {
     run.status = 'exited';
     run.exitCode = code;
     run.child = null;
-    this.log(run, 'system', note ? `Process ${note}` : `Process exited with code ${code}`);
+    this.log(run, 'system', run.stopped ? 'Stopped by LocalHub' : note ? `Process ${note}` : `Process exited with code ${code}`);
     this.emit('run', this.public(run));
   }
 
   async stop(projectId, script) {
     const run = this.runs.get(this.key(projectId, script));
     if (!run || run.status !== 'running') throw new Error(`"${script}" is not running`);
+    run.stopped = true; // a forced stop exits with code 1; it is not a failure
     await killTree(run.pid);
   }
 

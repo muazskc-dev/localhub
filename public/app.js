@@ -173,11 +173,11 @@ function projectCard(p) {
   const scripts = Object.entries(p.scripts).map(([name, cmd]) => {
     const r = runs.get(name);
     const isRunning = r?.status === 'running';
-    const exitText = r && !isRunning ? (r.exitCode === 0 ? 'Exited' : `Exited ${r.exitCode ?? ''}`.trim()) : '';
+    const exitText = r && !isRunning ? (r.stopped ? 'Stopped' : r.exitCode === 0 ? 'Exited' : `Exited ${r.exitCode ?? ''}`.trim()) : '';
     return el('li', { class: 'script' },
       el('code', { text: name }),
       el('span', { class: 'script-cmd', text: cmd, title: cmd }),
-      el('span', { class: 'small' }, isRunning ? badge('Running', 'green', true) : exitText && badge(exitText, r.exitCode === 0 || r.exitCode == null ? 'gray' : 'red')),
+      el('span', { class: 'small' }, isRunning ? badge('Running', 'green', true) : exitText && badge(exitText, r.stopped || r.exitCode === 0 || r.exitCode == null ? 'gray' : 'red')),
       el('span', { class: 'row' },
         r && button('Output', () => showLogs(p, name), { variant: 'tertiary', size: 'small', label: `Show output of ${name} in ${p.name}` }),
         isRunning ? button('Stop', () => stopScript(p, name), { size: 'small', label: `Stop ${name} in ${p.name}` })
@@ -320,6 +320,8 @@ async function showLogs(p, script) {
   state.openLog = { id: p.id, script };
   $('logs').hidden = false;
   $('logs-title').textContent = `Output: ${p.name} › ${script}`;
+  const smooth = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+  $('logs').scrollIntoView({ block: 'nearest', behavior: smooth ? 'smooth' : 'auto' });
   try {
     const { lines } = await api('GET', `/api/logs?id=${encodeURIComponent(p.id)}&script=${encodeURIComponent(script)}`);
     $('logs-body').replaceChildren(...lines.map(logLine));
@@ -525,7 +527,7 @@ async function loadProjects() {
   } catch (err) {
     state.projectsError = err.message;
   }
-  renderProjects();
+  render();
 }
 
 async function loadPorts() {
@@ -537,18 +539,33 @@ async function loadPorts() {
     state.portsError = err.message;
     if (state.ports) toast(`Could not refresh ports: ${err.message}`, 'error');
   }
-  renderPorts();
+  render();
 }
 
+// Projects show their ports and both tabs show counts, so every panel is redrawn on any data
+// change (hidden ones included; the data is small).
 function render() {
-  if (state.tab === 'projects') renderProjects();
-  if (state.tab === 'ports') renderPorts();
-  if (state.tab === 'network') renderNetwork();
+  renderProjects();
+  renderPorts();
+  renderNetwork();
 }
 
+// A refresh requested while one is running (e.g. right after stopping a script) runs again
+// afterwards, so the UI never settles on data read before the change.
 let refreshing = null;
+let refreshAgain = false;
 function refreshAll() {
-  refreshing ??= Promise.all([loadPorts(), loadProjects()]).finally(() => { refreshing = null; });
+  if (refreshing) {
+    refreshAgain = true;
+    return refreshing;
+  }
+  refreshing = Promise.all([loadPorts(), loadProjects()]).finally(() => {
+    refreshing = null;
+    if (refreshAgain) {
+      refreshAgain = false;
+      refreshAll();
+    }
+  });
   return refreshing;
 }
 

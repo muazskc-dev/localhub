@@ -263,6 +263,7 @@ test('stop ends the script and every child process', async () => {
   const tree = (await getJson('/api/ports')).ports.filter((p) => p.run?.projectId === project.id).map((p) => p.pid);
   assert.equal((await json(post('/api/stop', { id: project.id, script: 'dev' }))).status, 200);
   assert.ok(await waitUntil(() => tree.every((pid) => !isAlive(pid))), 'a child survived');
+  assert.ok(await waitUntil(async () => (await getJson('/api/projects')).projects[0].runs.find((r) => r.script === 'dev').stopped === true), 'run not marked as stopped by the user');
   assert.ok(await waitUntil(async () => !(await getJson('/api/ports')).ports.some((p) => p.port === devPort)), 'port still in use');
 });
 
