@@ -1,0 +1,89 @@
+// Terminal UI: text fitting and screens rendered from fixed state (no TTY, so no colours).
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { fit, width, strip, spread } from '../src/tui/term.js';
+import { initialState, frame, visiblePorts, scriptRows, allRuns } from '../src/tui/view.js';
+
+const T = 1_800_000_000_000;
+
+function state() {
+  const s = initialState({ version: '9.9.9', url: 'http://127.0.0.1:7709/', owned: true });
+  s.system = { cpu: 7, memory: { total: 100, free: 40 } };
+  s.ports = [
+    { port: 3000, pid: 11, name: 'node', source: 'localhub', project: { name: 'shop', path: '/p/shop' }, uptime: 60, memory: 1 << 26, addresses: ['127.0.0.1'], cmd: 'node dev', run: { script: 'dev' } },
+    { port: 5173, pid: 22, name: 'node', source: 'orphan', stale: true, uptime: 90000, memory: null, addresses: ['0.0.0.0'], cmd: 'vite' },
+    { port: 5432, pid: 33, name: 'postgres', source: 'service', uptime: 5, memory: 0, addresses: ['::'] },
+  ];
+  s.projects = [
+    { id: 'a', name: 'shop', pm: 'pnpm', path: '/p/shop', scripts: { dev: 'next dev', test: 'vitest' }, runs: [
+      { key: 'a:dev', projectId: 'a', script: 'dev', status: 'running', startedAt: T - 60_000, logPort: 3000 },
+      { key: 'a:test', projectId: 'a', script: 'test', status: 'exited', exitCode: 1, startedAt: T - 120_000 },
+    ] },
+    { id: 'b', name: '文档', pm: 'npm', path: '/p/docs', needsInstall: 'node_modules is missing', scripts: { dev: 'vite' }, runs: [] },
+  ];
+  return s;
+}
+
+test('fit pads, cuts with an ellipsis and counts wide characters as two cells', () => {
+  assert.equal(fit('abc', 5), 'abc  ');
+  assert.equal(fit('abc', 5, 'right'), '  abc');
+  assert.equal(fit('abcdef', 4), 'abc…');
+  assert.equal(width('文档'), 4);
+  assert.equal(width(fit('文档站点', 5)), 5);
+  assert.equal(strip('\x1b[32mok\x1b[0m'), 'ok');
+  assert.equal(spread('a', 'b', 5), 'a   b');
+});
+
+test('every screen fills the terminal and never overflows its width', () => {
+  for (const W of [40, 79, 140]) {
+    for (const tab of ['ports', 'projects', 'logs', 'network']) {
+      const s = state();
+      s.tab = tab;
+      s.detail = true;
+      const lines = frame(s, W, 20, T);
+      assert.equal(lines.length, 20, `${tab} @${W}: height`);
+      for (const l of lines) assert.ok(width(l) <= W, `${tab} @${W}: "${l}" is ${width(l)} cells`);
+    }
+  }
+});
+
+test('ports screen shows rows, sources and the selected details', () => {
+  const s = state();
+  s.detail = true;
+  const text = frame(s, 100, 20, T).join('\n');
+  assert.match(text, /3000 node .* shop .* localhub/);
+  assert.match(text, /5173 .* orphan · stale/);
+  assert.match(text, /command\s+node dev/);
+  assert.match(text, /3 ports · 1 running · 1 orphaned/);
+});
+
+test('port search and source filter', () => {
+  const s = state();
+  s.filter = 'post';
+  assert.deepEqual(visiblePorts(s).map((p) => p.port), [5432]);
+  s.filter = '';
+  s.source = 'system';
+  assert.deepEqual(visiblePorts(s).map((p) => p.port), [5432], 'services count as system');
+  s.source = 'orphan';
+  assert.deepEqual(visiblePorts(s).map((p) => p.port), [5173]);
+});
+
+test('projects screen lists scripts with their state', () => {
+  const s = state();
+  s.tab = 'projects';
+  const text = frame(s, 100, 20, T).join('\n');
+  assert.match(text, /● dev .*next dev .*:3000\s+1m/);
+  assert.match(text, /✕ test .*exit 1/);
+  assert.match(text, /文档 .*node_modules is missing/);
+  assert.equal(scriptRows(s).length, 3);
+  assert.deepEqual(allRuns(s).map((r) => r.script), ['dev', 'test'], 'running first');
+});
+
+test('intro plays until the first ports arrive, then the dashboard shows', () => {
+  const s = state();
+  s.introAt = T;
+  assert.doesNotMatch(frame(s, 80, 20, T + 100).join('\n'), /Ports/);
+  assert.match(frame(s, 80, 20, T + 1000).join('\n'), /1 Ports/);
+  s.ports = null;
+  assert.match(frame(s, 80, 20, T + 1000).join('\n'), /reading ports/);
+});

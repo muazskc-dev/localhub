@@ -9,6 +9,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 ### Added
 
 - `lochub` command: the npm package name now also works as the command (`localhub` still works).
+- Terminal UI: `lochub` in a terminal opens a live, keyboard-driven dashboard (Ports, Projects,
+  Logs, Network tabs) with a short logo intro; it serves the web panel from the same process or
+  attaches to one that is already running. `--web` keeps the previous behaviour.
+- `lochub scan` shows a live progress bar with the number of open ports found.
 - Type checking of the source with `tsc --checkJs` in CI (`npm run typecheck`).
 - npm releases are published from GitHub Actions with trusted publishing and provenance.
 

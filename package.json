@@ -25,7 +25,7 @@
   },
   "scripts": {
     "start": "node bin/localhub.js",
-    "test": "node --test test/system.test.js test/features.test.js test/smoke.test.js",
+    "test": "node --test test/system.test.js test/features.test.js test/tui.test.js test/smoke.test.js",
     "typecheck": "tsc -p ."
   },
   "keywords": [

@@ -20,8 +20,9 @@ keep a port busy after their terminal is gone.
 npx lochub
 ```
 
-This opens the panel at <http://127.0.0.1:7709>. Or install it globally; the command is
-`lochub` (`localhub` also works):
+In a terminal this opens the terminal UI, with the web panel served at <http://127.0.0.1:7709>
+from the same process (press `w` to open it). `lochub --web` skips the terminal UI. Or install it
+globally; the command is `lochub` (`localhub` also works):
 
 ```sh
 npm install -g lochub
@@ -30,7 +31,23 @@ lochub
 
 ## Usage
 
-### Panel
+### Terminal UI
+
+`lochub` in a terminal opens a keyboard-driven dashboard with four tabs:
+
+- **Ports:** every listening port with its process, project, source, uptime and memory; `enter`
+  shows the command line and addresses, `k` stops the owner, `o` opens it, `c` runs an HTTP check,
+  `/` searches and `f` filters by source.
+- **Projects:** each project's scripts with live status; `enter` runs or stops, `r` restarts,
+  `l` shows the output, `i` installs dependencies, `a` adds a folder.
+- **Logs:** the output of every script LocalHub started, live.
+- **Network:** scans your local network for open dev ports.
+
+`?` lists every key. Quitting stops the scripts that LocalHub started. If a LocalHub panel is
+already running on the port, the terminal UI attaches to it instead and leaves its scripts running.
+Animations are off when `NO_COLOR`, `CI` or `LOCALHUB_NO_ANIM` is set.
+
+### Web panel
 
 - **Overview:** running scripts, listening ports, orphaned and stale dev servers at a glance,
   with **Stop All Scripts**, **Clean Up Orphans** and a live activity feed.

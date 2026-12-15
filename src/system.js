@@ -171,6 +171,14 @@ function openPath(target) {
   execFile(cmd, [target], { windowsHide: false }, () => {});
 }
 
+// Opens a URL in the default browser. Best effort: callers also print the URL.
+function openUrl(url) {
+  const [cmd, args] = IS_WIN ? ['rundll32', ['url.dll,FileProtocolHandler', url]]
+    : process.platform === 'darwin' ? ['open', [url]]
+    : ['xdg-open', [url]];
+  execFile(cmd, args, () => {});
+}
+
 // ---------- protection ----------
 
 const PROTECTED_NAMES = new Set([
@@ -362,6 +370,6 @@ async function killTree(pid, { graceMs = 3000 } = {}) {
 }
 
 export {
-  listPorts, killTree, snapshot, protectionReason, selfChain, isAlive, openPath,
+  listPorts, killTree, snapshot, protectionReason, selfChain, isAlive, openPath, openUrl,
   parseNetstat, parseSs, parseLsof, parsePs, parseEtime, parseWinProcs, descendants,
 };

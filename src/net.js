@@ -93,14 +93,16 @@ async function withTimeout(promise, ms) {
 }
 
 // Connect-scan hosts x ports with bounded concurrency. Exposed separately so tests can use 127.0.0.1.
-async function scanHosts(hosts, ports, { concurrency = 128, timeout = 500 } = {}) {
+async function scanHosts(hosts, ports, { concurrency = 128, timeout = 500, onProgress = null } = {}) {
   const jobs = hosts.flatMap((host) => ports.map((port) => ({ host, port })));
   const open = [];
   let next = 0;
+  let done = 0;
   const worker = async () => {
     while (next < jobs.length) {
       const job = jobs[next++];
       if (await probe(job.host, job.port, timeout)) open.push(job);
+      onProgress?.({ done: ++done, total: jobs.length, found: open.length });
     }
   };
   await Promise.all(Array.from({ length: Math.min(concurrency, jobs.length) }, worker));
@@ -116,8 +118,8 @@ async function scanHosts(hosts, ports, { concurrency = 128, timeout = 500 } = {}
 }
 
 let scanning = false;
-/** @param {{ cidr?: string, ports?: number[] }} [options] */
-async function scanNetwork({ cidr, ports } = {}) {
+/** @param {{ cidr?: string, ports?: number[], onProgress?: (p: { done: number, total: number, found: number }) => void }} [options] */
+async function scanNetwork({ cidr, ports, onProgress } = {}) {
   if (scanning) throw Object.assign(new Error('A scan is already running'), { code: 'BUSY' });
   const target = cidr || localNetworks()[0]?.cidr;
   if (!target) throw new Error('No private network interface found; pass a range like 192.168.1.0/24');
@@ -127,7 +129,7 @@ async function scanNetwork({ cidr, ports } = {}) {
   scanning = true;
   const started = Date.now();
   try {
-    return { cidr: target, ports: list, hosts: await scanHosts(hosts, list), ms: Date.now() - started };
+    return { cidr: target, ports: list, hosts: await scanHosts(hosts, list, { onProgress }), ms: Date.now() - started };
   } finally {
     scanning = false;
   }

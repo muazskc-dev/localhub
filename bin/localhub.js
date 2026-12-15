@@ -1,7 +1,6 @@
 #!/usr/bin/env node
 
 import { parseArgs } from 'node:util';
-import { execFile } from 'node:child_process';
 import readline from 'node:readline/promises';
 import { readFileSync } from 'node:fs';
 import * as system from '../src/system.js';
@@ -9,6 +8,8 @@ import { annotate } from '../src/insights.js';
 import { scanNetwork, localNetworks } from '../src/net.js';
 import * as config from '../src/config.js';
 import { createServer } from '../src/server.js';
+import { isLocalHub } from '../src/tui/client.js';
+import { formatBytes, formatUptime, spinner, bar } from '../src/tui/term.js';
 
 const { version } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
 
@@ -17,14 +18,16 @@ const DEFAULT_PORT = 7709;
 const HELP = `LocalHub ${version} - run and manage your local dev projects and ports from one panel
 
 Usage (localhub works as an alias of lochub):
-  lochub [--port <n>] [--no-open]   Start the panel (http://127.0.0.1:${DEFAULT_PORT})
+  lochub [--port <n>]               Open the terminal UI and the web panel (http://127.0.0.1:${DEFAULT_PORT})
+  lochub --web [--no-open]          Start only the web panel (also used when not in a terminal)
   lochub ports [--json]             List listening TCP ports and their processes
   lochub kill <port> [--yes]        Stop the process tree listening on <port>
   lochub scan [<cidr>] [--ports a,b] Find open dev ports on your local network (private ranges only)
 
 Options:
   --port <n>   Panel port (default ${DEFAULT_PORT}); ports/kill use a running panel's data
-  --no-open    Do not open the browser
+  --web        Skip the terminal UI and open the web panel
+  --no-open    Do not open the browser (with --web)
   --json       Machine-readable output
   --ports      Comma-separated ports for scan (default: common dev ports)
   -y, --yes    Do not ask for confirmation
@@ -34,26 +37,6 @@ Options:
 function fail(message) {
   console.error(`localhub: ${message}`);
   process.exit(1);
-}
-
-function openBrowser(url) {
-  const [cmd, args] =
-    process.platform === 'win32' ? ['rundll32', ['url.dll,FileProtocolHandler', url]]
-    : process.platform === 'darwin' ? ['open', [url]]
-    : ['xdg-open', [url]];
-  execFile(cmd, args, () => {}); // best effort: the URL is printed anyway
-}
-
-function formatBytes(n) {
-  return n == null ? '-' : n >= 1 << 30 ? `${(n / 2 ** 30).toFixed(1)} GB` : `${Math.round(n / 2 ** 20)} MB`;
-}
-
-function formatUptime(s) {
-  if (s == null) return '-';
-  if (s < 60) return `${s}s`;
-  if (s < 3600) return `${Math.floor(s / 60)}m`;
-  if (s < 86400) return `${Math.floor(s / 3600)}h ${Math.floor((s % 3600) / 60)}m`;
-  return `${Math.floor(s / 86400)}d ${Math.floor((s % 86400) / 3600)}h`;
 }
 
 function printTable(rows) {
@@ -119,21 +102,27 @@ async function cmdKill(arg, flags) {
 async function cmdScan(cidr, flags) {
   const ports = flags.ports ? flags.ports.split(',').map((p) => Number(p.trim())) : undefined;
   const target = cidr || localNetworks()[0]?.cidr;
-  if (!flags.json) console.log(`Scanning ${target || 'local network'} ...`);
-  const result = await scanNetwork({ cidr, ports });
+  // Live progress on a terminal: spinner, bar and open-port count on one rewritten line.
+  const live = !flags.json && process.stderr.isTTY;
+  let progress = null;
+  const started = Date.now();
+  const paintLine = () => {
+    const fraction = progress ? progress.done / progress.total : null;
+    const tail = progress ? `${Math.round(fraction * 100)}%  ${progress.found} open` : '';
+    process.stderr.write(`\r${spinner(Date.now() - started)} Scanning ${target || 'local network'}  ${bar(fraction, 30, Date.now())}  ${tail}\x1b[K`);
+  };
+  const timer = live ? setInterval(paintLine, 80) : null;
+  if (!flags.json && !live) console.log(`Scanning ${target || 'local network'} ...`);
+  const result = await scanNetwork({ cidr, ports, onProgress: (p) => { progress = p; } }).finally(() => {
+    if (timer) {
+      clearInterval(timer);
+      process.stderr.write('\r\x1b[K');
+    }
+  });
   if (flags.json) return console.log(JSON.stringify(result, null, 2));
   if (result.hosts.length === 0) return console.log(`No open ports found (${result.ms} ms).`);
   for (const h of result.hosts) console.log(`${h.host.padEnd(16)} ${(h.hostname || '').padEnd(28)} ${h.ports.join(', ')}`);
   console.log(`${result.hosts.length} host(s), ${result.ms} ms`);
-}
-
-async function isLocalHub(port) {
-  try {
-    const res = await fetch(`http://127.0.0.1:${port}/api/health`, { signal: AbortSignal.timeout(1000) });
-    return (await res.json()).app === 'localhub';
-  } catch {
-    return false;
-  }
 }
 
 function cmdServe(flags) {
@@ -146,7 +135,7 @@ function cmdServe(flags) {
     if (err.code !== 'EADDRINUSE') fail(err.message);
     if (await isLocalHub(port)) {
       console.log(`LocalHub is already running at ${url}`);
-      if (!flags['no-open']) openBrowser(url);
+      if (!flags['no-open']) system.openUrl(url);
       process.exit(0);
     }
     fail(`port ${port} is in use by another program. Try --port <n> or "lochub kill ${port}".`);
@@ -154,7 +143,7 @@ function cmdServe(flags) {
 
   server.listen(port, '127.0.0.1', () => {
     console.log(`LocalHub ${version} running at ${url}  (Ctrl+C to stop)`);
-    if (!flags['no-open']) openBrowser(url);
+    if (!flags['no-open']) system.openUrl(url);
   });
 
   // Stop every script LocalHub started before exiting, so no dev server is left behind.
@@ -181,6 +170,7 @@ async function main() {
       options: {
         port: { type: 'string' },
         'no-open': { type: 'boolean' },
+        web: { type: 'boolean' },
         json: { type: 'boolean' },
         ports: { type: 'string' },
         yes: { type: 'boolean', short: 'y' },
@@ -194,7 +184,13 @@ async function main() {
   const { values: flags, positionals: [command, arg] } = parsed;
   if (flags.help) return console.log(HELP);
   if (flags.version) return console.log(version);
-  if (command === undefined) return cmdServe(flags);
+  if (command === undefined) {
+    if (flags.web || !process.stdin.isTTY || !process.stdout.isTTY) return cmdServe(flags);
+    const port = flags.port === undefined ? DEFAULT_PORT : Number(flags.port);
+    if (!Number.isInteger(port) || port < 1 || port > 65535) fail('--port must be 1-65535');
+    const { runTui } = await import('../src/tui/index.js');
+    return runTui({ port, version });
+  }
   if (command === 'ports') return cmdPorts(flags);
   if (command === 'kill') return cmdKill(arg, flags);
   if (command === 'scan') return cmdScan(arg, flags);
