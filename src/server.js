@@ -22,6 +22,9 @@ const STATIC = {
   '/': ['index.html', 'text/html; charset=utf-8'],
   '/app.js': ['app.js', 'text/javascript; charset=utf-8'],
   '/style.css': ['style.css', 'text/css; charset=utf-8'],
+  '/theme.js': ['theme.js', 'text/javascript; charset=utf-8'],
+  '/fonts/Geist-Variable.woff2': ['fonts/Geist-Variable.woff2', 'font/woff2'],
+  '/fonts/GeistMono-Variable.woff2': ['fonts/GeistMono-Variable.woff2', 'font/woff2'],
 };
 const MAX_BODY = 16 * 1024;
 
@@ -280,8 +283,8 @@ function createServer({ port, version }) {
 
     if (req.method === 'GET' && STATIC[url.pathname]) {
       const [file, type] = STATIC[url.pathname];
-      let body = await fs.promises.readFile(path.join(PUBLIC, file), 'utf8');
-      if (file === 'index.html') body = body.replace('%%TOKEN%%', token);
+      let body = await fs.promises.readFile(path.join(PUBLIC, file));
+      if (file === 'index.html') body = body.toString('utf8').replace('%%TOKEN%%', token);
       return send(res, 200, body, type);
     }
     if (req.method === 'GET' && url.pathname === '/api/events') return events(req, res, url);

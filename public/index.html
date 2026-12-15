@@ -6,64 +6,124 @@
   <meta name="localhub-token" content="%%TOKEN%%">
   <title>LocalHub</title>
   <link rel="icon" href="data:,">
+  <link rel="preload" href="/fonts/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/style.css">
+  <script src="/theme.js"></script>
 </head>
 <body>
-  <header>
-    <h1>LocalHub</h1>
-    <p id="status" role="status" aria-live="polite"></p>
+  <a class="skip-link btn" href="#main">Skip to content</a>
+
+  <header class="topbar">
+    <h1 class="wordmark">LocalHub</h1>
+    <nav class="tabs" role="tablist" aria-label="Views">
+      <button class="tab" role="tab" id="tab-projects" aria-controls="panel-projects" aria-selected="true">Projects <span class="count" id="count-projects"></span></button>
+      <button class="tab" role="tab" id="tab-ports" aria-controls="panel-ports" aria-selected="false" tabindex="-1">Ports <span class="count" id="count-ports"></span></button>
+      <button class="tab" role="tab" id="tab-network" aria-controls="panel-network" aria-selected="false" tabindex="-1">Network</button>
+    </nav>
+    <div class="topbar-tools">
+      <span class="connection" id="connection" role="status"></span>
+      <div class="search">
+        <label for="search" class="sr-only">Search</label>
+        <input id="search" type="search" placeholder="Search…" autocomplete="off" spellcheck="false">
+        <kbd aria-hidden="true">/</kbd>
+      </div>
+      <button class="btn" id="refresh" type="button" title="Refresh (R)">Refresh</button>
+      <label for="theme" class="sr-only">Theme</label>
+      <select id="theme">
+        <option value="auto">System</option>
+        <option value="light">Light</option>
+        <option value="dark">Dark</option>
+      </select>
+    </div>
   </header>
 
-  <main>
-    <section aria-labelledby="projects-h">
-      <h2 id="projects-h">Projects</h2>
-      <form id="add-form">
-        <label for="add-path">Project folder or a folder of projects</label>
-        <input id="add-path" name="path" placeholder="C:\dev\my-app  or  ~/dev" autocomplete="off" required>
-        <button type="submit" name="mode" value="add">Add project</button>
-        <button type="submit" name="mode" value="scan">Find projects in folder</button>
+  <main id="main" tabindex="-1">
+    <!-- Projects -->
+    <section id="panel-projects" role="tabpanel" aria-labelledby="tab-projects">
+      <div class="panel-head">
+        <div>
+          <h2>Projects</h2>
+          <p class="lede">Run any package.json script, follow its output, stop it with all its child processes.</p>
+        </div>
+      </div>
+
+      <form id="add-form" class="card card-body form-row" autocomplete="off">
+        <div class="field">
+          <label for="add-path">Folder</label>
+          <input id="add-path" placeholder="C:\dev\my-app   or a folder of projects, e.g. ~/dev" required spellcheck="false">
+        </div>
+        <button class="btn" data-variant="primary" type="submit" name="mode" value="add">Add Project</button>
+        <button class="btn" type="submit" name="mode" value="scan">Find Projects</button>
       </form>
-      <div id="scan-results"></div>
-      <p id="projects-empty" hidden>No projects yet. Add a folder that has a package.json.</p>
-      <ul id="projects"></ul>
+
+      <div id="scan-results" class="card card-body" hidden></div>
+      <div id="projects-view" class="gap-top" aria-live="polite"></div>
+
+      <section id="logs" class="logs card" hidden aria-labelledby="logs-title">
+        <div class="logs-head">
+          <h3 id="logs-title">Output</h3>
+          <div class="row">
+            <button class="btn" data-variant="tertiary" data-size="small" type="button" id="logs-clear">Clear View</button>
+            <button class="btn" data-variant="tertiary" data-size="small" type="button" id="logs-close" title="Close (Esc)">Close</button>
+          </div>
+        </div>
+        <pre id="logs-body" tabindex="0" aria-label="Script output"></pre>
+      </section>
     </section>
 
-    <section aria-labelledby="logs-h" id="logs-section" hidden>
-      <h2 id="logs-h">Output: <span id="logs-title"></span></h2>
-      <button type="button" id="logs-clear">Clear view</button>
-      <button type="button" id="logs-close">Close</button>
-      <pre id="logs" tabindex="0" aria-label="Script output"></pre>
+    <!-- Ports -->
+    <section id="panel-ports" role="tabpanel" aria-labelledby="tab-ports" hidden>
+      <div class="panel-head">
+        <div>
+          <h2>Ports</h2>
+          <p class="lede">Every listening TCP port on this computer, who owns it and which project it belongs to.</p>
+        </div>
+      </div>
+      <div class="toolbar">
+        <label class="check"><input type="checkbox" id="show-system"> Show system processes</label>
+        <span class="muted small" id="ports-updated" aria-live="polite"></span>
+      </div>
+      <div id="ports-view" aria-live="polite"></div>
     </section>
 
-    <section aria-labelledby="ports-h">
-      <h2 id="ports-h">Listening ports</h2>
-      <label for="filter">Filter</label>
-      <input id="filter" type="search" placeholder="port, process, project…" autocomplete="off">
-      <label><input type="checkbox" id="show-system"> Show system processes</label>
-      <button type="button" id="refresh">Refresh</button>
-      <table id="ports">
-        <thead>
-          <tr><th scope="col">Port</th><th scope="col">Process</th><th scope="col">Source</th><th scope="col">Project / label</th><th scope="col">Uptime</th><th scope="col">Memory</th><th scope="col">HTTP</th><th scope="col"><span class="sr-only">Actions</span></th></tr>
-        </thead>
-        <tbody></tbody>
-      </table>
-      <p id="ports-empty" hidden>Nothing matches.</p>
-    </section>
-
-    <section aria-labelledby="net-h">
-      <h2 id="net-h">Network</h2>
-      <form id="scan-form">
-        <label for="cidr">Range</label>
-        <input id="cidr" placeholder="192.168.1.0/24" autocomplete="off">
-        <button type="submit">Scan for dev ports</button>
+    <!-- Network -->
+    <section id="panel-network" role="tabpanel" aria-labelledby="tab-network" hidden>
+      <div class="panel-head">
+        <div>
+          <h2>Network</h2>
+          <p class="lede">Find dev servers on other devices in your local network: phones, a second computer, a Docker host.</p>
+        </div>
+      </div>
+      <form id="scan-form" class="card card-body form-row" autocomplete="off">
+        <div class="field">
+          <label for="cidr">Address Range</label>
+          <input id="cidr" placeholder="192.168.1.0/24" spellcheck="false">
+        </div>
+        <button class="btn" data-variant="primary" type="submit" id="scan-button">Scan Network</button>
       </form>
-      <p class="hint">Only private ranges, common dev ports. Scan only networks you own or are allowed to scan.</p>
-      <table id="hosts" hidden>
-        <thead><tr><th scope="col">Host</th><th scope="col">Name</th><th scope="col">Open ports</th></tr></thead>
-        <tbody></tbody>
-      </table>
+      <p class="muted small">Private ranges only (10.x, 172.16–31.x, 192.168.x, 100.64–127.x), up to 1,024 addresses, common dev ports. Scan only networks you own or may scan.</p>
+      <div id="network-view" aria-live="polite"></div>
     </section>
   </main>
-  <script src="/app.js"></script>
+
+  <dialog id="dialog" aria-labelledby="dialog-title">
+    <form method="dialog">
+      <div class="dialog-body">
+        <h3 id="dialog-title"></h3>
+        <p id="dialog-text"></p>
+        <div class="field" id="dialog-field" hidden>
+          <label for="dialog-input" id="dialog-label"></label>
+          <input id="dialog-input" maxlength="80" autocomplete="off">
+        </div>
+      </div>
+      <div class="dialog-foot">
+        <button class="btn" value="cancel" type="submit">Cancel</button>
+        <button class="btn" id="dialog-ok" value="ok" type="submit"></button>
+      </div>
+    </form>
+  </dialog>
+
+  <div class="toasts" id="toasts" role="status" aria-live="polite"></div>
+  <script src="/app.js" defer></script>
 </body>
 </html>
