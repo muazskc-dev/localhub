@@ -16,13 +16,14 @@ keep a port busy after their terminal is gone.
 ## Install and run
 
 ```sh
-npx localhub
+npx lochub
 ```
 
-This opens the panel at <http://127.0.0.1:7709>. Or install it globally:
+This opens the panel at <http://127.0.0.1:7709>. Or install it globally (the npm package is
+`lochub`, the command is `localhub`):
 
 ```sh
-npm install -g localhub
+npm install -g lochub
 localhub
 ```
 
