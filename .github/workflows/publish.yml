@@ -21,9 +21,12 @@ jobs:
         with:
           node-version: 26
           registry-url: https://registry.npmjs.org
+          package-manager-cache: false # a poisoned cache could expose the OIDC token
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
       - name: Tag must match package.json version
         run: test "v$(node -p "require('./package.json').version")" = "$GITHUB_REF_NAME"
-      - run: npm publish
+      # Verbose output shows whether npm exchanged the GitHub OIDC token. An E404 here means npm's
+      # Trusted Publisher settings (owner, repository, workflow file name) do not match this run.
+      - run: npm --version && npm publish --loglevel verbose
