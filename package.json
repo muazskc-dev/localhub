@@ -3,6 +3,7 @@
   "version": "0.2.0",
   "description": "Run and manage your local dev projects, scripts and ports from one panel.",
   "license": "MIT",
+  "type": "module",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/muazskc-dev/localhub.git"
@@ -10,6 +11,7 @@
   "homepage": "https://github.com/muazskc-dev/localhub#readme",
   "bugs": "https://github.com/muazskc-dev/localhub/issues",
   "bin": {
+    "lochub": "bin/localhub.js",
     "localhub": "bin/localhub.js"
   },
   "files": [
@@ -19,11 +21,12 @@
     "CHANGELOG.md"
   ],
   "engines": {
-    "node": ">=20"
+    "node": ">=22"
   },
   "scripts": {
     "start": "node bin/localhub.js",
-    "test": "node --test test/system.test.js test/features.test.js test/smoke.test.js"
+    "test": "node --test test/system.test.js test/features.test.js test/smoke.test.js",
+    "typecheck": "tsc -p ."
   },
   "keywords": [
     "localhub",
@@ -34,5 +37,9 @@
     "kill-port",
     "developer-tools",
     "cli"
-  ]
+  ],
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "typescript": "^7.0.2"
+  }
 }

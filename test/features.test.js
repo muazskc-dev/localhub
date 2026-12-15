@@ -1,15 +1,15 @@
-'use strict';
 // Unit tests for project inspection, port insights and network helpers. Uses temp folders
 // and 127.0.0.1 fixtures only; never touches real projects or the real network.
-const test = require('node:test');
-const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const os = require('node:os');
-const path = require('node:path');
-const http = require('node:http');
-const projects = require('../src/projects');
-const insights = require('../src/insights');
-const net = require('../src/net');
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import http from 'node:http';
+import * as projects from '../src/projects.js';
+import * as insights from '../src/insights.js';
+import * as net from '../src/net.js';
+import { LOCALES } from '../src/server.js';
 
 const IS_WIN = process.platform === 'win32';
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'localhub-test-'));
@@ -133,11 +133,11 @@ test('scanHosts and healthCheck against local fixtures', async () => {
 });
 
 test('every locale has the English keys, plural forms and placeholders', () => {
-  const dir = path.join(__dirname, '..', 'public', 'locales');
+  const dir = path.join(import.meta.dirname, '..', 'public', 'locales');
   const read = (l) => JSON.parse(fs.readFileSync(path.join(dir, `${l}.json`), 'utf8'));
   const en = read('en');
   const placeholders = (v) => [...new Set(Object.values(typeof v === 'object' ? v : { v }).join(' ').match(/\{\w+\}/g) || [])].sort();
-  for (const lang of require('../src/server').LOCALES) {
+  for (const lang of LOCALES) {
     const dict = read(lang);
     assert.deepEqual(Object.keys(dict).sort(), Object.keys(en).sort(), `${lang}: keys differ from en`);
     for (const [k, v] of Object.entries(dict)) {

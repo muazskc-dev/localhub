@@ -1,20 +1,20 @@
-'use strict';
 // End-to-end smoke test: starts LocalHub and throwaway fixture servers on random 127.0.0.1
 // ports, then exercises listing, security checks and process-tree termination.
 // Only processes started by this file are ever stopped.
-const test = require('node:test');
-const assert = require('node:assert/strict');
-const http = require('node:http');
-const net = require('node:net');
-const path = require('node:path');
-const fs = require('node:fs');
-const os = require('node:os');
-const { spawn, execFile } = require('node:child_process');
-const { isAlive, listPorts, snapshot, killTree } = require('../src/system');
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import http from 'node:http';
+import net from 'node:net';
+import path from 'node:path';
+import fs from 'node:fs';
+import os from 'node:os';
+import { spawn, execFile } from 'node:child_process';
+import { isAlive, listPorts, snapshot, killTree } from '../src/system.js';
+import { createServer, LOCALES } from '../src/server.js';
 
-const ROOT = path.join(__dirname, '..');
+const ROOT = path.join(import.meta.dirname, '..');
 const CLI = path.join(ROOT, 'bin', 'localhub.js');
-const FIXTURE = path.join(__dirname, 'fixtures', 'server.js');
+const FIXTURE = path.join(import.meta.dirname, 'fixtures', 'server.js');
 const started = new Set();
 
 // Throwaway config dir and a fixture project whose "dev" script starts the fixture server.
@@ -246,7 +246,9 @@ test('runs a script, streams its output and detects the real port', async () => 
   }, 30000), 'running script port not detected');
   assert.ok(await waitUntil(async () => (await getJson('/api/projects')).projects[0].lastPort));
   devPort = (await getJson('/api/projects')).projects[0].lastPort;
-  const { lines } = await getJson(`/api/logs?id=${project.id}&script=dev`);
+  const logsPath = `/api/logs?id=${project.id}&script=dev`;
+  assert.equal((await request(hubPort, { path: logsPath })).status, 403, 'logs need the token');
+  const { lines } = await json(request(hubPort, { path: logsPath, headers: { 'X-LocalHub-Token': token } }));
   assert.ok(lines.some((l) => l.text.includes(String(devPort))), 'port in output');
   assert.equal((await json(post('/api/run', { id: project.id, script: 'dev' }))).status, 409, 'already running');
 });
@@ -288,7 +290,7 @@ test('port conflict: reports the owner, force stops it and starts', async () => 
 });
 
 test('panel assets, system info, activity and favorites', async () => {
-  for (const lang of require('../src/server').LOCALES) {
+  for (const lang of LOCALES) {
     const res = await request(hubPort, { path: `/locales/${lang}.json` });
     assert.equal(res.status, 200, lang);
     assert.match(res.headers['content-type'], /^application\/json/);
@@ -318,7 +320,6 @@ test('network scan refuses public or oversized ranges', async () => {
 
 test('shutdown stops every script LocalHub started', async () => {
   // In-process server: SIGINT handling on Windows cannot be simulated from a test.
-  const { createServer } = require('../src/server');
   const port = await freePort();
   const server = createServer({ port, version: 'test' });
   await new Promise((r) => server.listen(port, '127.0.0.1', r));

@@ -4,6 +4,24 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.3.0] - Unreleased
+
+### Added
+
+- `lochub` command: the npm package name now also works as the command (`localhub` still works).
+- Type checking of the source with `tsc --checkJs` in CI (`npm run typecheck`).
+- npm releases are published from GitHub Actions with trusted publishing and provenance.
+
+### Changed
+
+- Requires Node.js 22 or newer (Node.js 20 reached end of life on 2026-04-30); CI tests
+  Node 22, 24 and 26 on Windows, macOS and Linux.
+- The code is now ES modules.
+
+### Security
+
+- Reading script output (`GET /api/logs`) needs the panel token, since logs can contain secrets.
+
 ## [0.2.0] - 2026-12-15
 
 ### Added

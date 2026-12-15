@@ -1,11 +1,10 @@
-'use strict';
 // HTTP health checks for local ports, and a polite TCP scan of the local network.
 // The scan only accepts private address ranges, is capped in size, and runs one at a time.
 
-const http = require('node:http');
-const net = require('node:net');
-const os = require('node:os');
-const dns = require('node:dns').promises;
+import http from 'node:http';
+import net from 'node:net';
+import os from 'node:os';
+import { promises as dns } from 'node:dns';
 
 const DEV_PORTS = [3000, 3001, 3002, 3003, 4000, 4200, 4321, 5000, 5001, 5173, 5174, 5432, 6006, 6379, 8000, 8008, 8080, 8081, 8443, 8888, 9000, 9229, 19000, 19006, 27017];
 const MAX_HOSTS = 1024;
@@ -19,7 +18,7 @@ function healthCheck(port, { host = '127.0.0.1', timeout = 1500 } = {}) {
       resolve({ ok: true, status: res.statusCode, ms: Date.now() - started });
     });
     req.on('timeout', () => req.destroy(Object.assign(new Error('no response'), { code: 'TIMEOUT' })));
-    req.on('error', (err) => {
+    req.on('error', (/** @type {NodeJS.ErrnoException} */ err) => {
       const error = err.code === 'TIMEOUT' ? 'no response (timeout)'
         : err.code === 'ECONNREFUSED' ? 'connection refused'
         : err.code === 'HPE_INVALID_CONSTANT' || err.code === 'ECONNRESET' ? 'not an HTTP server' : err.message;
@@ -117,6 +116,7 @@ async function scanHosts(hosts, ports, { concurrency = 128, timeout = 500 } = {}
 }
 
 let scanning = false;
+/** @param {{ cidr?: string, ports?: number[] }} [options] */
 async function scanNetwork({ cidr, ports } = {}) {
   if (scanning) throw Object.assign(new Error('A scan is already running'), { code: 'BUSY' });
   const target = cidr || localNetworks()[0]?.cidr;
@@ -133,4 +133,4 @@ async function scanNetwork({ cidr, ports } = {}) {
   }
 }
 
-module.exports = { healthCheck, scanNetwork, scanHosts, expandCidr, isPrivate, localNetworks, DEV_PORTS };
+export { healthCheck, scanNetwork, scanHosts, expandCidr, isPrivate, localNetworks, DEV_PORTS };

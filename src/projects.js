@@ -1,9 +1,8 @@
-'use strict';
 // Reading projects from disk: package manager, scripts, install state, folder scanning.
 
-const fs = require('node:fs');
-const os = require('node:os');
-const path = require('node:path');
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 
 const LOCKFILES = [
   ['pnpm-lock.yaml', 'pnpm'],
@@ -121,4 +120,4 @@ function findProjectRoot(file) {
   return result;
 }
 
-module.exports = { inspect, scanRoot, normalizePath, findProjectRoot, readPackage, SCRIPT_NAME };
+export { inspect, scanRoot, normalizePath, findProjectRoot, readPackage, SCRIPT_NAME };

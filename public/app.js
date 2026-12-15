@@ -51,7 +51,7 @@ function setPref(key, value) {
 async function api(method, url, body) {
   const res = await fetch(url, {
     method,
-    headers: body ? { 'Content-Type': 'application/json', 'X-LocalHub-Token': token } : {},
+    headers: body ? { 'Content-Type': 'application/json', 'X-LocalHub-Token': token } : { 'X-LocalHub-Token': token },
     body: body ? JSON.stringify(body) : undefined,
   });
   const data = await res.json().catch(() => ({}));

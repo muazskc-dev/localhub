@@ -1,10 +1,9 @@
-'use strict';
 // Persistent settings: registered projects and port labels, stored as JSON in the
 // OS config directory (override with LOCALHUB_CONFIG_DIR, used by the tests).
 
-const fs = require('node:fs');
-const os = require('node:os');
-const path = require('node:path');
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 
 function configDir() {
   if (process.env.LOCALHUB_CONFIG_DIR) return process.env.LOCALHUB_CONFIG_DIR;
@@ -39,4 +38,4 @@ function save(data) {
   fs.renameSync(tmp, file);
 }
 
-module.exports = { load, save, configDir };
+export { load, save, configDir };

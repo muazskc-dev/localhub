@@ -1,24 +1,24 @@
-'use strict';
 // HTTP server for the panel. Security model (localhost-only tool that can run and stop processes):
 // - binds 127.0.0.1 only
 // - rejects any Host header other than 127.0.0.1:<port> / localhost:<port> (DNS rebinding)
 // - state-changing requests need a same-origin Origin header and the per-run token that is
 //   embedded in index.html (other sites cannot read it); no CORS headers are ever sent
 // - the event stream needs the token as a query parameter (EventSource cannot send headers)
+// - script logs may hold secrets, so reading them needs the token too
 
-const http = require('node:http');
-const fs = require('node:fs');
-const os = require('node:os');
-const path = require('node:path');
-const crypto = require('node:crypto');
-const system = require('./system');
-const projects = require('./projects');
-const config = require('./config');
-const { annotate } = require('./insights');
-const { healthCheck, scanNetwork, localNetworks } = require('./net');
-const { Runner } = require('./runner');
+import http from 'node:http';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import * as system from './system.js';
+import * as projects from './projects.js';
+import * as config from './config.js';
+import { annotate } from './insights.js';
+import { healthCheck, scanNetwork, localNetworks } from './net.js';
+import { Runner } from './runner.js';
 
-const PUBLIC = path.join(__dirname, '..', 'public');
+const PUBLIC = path.join(import.meta.dirname, '..', 'public');
 const STATIC = {
   '/': ['index.html', 'text/html; charset=utf-8'],
   '/app.js': ['app.js', 'text/javascript; charset=utf-8'],
@@ -348,6 +348,7 @@ function createServer({ port, version }) {
 
     if (req.method === 'GET' && STATIC[url.pathname]) {
       const [file, type] = STATIC[url.pathname];
+      /** @type {Buffer | string} */
       let body = await fs.promises.readFile(path.join(PUBLIC, file));
       if (file === 'index.html') body = body.toString('utf8').replace('%%TOKEN%%', token);
       return send(res, 200, body, type);
@@ -357,6 +358,7 @@ function createServer({ port, version }) {
     const route = routes[`${req.method} ${url.pathname}`];
     if (!route) throw new HttpError(404, 'Not found');
     if (req.method !== 'GET') checkWrite(req);
+    else if (url.pathname === '/api/logs' && !tokenOk(req.headers['x-localhub-token'])) throw new HttpError(403, 'Missing or invalid token');
     send(res, 200, await route(req, url));
   }
 
@@ -372,13 +374,13 @@ function createServer({ port, version }) {
   heartbeat.unref();
 
   // Stops every script LocalHub started, then closes the server.
-  server.shutdown = async () => {
+  const shutdown = async () => {
     clearInterval(heartbeat);
     for (const res of clients) res.end();
     await runner.stopAll();
     await new Promise((r) => server.close(r));
   };
-  return server;
+  return Object.assign(server, { shutdown });
 }
 
 function cpuTimes() {
@@ -391,4 +393,4 @@ function cpuTimes() {
   return { idle, total };
 }
 
-module.exports = { createServer, LOCALES };
+export { createServer, LOCALES };

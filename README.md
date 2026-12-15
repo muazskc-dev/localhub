@@ -10,7 +10,7 @@ and stops it together with every child process. It also lists every listening TC
 your machine, tells you which project it belongs to, and flags orphaned dev servers that
 keep a port busy after their terminal is gone.
 
-- Zero runtime dependencies. Node.js 20 or newer.
+- Zero runtime dependencies. Node.js 22 or newer.
 - Runs only on `127.0.0.1`. Works offline.
 - Interface in English, Türkçe, 简体中文, Español, Français, Русский and Português (Brasil).
 
@@ -20,12 +20,12 @@ keep a port busy after their terminal is gone.
 npx lochub
 ```
 
-This opens the panel at <http://127.0.0.1:7709>. Or install it globally (the npm package is
-`lochub`, the command is `localhub`):
+This opens the panel at <http://127.0.0.1:7709>. Or install it globally; the command is
+`lochub` (`localhub` also works):
 
 ```sh
 npm install -g lochub
-localhub
+lochub
 ```
 
 ## Usage
@@ -64,21 +64,21 @@ sidebar, `Esc` close.
 ### CLI
 
 ```sh
-localhub [--port <n>] [--no-open]    # start the panel (default port 7709)
-localhub ports [--json]              # list listening TCP ports and their processes
-localhub kill <port> [--yes]         # stop the process tree listening on <port>
-localhub scan [<cidr>] [--ports a,b] # find open dev ports on your local network
+lochub [--port <n>] [--no-open]    # start the panel (default port 7709)
+lochub ports [--json]              # list listening TCP ports and their processes
+lochub kill <port> [--yes]         # stop the process tree listening on <port>
+lochub scan [<cidr>] [--ports a,b] # find open dev ports on your local network
 ```
 
 Example (illustrative output):
 
 ```text
-$ localhub ports
+$ lochub ports
 PORT  PID    PROCESS   SOURCE          PROJECT    UPTIME  MEMORY  ADDRESS
 3000  18288  node.exe  orphan (stale)  my-app     2d 4h   61 MB   ::1
 5173  20412  node.exe  localhub        dashboard  12m     88 MB   127.0.0.1
 
-$ localhub kill 3000
+$ lochub kill 3000
 Port 3000: PID 18288 node.exe [orphan] project: my-app
 Stop this process and its children? [y/N] y
 Stopped PID 18288 and 2 child process(es) (forced).
@@ -159,7 +159,7 @@ node bin/localhub.js
 
 - Keep it dependency-free unless there is no reasonable alternative; explain why in the PR.
 - Every external command goes through `execFile`/`spawn` with an argument array.
-- Bug reports: please include your OS, Node version and the output of `localhub ports --json`
+- Bug reports: please include your OS, Node version and the output of `lochub ports --json`
   for the affected port (remove anything private). See the issue template.
 - Security issues: do not open a public issue; contact the maintainer privately first.
 - Ideas for later versions are collected in [docs/SONRAKI-SURUM.md](docs/SONRAKI-SURUM.md)

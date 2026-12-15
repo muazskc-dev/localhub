@@ -1,11 +1,10 @@
-'use strict';
 // Runs package.json scripts for registered projects, keeps their output, and stops their
 // whole process tree. Only script names that exist in package.json can be run.
 
-const { spawn } = require('node:child_process');
-const { EventEmitter } = require('node:events');
-const { killTree } = require('./system');
-const { SCRIPT_NAME } = require('./projects');
+import { spawn } from 'node:child_process';
+import { EventEmitter } from 'node:events';
+import { killTree } from './system.js';
+import { SCRIPT_NAME } from './projects.js';
 
 const MAX_LINES = 1000;
 const MAX_LINE = 4000;
@@ -47,7 +46,7 @@ class Runner extends EventEmitter {
     this.runs.set(key, run);
     this.log(run, 'system', `$ ${pm} ${args.join(' ')}`);
 
-    for (const [stream, name] of [[child.stdout, 'out'], [child.stderr, 'err']]) {
+    for (const [stream, name] of /** @type {const} */ ([[child.stdout, 'out'], [child.stderr, 'err']])) {
       let partial = '';
       stream.setEncoding('utf8');
       stream.on('data', (chunk) => {
@@ -117,4 +116,4 @@ class Runner extends EventEmitter {
   }
 }
 
-module.exports = { Runner };
+export { Runner };

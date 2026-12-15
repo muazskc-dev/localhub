@@ -1,25 +1,26 @@
 #!/usr/bin/env node
-'use strict';
 
-const { parseArgs } = require('node:util');
-const { execFile } = require('node:child_process');
-const readline = require('node:readline/promises');
-const { version } = require('../package.json');
-const system = require('../src/system');
-const { annotate } = require('../src/insights');
-const { scanNetwork, localNetworks } = require('../src/net');
-const config = require('../src/config');
-const { createServer } = require('../src/server');
+import { parseArgs } from 'node:util';
+import { execFile } from 'node:child_process';
+import readline from 'node:readline/promises';
+import { readFileSync } from 'node:fs';
+import * as system from '../src/system.js';
+import { annotate } from '../src/insights.js';
+import { scanNetwork, localNetworks } from '../src/net.js';
+import * as config from '../src/config.js';
+import { createServer } from '../src/server.js';
+
+const { version } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
 
 const DEFAULT_PORT = 7709;
 
 const HELP = `LocalHub ${version} - run and manage your local dev projects and ports from one panel
 
-Usage:
-  localhub [--port <n>] [--no-open]   Start the panel (http://127.0.0.1:${DEFAULT_PORT})
-  localhub ports [--json]             List listening TCP ports and their processes
-  localhub kill <port> [--yes]        Stop the process tree listening on <port>
-  localhub scan [<cidr>] [--ports a,b] Find open dev ports on your local network (private ranges only)
+Usage (localhub works as an alias of lochub):
+  lochub [--port <n>] [--no-open]   Start the panel (http://127.0.0.1:${DEFAULT_PORT})
+  lochub ports [--json]             List listening TCP ports and their processes
+  lochub kill <port> [--yes]        Stop the process tree listening on <port>
+  lochub scan [<cidr>] [--ports a,b] Find open dev ports on your local network (private ranges only)
 
 Options:
   --port <n>   Panel port (default ${DEFAULT_PORT}); ports/kill use a running panel's data
@@ -141,14 +142,14 @@ function cmdServe(flags) {
   const url = `http://127.0.0.1:${port}/`;
   const server = createServer({ port, version });
 
-  server.on('error', async (err) => {
+  server.on('error', async (/** @type {NodeJS.ErrnoException} */ err) => {
     if (err.code !== 'EADDRINUSE') fail(err.message);
     if (await isLocalHub(port)) {
       console.log(`LocalHub is already running at ${url}`);
       if (!flags['no-open']) openBrowser(url);
       process.exit(0);
     }
-    fail(`port ${port} is in use by another program. Try --port <n> or "localhub kill ${port}".`);
+    fail(`port ${port} is in use by another program. Try --port <n> or "lochub kill ${port}".`);
   });
 
   server.listen(port, '127.0.0.1', () => {

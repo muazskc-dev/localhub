@@ -1,10 +1,9 @@
-'use strict';
 // Adds meaning to raw port entries: who started it, which project it belongs to,
 // whether it looks orphaned or stale. The heuristics are documented in docs/HEURISTICS.md.
 
-const path = require('node:path');
-const { descendants } = require('./system');
-const { findProjectRoot, readPackage } = require('./projects');
+import path from 'node:path';
+import { descendants } from './system.js';
+import { findProjectRoot, readPackage } from './projects.js';
 
 const DEV_RUNTIMES = new Set([
   'node', 'bun', 'deno', 'python', 'python3', 'ruby', 'php', 'java', 'go', 'dotnet',
@@ -95,4 +94,4 @@ function annotate(ports, { procs, runs, projects, labels }) {
   });
 }
 
-module.exports = { annotate, isOrphan, isDevProcess, pathsIn, projectFor };
+export { annotate, isOrphan, isDevProcess, pathsIn, projectFor };

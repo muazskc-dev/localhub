@@ -1,9 +1,8 @@
-'use strict';
 // OS access: listening TCP ports, process table, and safe process-tree termination.
 // Every external command runs through execFile with an argument array (no shell).
 
-const { execFile } = require('node:child_process');
-const path = require('node:path');
+import { execFile } from 'node:child_process';
+import path from 'node:path';
 
 const IS_WIN = process.platform === 'win32';
 
@@ -316,9 +315,7 @@ async function killTree(pid, { graceMs = 3000 } = {}) {
   const chain = selfChain(procs);
   const reason = protectionReason(pid, procs, chain);
   if (reason) {
-    const err = new Error(`Refusing to stop PID ${pid}: ${reason}`);
-    err.code = 'PROTECTED';
-    throw err;
+    throw Object.assign(new Error(`Refusing to stop PID ${pid}: ${reason}`), { code: 'PROTECTED' });
   }
   const root = procs.get(pid);
   const known = new Map([[pid, { start: root?.uptime == null ? null : at - root.uptime * 1000, depth: 0, name: root?.name }]]);
@@ -359,14 +356,12 @@ async function killTree(pid, { graceMs = 3000 } = {}) {
   }
   const tree = [...known.keys()];
   if (targets(known).some(isAlive)) {
-    const err = new Error(`PID ${pid} or a child is still running (permission denied?)`);
-    err.code = 'STILL_RUNNING';
-    throw err;
+    throw Object.assign(new Error(`PID ${pid} or a child is still running (permission denied?)`), { code: 'STILL_RUNNING' });
   }
   return { pid, tree, forced };
 }
 
-module.exports = {
+export {
   listPorts, killTree, snapshot, protectionReason, selfChain, isAlive, openPath,
   parseNetstat, parseSs, parseLsof, parsePs, parseEtime, parseWinProcs, descendants,
 };

@@ -1,8 +1,7 @@
-'use strict';
 // Parser and safety-rule tests with captured command output; no processes are touched.
-const test = require('node:test');
-const assert = require('node:assert/strict');
-const s = require('../src/system');
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as s from '../src/system.js';
 
 test('parseNetstat keeps listening TCP sockets, ignores localized state text', () => {
   const out = [
