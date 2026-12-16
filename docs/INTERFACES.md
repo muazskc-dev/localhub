@@ -1,0 +1,98 @@
+# Stable interfaces
+
+Scripts, CI jobs and coding agents depend on what LocalHub prints and accepts. This page lists
+those interfaces. From 1.0 on they follow [Semantic Versioning](https://semver.org/):
+
+- **Removing or renaming** a command, flag, JSON field, MCP tool or tool argument, or changing
+  what a value means, is a breaking change and needs a new major version.
+- **Adding** a command, flag, optional argument, JSON field or MCP tool is a minor version.
+  Treat unknown JSON fields as normal and ignore them.
+
+Until 1.0, breaking changes can still happen in a minor version; each one is listed in
+[CHANGELOG.md](../CHANGELOG.md) under **Changed** or **Removed**.
+
+**Not covered:** human-readable output (tables, progress lines, messages), the terminal UI,
+the web panel, its HTTP API under `/api/` (internal, protected by a per-run token) and the text
+of script logs. Do not parse these.
+
+## Commands
+
+| Command | Output |
+|---|---|
+| `lochub` | Terminal UI (in a terminal) or the web panel |
+| `lochub --web` | Web panel on `http://127.0.0.1:7709/` |
+| `lochub ports [--json]` | Listening ports; `--json` prints an array of [port objects](#port-object) |
+| `lochub kill <port> [--yes]` | Stops the process tree (or Docker container) on a port |
+| `lochub scan [<cidr>] [--ports a,b] [--json]` | Open dev ports on the local network; `--json` prints a [scan result](#scan-result) |
+| `lochub mcp` | MCP server on stdio ([tools](#mcp-tools)) |
+
+Flags: `--port <n>`, `--lang <code>`, `--web`, `--no-open`, `--json`, `--ports`, `-y`/`--yes`,
+`-h`/`--help`, `-v`/`--version`. The `localhub` command is an alias of `lochub`.
+
+Exit code `0` means success, `1` means an error; the message goes to stderr.
+
+## Port object
+
+One entry per listening TCP port and process in `lochub ports --json`.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `port` | number | TCP port |
+| `pid` | number \| null | Process ID of the owner |
+| `ppid` | number \| null | Parent process ID |
+| `name` | string \| null | Process name, such as `node.exe` |
+| `cmd` | string \| null | Command line; null when the OS does not show it |
+| `addresses` | string[] | Addresses the port is bound to, such as `127.0.0.1` or `::` |
+| `exposed` | boolean | Bound to an address other devices on the network can reach |
+| `source` | string | `localhub`, `self`, `external`, `orphan`, `docker`, `service` or `system` |
+| `stale` | boolean | A dev server running for more than 24 hours |
+| `protected` | string \| null | Why LocalHub refuses to stop this process, or null |
+| `uptime` | number \| null | Seconds since the process started |
+| `memory` | number \| null | Resident memory in bytes |
+| `label` | string \| null | Label set for this port in LocalHub |
+| `run` | object \| null | `{ projectId, script }` when a LocalHub script owns the port |
+| `project` | object \| null | `{ id, name, path }`; `id` is null for a project that is not registered |
+| `container` | object \| null | `{ id, name, image }` when a Docker container publishes the port |
+
+## Scan result
+
+`lochub scan --json` prints one object.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `cidr` | string | The range that was scanned |
+| `ports` | number[] | The ports that were tried |
+| `hosts` | object[] | `{ host, hostname, ports }` for each address with at least one open port; `hostname` may be null |
+| `ms` | number | How long the scan took |
+
+## MCP tools
+
+`lochub mcp` speaks MCP over stdio, both the 2026-07-28 protocol and the earlier `initialize`
+handshake. Tool names and arguments:
+
+| Tool | Arguments |
+|---|---|
+| `list_ports` | `filter` (`dev`, `all`, `exposed`, `orphan`; default `dev`), `port` |
+| `stop_port` | `port` (required) |
+| `check_port` | `port` (required) |
+| `list_projects` | none |
+| `run_script` | `project` (required), `script` (required), `force` |
+| `stop_script` | `project` (required), `script` (required) |
+| `get_logs` | `project` (required), `script` (required), `lines` (1 to 1000, default 100) |
+
+Tool results are text meant for a model to read; their wording is not covered.
+
+## Config file
+
+`config.json` in the config folder (`%APPDATA%\localhub`, `~/Library/Application Support/localhub`
+or `$XDG_CONFIG_HOME/localhub`; `LOCALHUB_CONFIG_DIR` overrides it). It has a `version` field.
+A newer LocalHub migrates older files; an older LocalHub keeps fields it does not know. An
+unreadable file is copied to `config.json.unreadable-<time>` before LocalHub starts with an
+empty one. `tui.json` in the same folder holds the terminal UI's language.
+
+## Environment variables
+
+| Variable | Effect |
+|---|---|
+| `LOCALHUB_CONFIG_DIR` | Config folder |
+| `NO_COLOR`, `CI`, `LOCALHUB_NO_ANIM` | Turn off animations (and colours, for `NO_COLOR`) in the terminal UI |

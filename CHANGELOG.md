@@ -4,6 +4,25 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- [docs/INTERFACES.md](docs/INTERFACES.md) lists the interfaces scripts and agents can rely on
+  (`--json` fields, MCP tools, config file, environment variables). A test keeps it in step
+  with the code.
+- `config.json` has a `version` field. Fields written by a newer LocalHub are kept on save.
+
+### Changed
+
+- Windows: process reads keep one PowerShell running instead of starting a new one each time,
+  so a refresh takes about 100 ms instead of about 500 ms.
+
+### Fixed
+
+- An unreadable `config.json` is copied to `config.json.unreadable-<time>` before LocalHub
+  starts with an empty config, instead of being overwritten on the next save.
+
 ## [0.4.0] - 2026-12-16
 
 ### Added

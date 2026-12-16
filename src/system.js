@@ -1,7 +1,7 @@
 // OS access: listening TCP ports, process table, and safe process-tree termination.
 // Every external command runs through execFile with an argument array (no shell).
 
-import { execFile } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
 import path from 'node:path';
 
 const IS_WIN = process.platform === 'win32';
@@ -145,9 +145,67 @@ async function readListening() {
   }
 }
 
+// Starting PowerShell costs about 300 ms, more than the query itself, so one instance is kept
+// running and fed scripts on stdin. Each script is sent as one base64 line (PowerShell reads
+// stdin line by line) and its output ends at a random marker line. Requests run one at a time.
+// The pipes are unref'd while idle, so a one-shot CLI command still exits; PowerShell exits
+// on its own when stdin closes.
+const shell = { child: null, queue: Promise.resolve() };
+
+function startShell() {
+  const marker = `__localhub_${process.pid}_${Math.random().toString(36).slice(2)}__`;
+  const child = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', '-'], { windowsHide: true });
+  const sh = { child, marker, buf: '', pending: null };
+  child.stdout.setEncoding('utf8');
+  child.stdout.on('data', (d) => {
+    sh.buf += d;
+    const end = sh.buf.indexOf(marker);
+    if (end < 0 || !sh.pending) return;
+    const out = sh.buf.slice(0, end);
+    sh.buf = '';
+    sh.pending.resolve(out);
+  });
+  child.stderr.resume(); // errors show up as missing output; drain so the pipe never blocks
+  const fail = (err) => {
+    if (shell.child === sh) shell.child = null;
+    sh.pending?.reject(err);
+  };
+  child.on('error', fail);
+  child.on('exit', () => fail(new Error('PowerShell exited')));
+  child.stdin.write('[Console]::OutputEncoding=[Text.Encoding]::UTF8\n');
+  return sh;
+}
+
+function idle(sh, isIdle) {
+  for (const s of [sh.child.stdout, sh.child.stderr, sh.child.stdin]) isIdle ? s.unref?.() : s.ref?.();
+  isIdle ? sh.child.unref() : sh.child.ref();
+}
+
+function powershell(script, { timeout = 10000 } = {}) {
+  const job = shell.queue.then(() => new Promise((resolve, reject) => {
+    shell.child ??= startShell();
+    const sh = shell.child;
+    const timer = setTimeout(() => {
+      sh.child.kill();
+      reject(new Error('PowerShell did not answer in time'));
+    }, timeout);
+    sh.pending = {
+      resolve: (out) => { clearTimeout(timer); sh.pending = null; idle(sh, true); resolve(out); },
+      reject: (err) => { clearTimeout(timer); sh.pending = null; reject(err); },
+    };
+    idle(sh, false);
+    const b64 = Buffer.from(script, 'utf8').toString('base64');
+    sh.child.stdin.write(`Invoke-Expression ([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('${b64}'))); Write-Output '${sh.marker}'\n`);
+  }));
+  shell.queue = job.catch(() => {});
+  return job;
+}
+
 async function readProcesses() {
   if (IS_WIN) {
-    return parseWinProcs(await run('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', WIN_PROCS_PS]));
+    // A broken persistent shell falls back to a fresh PowerShell for this read.
+    const json = await powershell(WIN_PROCS_PS).catch(() => run('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', WIN_PROCS_PS]));
+    return parseWinProcs(json);
   }
   const [argsText, commText] = await Promise.all([
     run('ps', ['-A', '-o', 'pid=,ppid=,rss=,etime=,args=']),

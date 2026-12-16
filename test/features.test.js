@@ -10,6 +10,7 @@ import * as projects from '../src/projects.js';
 import * as insights from '../src/insights.js';
 import * as net from '../src/net.js';
 import { LOCALES } from '../src/server.js';
+import * as config from '../src/config.js';
 
 const IS_WIN = process.platform === 'win32';
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'localhub-test-'));
@@ -165,5 +166,59 @@ test('every locale has the English keys, plural forms and placeholders', () => {
       // Every placeholder must be one English uses (a translation may leave {count} out of a form).
       for (const p of placeholders(v)) assert.ok(placeholders(en[k]).includes(p), `${lang} ${k}: unknown ${p}`);
     }
+  }
+});
+
+test('config: versioned, keeps unknown fields, backs up an unreadable file', (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'localhub-config-'));
+  const before = process.env.LOCALHUB_CONFIG_DIR;
+  process.env.LOCALHUB_CONFIG_DIR = dir;
+  t.after(() => {
+    if (before === undefined) delete process.env.LOCALHUB_CONFIG_DIR;
+    else process.env.LOCALHUB_CONFIG_DIR = before;
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+  const file = path.join(dir, 'config.json');
+  const silent = t.mock.method(console, 'error', () => {});
+
+  assert.deepEqual(config.load(), { version: 1, projects: [], labels: {} }, 'no file');
+
+  // A file from 0.x has no version; one from a newer LocalHub may have fields this one does not know.
+  fs.writeFileSync(file, JSON.stringify({ projects: [{ id: 'a', path: '/a' }], labels: { 3000: 'api' }, groups: [1] }));
+  const loaded = config.load();
+  assert.equal(loaded.version, 1);
+  config.save(loaded);
+  assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')).groups, [1], 'unknown fields survive a save');
+
+  fs.writeFileSync(file, '{ broken');
+  assert.deepEqual(config.load().projects, []);
+  const backups = fs.readdirSync(dir).filter((f) => f.startsWith('config.json.unreadable-'));
+  assert.equal(backups.length, 1);
+  assert.equal(fs.readFileSync(path.join(dir, backups[0]), 'utf8'), '{ broken');
+  assert.equal(silent.mock.callCount(), 1);
+});
+
+test('docs/INTERFACES.md matches the real port objects and MCP tools', async () => {
+  const doc = fs.readFileSync(path.join(import.meta.dirname, '..', 'docs', 'INTERFACES.md'), 'utf8');
+  const section = (title) => doc.split(`## ${title}`)[1].split('\n## ')[0];
+  const fields = (title) => [...section(title).matchAll(/^\| `(\w+)` \|/gm)].map((m) => m[1]).sort();
+
+  const server = (await import('node:net')).createServer();
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  try {
+    const { listPorts } = await import('../src/system.js');
+    const raw = (await listPorts()).filter((p) => p.port === server.address().port);
+    assert.equal(raw.length, 1, 'the test server is listed');
+    const [p] = insights.annotate(raw, { procs: new Map(), runs: [], projects: [], labels: {} });
+    assert.deepEqual(Object.keys(p).sort(), fields('Port object'));
+  } finally {
+    server.close();
+  }
+
+  const { TOOLS } = await import('../src/mcp.js');
+  const documented = Object.fromEntries([...section('MCP tools').matchAll(/^\| `(\w+)` \| (.*) \|$/gm)].map((m) => [m[1], [...m[2].matchAll(/`(\w+)`/g)].map((a) => a[1])]));
+  assert.deepEqual(TOOLS.map((t) => t.name).sort(), Object.keys(documented).sort());
+  for (const t of TOOLS) {
+    for (const arg of Object.keys(t.inputSchema.properties)) assert.ok(documented[t.name].includes(arg), `${t.name}: ${arg} is documented`);
   }
 });

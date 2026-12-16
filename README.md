@@ -29,6 +29,10 @@ npm install -g lochub
 lochub
 ```
 
+On Windows PowerShell, if `lochub` fails with "running scripts is disabled on this system",
+run `lochub.cmd` instead, or allow local scripts once with
+`Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`.
+
 ## Usage
 
 ### Terminal UI
@@ -87,11 +91,16 @@ sidebar, `Esc` close.
 ### CLI
 
 ```sh
-lochub [--port <n>] [--no-open]    # start the panel (default port 7709)
-lochub ports [--json]              # list listening TCP ports and their processes
-lochub kill <port> [--yes]         # stop the process tree listening on <port>
-lochub scan [<cidr>] [--ports a,b] # find open dev ports on your local network
+lochub [--port <n>] [--lang <code>]  # terminal UI and web panel (default port 7709)
+lochub --web [--no-open]             # web panel only
+lochub ports [--json]                # list listening TCP ports and their processes
+lochub kill <port> [--yes]           # stop the process tree (or container) on <port>
+lochub scan [<cidr>] [--ports a,b]   # find open dev ports on your local network
+lochub mcp                           # MCP server for coding agents
 ```
+
+`--json` output, the MCP tools and the config file are documented in
+[docs/INTERFACES.md](docs/INTERFACES.md); from 1.0 on they only change in a major version.
 
 Example (illustrative output):
 
@@ -191,8 +200,8 @@ is out of date, please open an issue.
 - **Project guessing.** The project of an external process is guessed from paths in its
   command line. The working directory of another process cannot be read on Windows, so
   `python manage.py runserver` style processes show no project.
-- **What is shown.** TCP only (no UDP), IPv4 network scan only. Docker containers show up as
-  the Docker process, not per container.
+- **What is shown.** TCP only (no UDP), IPv4 network scan only. Docker containers are matched
+  to ports only when the `docker` CLI is installed and can reach the daemon.
 - **Logs are read-only.** You cannot type into a running script.
 
 All heuristics are documented in [docs/HEURISTICS.md](docs/HEURISTICS.md).
