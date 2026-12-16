@@ -323,7 +323,7 @@
   "tui.col.process": "进程",
   "tui.col.pid": "PID",
   "tui.col.project": "项目",
-  "tui.col.net": "网络",
+  "tui.col.net": "LAN",
   "tui.col.source": "来源",
   "tui.col.uptime": "运行时长",
   "tui.col.memory": "内存",

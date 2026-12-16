@@ -323,7 +323,7 @@
   "tui.col.process": "ПРОЦЕСС",
   "tui.col.pid": "PID",
   "tui.col.project": "ПРОЕКТ",
-  "tui.col.net": "СЕТЬ",
+  "tui.col.net": "LAN",
   "tui.col.source": "ИСТОЧНИК",
   "tui.col.uptime": "ВРЕМЯ",
   "tui.col.memory": "ПАМЯТЬ",

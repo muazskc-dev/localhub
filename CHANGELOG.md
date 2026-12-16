@@ -8,7 +8,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Added
 
-- The terminal UI is translated into the web panel's seven languages. It follows the system
+- Japanese (日本語) in the web panel and the terminal UI.
+- The terminal UI is translated into the web panel's eight languages. It follows the system
   language; `L` switches it (the choice is remembered) and `--lang <code>` sets it for one run.
 
 ### Changed

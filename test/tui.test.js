@@ -113,6 +113,7 @@ test('the terminal UI speaks the chosen language and picks one from locale tags'
   assert.equal(match('tr_TR.UTF-8'), 'tr');
   assert.equal(match('pt_PT'), 'pt-BR');
   assert.equal(match('zh-Hans-CN'), 'zh-CN');
+  assert.equal(match('ja_JP.UTF-8'), 'ja');
   assert.equal(match('de-DE'), null);
   try {
     setLang('tr');
@@ -123,8 +124,11 @@ test('the terminal UI speaks the chosen language and picks one from locale tags'
     setLang('ru');
     assert.equal(t('tui.portCount', { count: 5 }), '5 портов');
     assert.equal(t('tui.portCount', { count: 2 }), '2 порта');
-    setLang('zh-CN');
-    for (const W of [40, 79, 140]) for (const line of frame(state(), W, 24, T)) assert.ok(width(line) <= W, `zh-CN ${W}: ${line}`);
+    for (const lang of ['zh-CN', 'ja']) {
+      setLang(lang);
+      for (const W of [40, 79, 140]) for (const line of frame(state(), W, 24, T)) assert.ok(width(line) <= W, `${lang} ${W}: ${line}`);
+    }
+    assert.match(frame(state(), 120, 30, T).join('\n'), /ポート/);
   } finally {
     setLang('en');
   }

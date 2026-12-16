@@ -8,6 +8,7 @@ const LANGS = {
   en: 'English',
   tr: 'Türkçe',
   'zh-CN': '简体中文',
+  ja: '日本語',
   es: 'Español',
   fr: 'Français',
   ru: 'Русский',

@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { configDir } from '../config.js';
 
-export const LANGS = { en: 'English', tr: 'Türkçe', 'zh-CN': '简体中文', es: 'Español', fr: 'Français', ru: 'Русский', 'pt-BR': 'Português (Brasil)' };
+export const LANGS = { en: 'English', tr: 'Türkçe', 'zh-CN': '简体中文', ja: '日本語', es: 'Español', fr: 'Français', ru: 'Русский', 'pt-BR': 'Português (Brasil)' };
 const DIR = path.join(import.meta.dirname, '..', '..', 'public', 'locales');
 const PREFS = () => path.join(configDir(), 'tui.json');
 

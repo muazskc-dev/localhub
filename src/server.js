@@ -29,7 +29,7 @@ const STATIC = {
   '/i18n.js': ['i18n.js', 'text/javascript; charset=utf-8'],
   '/favicon.svg': ['favicon.svg', 'image/svg+xml'],
 };
-const LOCALES = ['en', 'tr', 'zh-CN', 'es', 'fr', 'ru', 'pt-BR'];
+const LOCALES = ['en', 'tr', 'zh-CN', 'ja', 'es', 'fr', 'ru', 'pt-BR'];
 for (const l of LOCALES) STATIC[`/locales/${l}.json`] = [`locales/${l}.json`, 'application/json; charset=utf-8'];
 const MODULES = ['core', 'overview', 'projects', 'ports', 'network', 'settings', 'dock', 'palette'];
 for (const m of MODULES) STATIC[`/js/${m}.js`] = [`js/${m}.js`, 'text/javascript; charset=utf-8'];

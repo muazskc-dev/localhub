@@ -26,7 +26,7 @@ Usage (localhub works as an alias of lochub):
   lochub mcp [--port <n>]           MCP server on stdio, for coding agents (Claude Code, Codex, Cursor...)
 
 Options:
-  --lang <code>  Terminal UI language: en, tr, zh-CN, es, fr, ru, pt-BR (L switches it)
+  --lang <code>  Terminal UI language: en, tr, zh-CN, ja, es, fr, ru, pt-BR (L switches it)
   --port <n>     Panel port (default ${DEFAULT_PORT}); ports/kill use a running panel's data
   --web          Skip the terminal UI and open the web panel
   --no-open      Do not open the browser (with --web)
