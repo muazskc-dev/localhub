@@ -1,7 +1,9 @@
 name: test
 
 on:
+  # Tags are tested by the publish workflow.
   push:
+    branches: [main]
   pull_request:
 
 permissions:
