@@ -1,0 +1,265 @@
+/* global LANGS, i18n, detectLang, loadLang, t, fmtNum, fmtBytes, fmtDuration, fmtRelative, fmtTime */
+import { $, MAIN_SCRIPTS, api, badge, button, confirmStop, el, emptyState, icon, iconButton, keepFocus, matches, openDialog, pageHead, pageShell, prefs, projectPorts, query, runningRuns, segmented, setPref, state, toast, urlFor } from './core.js';
+import { check } from './ports.js';
+import { closeLog, openLog } from './dock.js';
+import { clearSearch, loadProjects, refreshAll, render } from '../app.js';
+
+// ---------- projects ----------
+
+export function renderProjects() {
+  const page = $('page-projects');
+  const body = pageShell(page, 'projects-body', () => [
+    pageHead(t('projects.title'), t('projects.lede')),
+    el('form', { class: 'card card-body form-row', id: 'add-form', autocomplete: 'off', on: { submit: addProjectSubmit } },
+      el('div', { class: 'field' },
+        el('label', { for: 'add-path', text: t('projects.folder') }),
+        el('input', { id: 'add-path', placeholder: t('projects.folderPlaceholder'), required: true, spellcheck: 'false' })),
+      el('button', { class: 'btn', 'data-variant': 'primary', type: 'submit', name: 'mode', value: 'add' }, icon('plus'), t('projects.add')),
+      el('button', { class: 'btn', type: 'submit', name: 'mode', value: 'scan' }, icon('search'), t('projects.find'))),
+    el('div', { id: 'scan-results', class: 'card card-body', hidden: true }),
+  ]);
+  keepFocus(body, () => body.replaceChildren(projectsBody()));
+}
+
+function projectsBody() {
+  if (state.projectsError && !state.projects) {
+    return emptyState({ iconName: 'alert', tone: 'error', title: t('projects.loadError'), text: state.projectsError, action: button(t('action.retry'), refreshAll) });
+  }
+  if (!state.projects) return el('div', { class: 'card card-body gap-top', 'aria-busy': 'true' }, el('div', { class: 'skeleton' }), el('span', { class: 'sr-only', text: t('status.loading') }));
+  const all = state.projects;
+  if (all.length === 0) {
+    return el('div', { class: 'gap-top' }, emptyState({
+      iconName: 'folder', title: t('projects.emptyTitle'), text: t('projects.emptyText'),
+      action: button(t('projects.add'), () => $('add-path').focus(), { variant: 'primary', size: null }),
+    }));
+  }
+  const isRunning = (p) => p.runs.some((r) => r.status === 'running');
+  const counts = { all: all.length, running: all.filter(isRunning).length, favorites: all.filter((p) => p.favorite).length };
+  const q = query();
+  const list = all
+    .filter((p) => state.projectFilter === 'all' || (state.projectFilter === 'running' ? isRunning(p) : p.favorite))
+    .filter((p) => matches(q, p.name, p.path, Object.keys(p.scripts).join(' ')))
+    .sort((a, b) => (b.favorite ? 1 : 0) - (a.favorite ? 1 : 0) || (isRunning(b) ? 1 : 0) - (isRunning(a) ? 1 : 0) || a.name.localeCompare(b.name, i18n.lang));
+
+  const toolbar = el('div', { class: 'toolbar' },
+    segmented(t('projects.filter'), ['all', 'running', 'favorites'].map((v) => ({ value: v, text: t(`projects.filter.${v}`), count: counts[v] })),
+      state.projectFilter, (v) => { state.projectFilter = v; renderProjects(); }),
+    segmented(t('projects.view'), [
+      { value: 'grid', iconName: 'grid', text: t('projects.viewGrid') },
+      { value: 'list', iconName: 'list', text: t('projects.viewList') },
+    ], prefs.projectView, (v) => { setPref('projectView', v); renderProjects(); }));
+
+  let body;
+  if (list.length === 0) {
+    body = q
+      ? emptyState({ iconName: 'search', title: t('search.noMatchTitle'), text: t('search.noMatchText', { query: $('search').value.trim() }), action: button(t('search.clear'), clearSearch) })
+      : emptyState({ iconName: 'folder', title: t(`projects.empty.${state.projectFilter}`) });
+  } else body = prefs.projectView === 'list' ? projectTable(list) : el('ul', { class: 'projects' }, list.map(projectCard));
+  return el('div', {}, toolbar, body);
+}
+
+function projectStatus(p) {
+  const running = p.runs.filter((r) => r.status === 'running').length;
+  if (running) return badge(t('status.runningCount', { count: running }), 'green');
+  if (p.exists === false) return badge(t('status.missing'), 'red');
+  return badge(t('status.stopped'));
+}
+
+function projectCard(p) {
+  const runs = new Map(p.runs.map((r) => [r.script, r]));
+  const running = p.runs.some((r) => r.status === 'running');
+  const ports = projectPorts(p.id);
+  const installRun = runs.get('install');
+
+  const scripts = Object.entries(p.scripts).map(([name, cmd]) => {
+    const r = runs.get(name);
+    const on = r?.status === 'running';
+    const exit = r && !on ? (r.stopped ? [t('status.stopped')] : r.exitCode === 0 ? [t('status.exited')] : [t('status.exitedCode', { code: String(r.exitCode ?? '?') }), 'red']) : null;
+    return el('li', { class: 'script' },
+      el('code', { text: name, title: name }),
+      el('span', { class: 'script-cmd', text: cmd, title: cmd }),
+      el('span', {}, on ? badge(t('status.running'), 'green') : exit && badge(exit[0], exit[1])),
+      el('span', { class: 'script-actions' },
+        r && iconButton('terminal', t('action.outputOf', { script: name, project: p.name }), () => openLog(p.id, name)),
+        on && iconButton('restart', t('action.restartScript', { script: name, project: p.name }), () => restartScript(p, name)),
+        on ? button(t('action.stop'), () => stopScript(p, name), { iconName: 'stop', label: t('action.stopScript', { script: name, project: p.name }) })
+          : button(t('action.run'), () => runScript(p, name), { iconName: 'play', label: t('action.runScript', { script: name, project: p.name }) })));
+  });
+
+  return el('li', { class: 'card project', 'data-running': String(running) },
+    el('div', { class: 'project-head' },
+      iconButton(p.favorite ? 'starFill' : 'star', t(p.favorite ? 'projects.unfavorite' : 'projects.favorite', { project: p.name }), () => toggleFavorite(p), { pressed: !!p.favorite }),
+      el('div', { class: 'grow' },
+        el('div', { class: 'project-title' }, el('h3', { text: p.name }), projectStatus(p),
+          ports.map((port) => el('a', { class: 'port-link', href: urlFor(port), target: '_blank', rel: 'noreferrer', text: `:${port}`, 'aria-label': t('action.openPortOf', { project: p.name, port: String(port) }) }))),
+        el('div', { class: 'project-meta' },
+          p.pm && badge(p.pm, null, 'mono'),
+          !running && p.lastPort && el('span', { class: 'mono', title: t('projects.lastPort'), text: `:${p.lastPort}` }),
+          el('span', { class: 'project-path', title: p.path, text: p.path }))),
+      el('div', { class: 'row nowrap' },
+        installRun && iconButton('terminal', t('projects.installOutput'), () => openLog(p.id, 'install')),
+        iconButton('folderOpen', t('projects.openFolder'), () => openFolder(p)),
+        iconButton('trash', t('projects.remove', { project: p.name }), () => removeProject(p), { tone: 'danger' }))),
+    p.needsInstall && el('div', { class: 'note' },
+      el('span', { text: t('projects.installNeeded', { reason: p.needsInstall }) }),
+      installRun?.status === 'running' ? badge(t('status.installing'), 'amber')
+        : button(t('projects.runInstall', { pm: p.pm }), () => runScript(p, 'install'))),
+    Object.keys(p.scripts).length
+      ? el('ul', { class: 'scripts' }, scripts)
+      : el('p', { class: 'muted small card-body', text: t('projects.noScripts') }));
+}
+
+function projectTable(list) {
+  return el('div', { class: 'table-wrap' }, el('table', {},
+    el('caption', { class: 'sr-only', text: t('projects.title') }),
+    el('thead', {}, el('tr', {},
+      el('th', { class: 'check' }, el('span', { class: 'sr-only', text: t('projects.favoriteCol') })),
+      ['projects.col.name', 'projects.col.status', 'projects.col.ports', 'projects.col.pm', 'projects.col.path'].map((k) => el('th', { scope: 'col', text: t(k) })),
+      el('th', {}, el('span', { class: 'sr-only', text: t('common.actions') })))),
+    el('tbody', {}, list.map((p) => {
+      const main = MAIN_SCRIPTS.find((s) => p.scripts[s]) || Object.keys(p.scripts)[0];
+      const r = main && p.runs.find((x) => x.script === main);
+      const on = r?.status === 'running';
+      return el('tr', {},
+        el('td', { class: 'check' }, iconButton(p.favorite ? 'starFill' : 'star', t(p.favorite ? 'projects.unfavorite' : 'projects.favorite', { project: p.name }), () => toggleFavorite(p), { pressed: !!p.favorite })),
+        el('td', {}, el('strong', { text: p.name })),
+        el('td', {}, projectStatus(p)),
+        el('td', {}, el('span', { class: 'row nowrap' }, projectPorts(p.id).map((port) => el('a', { class: 'port-link', href: urlFor(port), target: '_blank', rel: 'noreferrer', text: `:${port}` })))),
+        el('td', { class: 'mono small', text: p.pm || '—' }),
+        el('td', { class: 'project-path muted', title: p.path, text: p.path }),
+        el('td', { class: 'actions' }, el('div', { class: 'row' },
+          r && iconButton('terminal', t('action.outputOf', { script: main, project: p.name }), () => openLog(p.id, main)),
+          main && (on ? button(t('action.stopNamed', { script: main }), () => stopScript(p, main), { iconName: 'stop' })
+            : button(t('action.runNamed', { script: main }), () => runScript(p, main), { iconName: 'play' })),
+          iconButton('folderOpen', t('projects.openFolder'), () => openFolder(p)))));
+    }))));
+}
+
+export async function runScript(p, script, force = false) {
+  try {
+    await api('POST', '/api/run', { id: p.id, script, force });
+    toast(t('toast.started', { script, project: p.name }));
+    openLog(p.id, script);
+  } catch (err) {
+    if (err.status === 409 && err.data.conflict) {
+      const c = err.data.conflict;
+      const ok = await openDialog({
+        title: t('dialog.portBusyTitle', { port: String(c.port) }),
+        text: t('dialog.portBusyText', { owner: c.name || t('common.unknownProcess'), pid: String(c.pid), port: String(c.port), project: p.name, script }),
+        ok: t('dialog.portBusyOk'), variant: 'error',
+      });
+      if (ok) return runScript(p, script, true);
+    } else toast(t('toast.startFailed', { script, error: err.message }), 'error');
+  }
+  refreshAll();
+}
+
+export async function stopScript(p, script, { quiet = false } = {}) {
+  try {
+    await api('POST', '/api/stop', { id: p.id, script });
+    if (!quiet) toast(t('toast.stopped', { script, project: p.name }));
+    return true;
+  } catch (err) {
+    toast(t('toast.stopFailed', { script, error: err.message }), 'error');
+    return false;
+  } finally {
+    if (!quiet) refreshAll();
+  }
+}
+
+export async function restartScript(p, script) {
+  if (await stopScript(p, script, { quiet: true })) await runScript(p, script);
+}
+
+export async function stopAllScripts() {
+  const runs = runningRuns();
+  if (!runs.length) return;
+  const ok = await confirmStop({ title: t('dialog.stopAllTitle', { count: runs.length }), text: t('dialog.stopAllText'), ok: t('dialog.stopAllOk') });
+  if (!ok) return;
+  const results = await Promise.all(runs.map(({ project, run }) => stopScript(project, run.script, { quiet: true })));
+  toast(t('toast.stoppedMany', { count: results.filter(Boolean).length }));
+  refreshAll();
+}
+
+async function toggleFavorite(p) {
+  try {
+    await api('POST', '/api/projects/favorite', { id: p.id, favorite: !p.favorite });
+    p.favorite = !p.favorite;
+    render();
+  } catch (err) {
+    toast(err.message, 'error');
+  }
+}
+
+export async function openFolder(p) {
+  try {
+    await api('POST', '/api/open', { id: p.id });
+  } catch (err) {
+    toast(err.message, 'error');
+  }
+}
+
+async function removeProject(p) {
+  const ok = await openDialog({ title: t('dialog.removeTitle', { project: p.name }), text: t('dialog.removeText'), ok: t('dialog.removeOk'), variant: 'error' });
+  if (!ok) return;
+  try {
+    await api('POST', '/api/projects/remove', { id: p.id });
+    toast(t('toast.removed', { project: p.name }));
+    for (const tab of state.dock.tabs.filter((x) => x.id === p.id)) closeLog(tab.key);
+  } catch (err) {
+    toast(err.message, 'error');
+  }
+  loadProjects();
+}
+
+async function addProjectSubmit(e) {
+  e.preventDefault();
+  const value = $('add-path').value;
+  const btn = e.submitter;
+  btn?.setAttribute('aria-busy', 'true');
+  try {
+    if (btn?.value === 'scan') {
+      const { found, root } = await api('POST', '/api/projects/scan', { root: value });
+      renderScan(found, root);
+    } else {
+      const { projects } = await api('POST', '/api/projects', { path: value });
+      $('add-path').value = '';
+      toast(t('toast.added', { project: projects[0].name }));
+      loadProjects();
+    }
+  } catch (err) {
+    toast(err.message, 'error');
+  } finally {
+    btn?.removeAttribute('aria-busy');
+  }
+}
+
+function renderScan(found, root) {
+  const box = $('scan-results');
+  box.hidden = false;
+  const close = () => { box.hidden = true; box.replaceChildren(); };
+  if (found.length === 0) {
+    return box.replaceChildren(el('div', { class: 'row spread' }, el('span', { class: 'muted', text: t('projects.scanNone', { root }) }), button(t('action.close'), close, { variant: 'tertiary' })));
+  }
+  const items = found.map((f) => el('li', {}, el('label', { class: 'check' },
+    el('input', { type: 'checkbox', value: f.path, checked: !f.added, disabled: f.added }),
+    el('span', {}, el('strong', { text: f.name }), ' ', el('span', { class: 'mono small muted', text: f.added ? t('projects.scanAdded', { path: f.path }) : f.path })))));
+  box.replaceChildren(
+    el('h3', { text: t('projects.scanFound', { count: found.length }) }),
+    el('ul', { class: 'scan-list' }, items),
+    el('div', { class: 'row gap-top' },
+      button(t('projects.addSelected'), async () => {
+        const paths = [...box.querySelectorAll('input:checked:not(:disabled)')].map((i) => i.value);
+        if (paths.length) {
+          try {
+            await api('POST', '/api/projects', { paths });
+            toast(t('toast.addedMany', { count: paths.length }));
+          } catch (err) {
+            toast(err.message, 'error');
+          }
+        }
+        close();
+        loadProjects();
+      }, { variant: 'primary' }),
+      button(t('action.cancel'), close, { variant: 'tertiary' })));
+}

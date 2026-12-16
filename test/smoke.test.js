@@ -297,6 +297,12 @@ test('panel assets, system info, activity and favorites', async () => {
     assert.equal(typeof JSON.parse(res.body)['nav.overview'], 'string', `${lang} is served as the file itself`);
   }
   assert.match((await request(hubPort, { path: '/favicon.svg' })).headers['content-type'], /^image\/svg\+xml/);
+  // Every module the panel imports is served, so a new file can't be forgotten in the server's list.
+  for (const file of ['app.js', ...fs.readdirSync(new URL('../public/js', import.meta.url)).map((f) => `js/${f}`)]) {
+    const res = await request(hubPort, { path: `/${file}` });
+    assert.equal(res.status, 200, file);
+    assert.match(res.headers['content-type'], /^text\/javascript/, file);
+  }
 
   const sys = await getJson('/api/system');
   assert.ok(sys.memory.total > 0 && sys.cores > 0);

@@ -1,0 +1,90 @@
+/* global LANGS, i18n, detectLang, loadLang, t, fmtNum, fmtBytes, fmtDuration, fmtRelative, fmtTime */
+import { $, badge, button, dot, el, iconButton, isSystem, keepFocus, pageHead, projectPorts, runningRuns, state, urlFor } from './core.js';
+import { restartScript, stopAllScripts, stopScript } from './projects.js';
+import { killMany } from './ports.js';
+import { openLog } from './dock.js';
+import { selectPage } from '../app.js';
+
+// ---------- overview ----------
+
+export function renderOverview() {
+  const page = $('page-overview');
+  const runs = runningRuns();
+  const ports = (state.ports || []).filter((p) => !isSystem(p));
+  const orphans = ports.filter((p) => p.source === 'orphan' && !p.protected);
+  const stale = ports.filter((p) => p.stale);
+  const fromHub = ports.filter((p) => p.source === 'localhub').length;
+  const projectCount = new Set(runs.map((r) => r.project.id)).size;
+  const loaded = state.projects && state.ports;
+  const num = (n) => (loaded ? fmtNum(n) : '—');
+
+  const stat = (labelKey, value, sub, tone, go) => el('button', { type: 'button', class: 'stat', 'data-tone': tone, on: { click: go } },
+    el('span', { class: 'stat-label', text: t(labelKey) }),
+    el('span', { class: 'stat-value', text: value }),
+    el('span', { class: 'stat-sub', text: sub }));
+
+  const runningList = runs.length
+    ? el('ul', { class: 'list' }, runs.map(({ project: p, run: r }) => {
+      const pp = projectPorts(p.id);
+      return el('li', {},
+        dot('green'),
+        el('div', { class: 'list-main' },
+          el('div', { class: 'list-title' }, el('span', { text: p.name }), el('code', { class: 'muted small', text: r.script })),
+          el('div', { class: 'list-sub' }, t('overview.runningFor', { time: fmtDuration(Math.round((Date.now() - r.startedAt) / 1000)) }), pp.length ? ' · ' : '',
+            pp.map((port, i) => [i ? ', ' : '', el('a', { class: 'port-link', href: urlFor(port), target: '_blank', rel: 'noreferrer', text: `:${port}` })]))),
+        el('div', { class: 'row nowrap' },
+          iconButton('terminal', t('action.outputOf', { script: r.script, project: p.name }), () => openLog(p.id, r.script)),
+          iconButton('restart', t('action.restartScript', { script: r.script, project: p.name }), () => restartScript(p, r.script)),
+          iconButton('stop', t('action.stopScript', { script: r.script, project: p.name }), () => stopScript(p, r.script), { tone: 'danger' })));
+    }))
+    : el('p', { class: 'list-empty', text: t('overview.nothingRunning') });
+
+  const feed = state.activity.slice(-30).reverse();
+  const activityList = feed.length
+    ? el('ul', { class: 'list feed' }, feed.map((e) => el('li', {},
+      dot(activityTone(e)),
+      el('span', { class: 'grow', text: activityText(e) }),
+      el('time', { datetime: new Date(e.t).toISOString(), title: new Date(e.t).toLocaleString(i18n.lang), text: fmtRelative(e.t) }))))
+    : el('p', { class: 'list-empty', text: t('overview.noActivity') });
+
+  keepFocus(page, () => page.replaceChildren(
+    pageHead(t('overview.title'), t('overview.lede')),
+    el('div', { class: 'stats' },
+      stat('overview.running', num(runs.length), t('overview.runningSub', { count: projectCount }), runs.length ? 'green' : null, () => { state.projectFilter = 'running'; selectPage('projects'); }),
+      stat('overview.ports', num(ports.length), t('overview.portsSub', { count: fromHub }), null, () => { state.portFilter = 'all'; selectPage('ports'); }),
+      stat('overview.orphans', num(orphans.length), t('overview.orphansSub'), orphans.length ? 'amber' : null, () => { state.portFilter = 'orphan'; selectPage('ports'); }),
+      stat('overview.stale', num(stale.length), t('overview.staleSub'), stale.length ? 'amber' : null, () => { state.portFilter = 'stale'; selectPage('ports'); })),
+    el('div', { class: 'actions-bar' },
+      button(t('overview.stopAll', { count: runs.length }), stopAllScripts, { iconName: 'stop', disabled: !runs.length }),
+      button(t('overview.cleanOrphans', { count: orphans.length }), () => killMany(orphans, 'orphans'), { iconName: 'broom', disabled: !orphans.length }),
+      button(t('projects.add'), () => { selectPage('projects'); $('add-path')?.focus(); }, { iconName: 'plus' }),
+      button(t('network.scan'), () => selectPage('network'), { iconName: 'wifi' })),
+    el('div', { class: 'split' },
+      el('section', { class: 'card', 'aria-labelledby': 'ov-running' },
+        el('div', { class: 'card-head' }, el('h3', { class: 'section-title', id: 'ov-running', text: t('overview.runningNow') }), badge(num(runs.length))),
+        state.projects ? runningList : el('p', { class: 'list-empty', text: t('status.loading') })),
+      el('section', { class: 'card', 'aria-labelledby': 'ov-activity' },
+        el('div', { class: 'card-head' }, el('h3', { class: 'section-title', id: 'ov-activity', text: t('overview.activity') })),
+        activityList))));
+}
+
+function activityTone(e) {
+  if (e.type === 'run') return e.status === 'running' ? 'green' : e.stopped || e.exitCode === 0 ? null : 'red';
+  if (e.type === 'kill' || e.type === 'container-stop') return 'amber';
+  return 'blue';
+}
+
+function activityText(e) {
+  const project = e.project || t('common.unknownProject');
+  if (e.type === 'run') {
+    if (e.status === 'running') return t('activity.started', { script: e.script, project });
+    if (e.stopped) return t('activity.stopped', { script: e.script, project });
+    if (e.exitCode === 0) return t('activity.exited', { script: e.script, project });
+    return t('activity.crashed', { script: e.script, project, code: String(e.exitCode ?? '?') });
+  }
+  if (e.type === 'kill') return t('activity.killed', { name: e.name || t('common.unknownProcess'), pid: String(e.pid), port: String(e.port) });
+  if (e.type === 'container-stop') return t('activity.containerStopped', { name: e.name, port: String(e.port) });
+  if (e.type === 'project-add') return t('activity.projectAdded', { project });
+  if (e.type === 'project-remove') return t('activity.projectRemoved', { project });
+  return e.type;
+}
