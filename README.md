@@ -47,6 +47,10 @@ lochub
 already running on the port, the terminal UI attaches to it instead and leaves its scripts running.
 Animations are off when `NO_COLOR`, `CI` or `LOCALHUB_NO_ANIM` is set.
 
+The terminal UI speaks the same seven languages as the web panel (English, Türkçe, 简体中文,
+Español, Français, Русский, Português). It follows your system language; `L` switches it and
+remembers the choice, and `lochub --lang tr` picks one for a single run.
+
 ### Web panel
 
 - **Overview:** running scripts, listening ports, orphaned and stale dev servers at a glance,

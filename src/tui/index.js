@@ -4,12 +4,14 @@ import readline from 'node:readline';
 import { openUrl } from '../system.js';
 import { connect, startOrAttach } from './client.js';
 import { SCREEN } from './term.js';
+import { LANGS, currentLang, detectLang, saveLang, setLang, t } from './i18n.js';
 import { TABS, SOURCES, initialState, frame, introDone, visiblePorts, scriptRows, allRuns } from './view.js';
 
 const MAX_LOG_LINES = 1000;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-export async function runTui({ port, version }) {
+export async function runTui({ port, version, lang }) {
+  setLang(detectLang(lang));
   const server = await startOrAttach(port, version);
   const client = await connect(port);
   const url = `http://127.0.0.1:${port}/`;
@@ -78,17 +80,17 @@ export async function runTui({ port, version }) {
   async function runScript(project, script, force = false) {
     try {
       await client.post('/api/run', { id: project.id, script, force });
-      toast(`Started ${project.name}:${script}`, 'ok');
+      toast(t('tui.started', { name: `${project.name}:${script}` }), 'ok');
     } catch (err) {
       const c = err.body?.conflict;
       if (err.status !== 409 || !c) return fail(err);
-      ask(`Port ${c.port} is used by ${c.name || 'another process'} (PID ${c.pid}). Stop it and run ${script}?`, () => runScript(project, script, true));
+      ask(t('tui.conflict', { port: c.port, name: c.name || t('tui.anotherProcess'), pid: c.pid, script }), () => runScript(project, script, true));
     }
     await loaders.projects().catch(fail);
   }
 
   async function stopScript(project, script) {
-    await client.post('/api/stop', { id: project.id, script }).then(() => toast(`Stopped ${project.name}:${script}`, 'ok'), fail);
+    await client.post('/api/stop', { id: project.id, script }).then(() => toast(t('tui.stopped', { name: `${project.name}:${script}` }), 'ok'), fail);
   }
 
   async function toggle(project, script, run) {
@@ -99,16 +101,16 @@ export async function runTui({ port, version }) {
   function killPort(p) {
     if (p.container) {
       const c = p.container;
-      return ask(`Stop container ${c.name} (${c.image})? Docker keeps running.`, async () => {
-        await client.post('/api/docker/stop', { id: c.id }).then(() => toast(`Stopped container ${c.name}`, 'ok'), fail);
+      return ask(t('tui.stopContainer', { name: c.name, image: c.image }), async () => {
+        await client.post('/api/docker/stop', { id: c.id }).then(() => toast(t('tui.containerStopped', { name: c.name }), 'ok'), fail);
         await loaders.ports().catch(fail);
       });
     }
-    if (p.protected) return toast(`PID ${p.pid} is protected: ${p.protected}`, 'error');
-    ask(`Stop ${p.name || 'process'} (PID ${p.pid}) and its children on port ${p.port}?`, async () => {
+    if (p.protected) return toast(t('tui.isProtected', { pid: p.pid, reason: p.protected }), 'error');
+    ask(t('tui.stopProcess', { name: p.name || t('tui.process'), pid: p.pid, port: p.port }), async () => {
       try {
         const r = await client.post('/api/kill', { port: p.port, pid: p.pid });
-        toast(`Stopped PID ${p.pid}${r.tree.length > 1 ? ` and ${r.tree.length - 1} child process(es)` : ''}${r.forced ? ' (forced)' : ''}`, 'ok');
+        toast(t('tui.killed', { pid: p.pid }) + (r.tree.length > 1 ? ` ${t('tui.andChildren', { count: r.tree.length - 1 })}` : '') + (r.forced ? ` ${t('tui.forced')}` : ''), 'ok');
       } catch (err) {
         fail(err);
       }
@@ -137,7 +139,7 @@ export async function runTui({ port, version }) {
     process.off('exit', restore);
     if (server) {
       const n = allRuns(s).filter((r) => r.status === 'running').length;
-      if (n) console.log(`Stopping ${n} script(s) started by LocalHub...`);
+      if (n) console.log(t('tui.stopping', { count: n }));
       await server.shutdown().catch(() => {});
     }
     process.exit(0);
@@ -145,7 +147,7 @@ export async function runTui({ port, version }) {
 
   function requestQuit() {
     const n = server ? allRuns(s).filter((r) => r.status === 'running').length : 0;
-    if (n) ask(`Quit and stop ${n} running script(s)?`, quit);
+    if (n) ask(t('tui.quitConfirm', { count: n }), quit);
     else quit();
   }
 
@@ -192,6 +194,13 @@ export async function runTui({ port, version }) {
     else if (str === 'q') return requestQuit();
     else if (str === '?') s.help = true;
     else if (str === 'w') openUrl(url);
+    else if (str === 'L') {
+      const langs = Object.keys(LANGS);
+      const next = langs[(langs.indexOf(currentLang()) + 1) % langs.length];
+      setLang(next);
+      saveLang(next);
+      toast(t('tui.language', { name: LANGS[next] }), 'info');
+    }
     else if (s.tab === 'ports') {
       const list = visiblePorts(s);
       const p = list[Math.min(s.sel.ports, list.length - 1)];
@@ -200,7 +209,7 @@ export async function runTui({ port, version }) {
       else if (key.name === 'escape') s.detail = false;
       else if (str === '/') {
         const before = s.filter;
-        s.prompt = { label: 'search', value: s.filter, onChange: (v) => { s.filter = v; s.sel.ports = 0; }, onSubmit: () => {}, onCancel: () => { s.filter = before; } };
+        s.prompt = { label: t('tui.searchLabel'), value: s.filter, onChange: (v) => { s.filter = v; s.sel.ports = 0; }, onSubmit: () => {}, onCancel: () => { s.filter = before; } };
       } else if (str === 'f') {
         s.source = SOURCES[(SOURCES.indexOf(s.source) + 1) % SOURCES.length];
         s.sel.ports = 0;
@@ -215,11 +224,11 @@ export async function runTui({ port, version }) {
       if (delta) move('projects', delta, rows.length);
       else if (str === 'a') {
         s.prompt = {
-          label: 'add project folder', value: '',
+          label: t('tui.addLabel'), value: '',
           onSubmit: async (v) => {
             if (!v.trim()) return;
             const { projects } = await client.post('/api/projects', { path: v });
-            toast(`Added ${projects[0].name}`, 'ok');
+            toast(t('tui.added', { name: projects[0].name }), 'ok');
             await loaders.projects();
           },
         };
@@ -232,12 +241,12 @@ export async function runTui({ port, version }) {
       } else if (r && str === 'l') {
         const runs = allRuns(s);
         const i = runs.findIndex((x) => x.projectId === r.project.id && x.script === r.script);
-        if (i < 0) return toast(`${r.script} has no output yet`, 'info');
+        if (i < 0) return toast(t('tui.noOutputFor', { script: r.script }), 'info');
         s.sel.logs = i;
         s.tab = 'logs';
       } else if (r && str === 'i') runScript(r.project, 'install');
       else if (r && str === 'x') {
-        ask(`Remove ${r.project.name} from LocalHub? (the folder is not touched)`, async () => {
+        ask(t('tui.removeConfirm', { name: r.project.name }), async () => {
           await client.post('/api/projects/remove', { id: r.project.id });
           s.sel.projects = 0;
           await loaders.projects();

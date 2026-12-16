@@ -1,10 +1,11 @@
 // Pure rendering for the terminal UI: state + size + time -> screen lines.
 // No I/O here, so every screen can be tested with plain text (colours are off without a TTY).
 import { paint, fit, width, spread, spinner, bar, formatBytes, formatUptime } from './term.js';
+import { t as tr } from './i18n.js';
 
 export const TABS = ['ports', 'projects', 'logs', 'network'];
-const TAB_LABEL = { ports: 'Ports', projects: 'Projects', logs: 'Logs', network: 'Network' };
 export const SOURCES = ['all', 'localhub', 'external', 'orphan', 'lan', 'docker', 'system'];
+const sourceName = (x) => tr(`tui.source.${x}`);
 const isSystem = (p) => ['system', 'service', 'self'].includes(p.source);
 const onLan = (p) => p.exposed && !isSystem(p);
 const SOURCE_STYLE = { localhub: 'green', self: 'cyan', docker: 'cyan', orphan: 'yellow', external: 'white', service: 'gray', system: 'gray' };
@@ -97,17 +98,17 @@ function header(s, W) {
   const sys = s.system;
   const mem = sys ? Math.round((1 - sys.memory.free / sys.memory.total) * 100) : null;
   const summary = [
-    `${ports.length} ports`,
-    paint(running ? 'green' : 'gray', `${running} running`),
-    orphans ? paint('yellow', `${orphans} orphaned`) : null,
+    tr('tui.portCount', { count: ports.length }),
+    paint(running ? 'green' : 'gray', tr('tui.runningCount', { count: running })),
+    orphans ? paint('yellow', tr('tui.orphanCount', { count: orphans })) : null,
   ].filter(Boolean).join(paint('gray', ' · '));
   const left = [
     ` ${logoLine(0)}  ${paint('bold', 'LocalHub')} ${paint('gray', s.version)}`,
-    ` ${logoLine(1)}  ${paint('gray', 'ports · projects · network')}`,
+    ` ${logoLine(1)}  ${paint('gray', tr('tui.tagline'))}`,
     ` ${logoLine(2)}  ${summary}`,
   ];
   const right = [
-    `${paint('green', '●')} ${paint('gray', s.owned ? 'web' : 'attached to')} ${s.url} `,
+    `${paint('green', '●')} ${paint('gray', tr(s.owned ? 'tui.web' : 'tui.attached'))} ${s.url} `,
     sys ? `${paint('gray', 'cpu')} ${sys.cpu ?? '-'}%  ${paint('gray', 'mem')} ${mem}% ` : '',
     '',
   ];
@@ -116,7 +117,7 @@ function header(s, W) {
 
 function tabs(s, W) {
   const parts = TABS.map((tab, i) => {
-    const label = ` ${i + 1} ${TAB_LABEL[tab]} `;
+    const label = ` ${i + 1} ${tr(`tui.tab.${tab}`)} `;
     return tab === s.tab ? paint(['bold', 'inverse'], label) : paint('gray', label);
   });
   const line = parts.join(' ');
@@ -126,21 +127,22 @@ function tabs(s, W) {
 // ---------- tabs ----------
 
 function portsView(s, W, H, t) {
-  if (!s.ports) return [paint('gray', ` ${spinner(t)} Reading ports…`)];
+  if (!s.ports) return [paint('gray', ` ${spinner(t)} ${tr('tui.readingPorts')}`)];
   const list = visiblePorts(s);
   const detailH = s.detail && list.length ? 6 : 0;
   const flex = Math.max(8, W - 74);
-  const head = row([['PORT', 6, null, 'right'], ['PROCESS', 16], ['PID', 7, null, 'right'], ['PROJECT', flex], ['NET', 3], ['SOURCE', 14], ['UPTIME', 7, null, 'right'], ['MEMORY', 8, null, 'right']], W);
+  const col = (k) => tr(`tui.col.${k}`);
+  const head = row([[col('port'), 6, null, 'right'], [col('process'), 16], [col('pid'), 7, null, 'right'], [col('project'), flex], [col('net'), 3], [col('source'), 14], [col('uptime'), 7, null, 'right'], [col('memory'), 8, null, 'right']], W);
   const out = [paint('gray', head)];
   if (list.length === 0) {
-    out.push(paint('gray', s.filter || s.source !== 'all' ? '  Nothing matches the filter.' : '  No listening TCP ports.'));
+    out.push(paint('gray', `  ${tr(s.filter || s.source !== 'all' ? 'tui.noMatch' : 'tui.noPorts')}`));
     return out;
   }
   const sel = Math.min(s.sel.ports, list.length - 1);
   const view = windowed(list, sel, H - 1 - detailH);
   view.items.forEach((p, i) => {
     const note = p.label || p.project?.name || (p.container ? `${p.container.name} (${p.container.image})` : '');
-    const source = p.source + (p.stale ? ' · stale' : '');
+    const source = sourceName(p.source) + (p.stale ? ` · ${tr('tui.stale')}` : '');
     out.push(row([
       [p.port, 6, 'cyan', 'right'], [p.name ?? '-', 16], [p.pid ?? '-', 7, 'gray', 'right'], [note, flex], [onLan(p) ? 'LAN' : '', 3, 'yellow'],
       [source, 14, SOURCE_STYLE[p.source]], [formatUptime(p.uptime), 7, 'gray', 'right'], [formatBytes(p.memory), 8, 'gray', 'right'],
@@ -149,20 +151,20 @@ function portsView(s, W, H, t) {
   if (detailH) {
     const p = list[sel];
     while (out.length < H - detailH) out.push('');
-    const line = (k, v) => ` ${paint('gray', fit(k, 9))}${fit(v ?? '-', W - 11)}`;
+    const line = (k, v) => ` ${paint('gray', fit(tr(`tui.detail.${k}`), 11))}${fit(v ?? '-', W - 13)}`;
     out.push(paint('gray', ` ${'╌'.repeat(W - 2)}`),
       line('command', p.cmd),
-      line('process', `PID ${p.pid ?? '?'}  parent ${p.ppid ?? '?'}  ${p.protected ? `protected: ${p.protected}` : ''}`),
-      line('address', p.addresses.map((a) => `${a}:${p.port}`).join('  ') + (onLan(p) ? '   reachable from your network' : '')),
+      line('process', `${tr('tui.pidParent', { pid: p.pid ?? '?', ppid: p.ppid ?? '?' })}  ${p.protected ? tr('tui.protected', { reason: p.protected }) : ''}`),
+      line('address', p.addresses.map((a) => `${a}:${p.port}`).join('  ') + (onLan(p) ? `   ${tr('tui.reachable')}` : '')),
       line(p.container ? 'container' : 'project', p.container ? `${p.container.name}  ${p.container.image}  ${p.container.id.slice(0, 12)}` : p.project ? `${p.project.name}  ${p.project.path ?? ''}` : null),
-      line('started', p.run ? `by LocalHub (${p.run.script})` : p.source));
+      line('started', p.run ? tr('tui.byLocalHub', { script: p.run.script }) : sourceName(p.source)));
   }
   return out;
 }
 
 function projectsView(s, W, H, t) {
-  if (!s.projects) return [paint('gray', ` ${spinner(t)} Loading projects…`)];
-  if (s.projects.length === 0) return ['', paint('gray', '  No projects yet. Press a to add a project folder.')];
+  if (!s.projects) return [paint('gray', ` ${spinner(t)} ${tr('tui.loadingProjects')}`)];
+  if (s.projects.length === 0) return ['', paint('gray', `  ${tr('tui.noProjects')}`)];
   const rows = projectRows(s);
   const scripts = rows.filter((r) => r.type === 'script');
   const selRow = scripts[Math.min(s.sel.projects, scripts.length - 1)];
@@ -170,14 +172,14 @@ function projectsView(s, W, H, t) {
   return view.items.map((r) => {
     if (r.type === 'project') {
       const p = r.project;
-      const warn = p.needsInstall ? paint('yellow', `  ⚠ ${p.needsInstall} (i to install)`) : '';
-      const missing = p.exists === false ? paint('red', '  folder missing') : '';
+      const warn = p.needsInstall ? paint('yellow', `  ⚠ ${p.needsInstall} (${tr('tui.installHint')})`) : '';
+      const missing = p.exists === false ? paint('red', `  ${tr('tui.folderMissing')}`) : '';
       return ` ${paint('bold', p.name)}  ${paint('gray', `${p.pm || '-'}  ${p.path}`)}${warn}${missing}`;
     }
     const run = r.run;
     const port = run?.status === 'running' && (run.logPort || r.project.lastPort);
     const state = run?.status === 'running' ? `${port ? `:${port}  ` : ''}${formatUptime(Math.round((t - run.startedAt) / 1000))}`
-      : failed(run) ? `exit ${run.exitCode}` : '';
+      : failed(run) ? tr('tui.exit', { code: run.exitCode }) : '';
     const selected = r === selRow;
     const cmd = r.project.scripts[r.script];
     const left = `${selected ? paint('yellow', '▌') : ' '}  ${statusDot(run, t)} ${paint(selected ? 'bold' : 'reset', fit(r.script, 16))} `;
@@ -188,10 +190,10 @@ function projectsView(s, W, H, t) {
 
 function logsView(s, W, H, t) {
   const runs = allRuns(s);
-  if (runs.length === 0) return ['', paint('gray', '  No output yet. Run a script from Projects with enter.')];
+  if (runs.length === 0) return ['', paint('gray', `  ${tr('tui.noOutput')}`)];
   const sel = Math.min(s.sel.logs, runs.length - 1);
   const run = runs[sel];
-  const title = `${statusDot(run, t)} ${paint('bold', `${run.project.name}:${run.script}`)}${paint('gray', `  ${sel + 1}/${runs.length}  ←→ switch`)}`;
+  const title = `${statusDot(run, t)} ${paint('bold', `${run.project.name}:${run.script}`)}${paint('gray', `  ${sel + 1}/${runs.length}  ←→ ${tr('tui.hint.switch')}`)}`;
   const lines = s.logs.get(run.key) || [];
   const body = lines.slice(-(H - 1)).map((l) => {
     const text = ' ' + fit(l.text, W - 2);
@@ -203,21 +205,21 @@ function logsView(s, W, H, t) {
 function networkView(s, W, H, t) {
   const out = [];
   const nets = s.networks;
-  out.push(nets == null ? paint('gray', ` ${spinner(t)} Reading interfaces…`)
-    : nets.length === 0 ? paint('yellow', '  No private network interface found.')
-    : `  ${paint('gray', 'networks')}  ${nets.map((n) => `${n.cidr} ${paint('gray', `(${n.interface}, ${n.address})`)}`).join('   ')}`);
+  out.push(nets == null ? paint('gray', ` ${spinner(t)} ${tr('tui.readingInterfaces')}`)
+    : nets.length === 0 ? paint('yellow', `  ${tr('tui.noInterface')}`)
+    : `  ${paint('gray', tr('tui.networks'))}  ${nets.map((n) => `${n.cidr} ${paint('gray', `(${n.interface}, ${n.address})`)}`).join('   ')}`);
   out.push('');
   const scan = s.scan;
   if (!scan) {
-    out.push(paint('gray', '  Press s to scan your local network for open dev ports (private ranges only).'));
+    out.push(paint('gray', `  ${tr('tui.scanHint')}`));
     return out;
   }
   if (scan.running) {
     const secs = ((t - scan.startedAt) / 1000).toFixed(1);
     const p = scan.progress;
     const fraction = p ? p.done / p.total : null;
-    out.push(`  ${paint('yellow', spinner(t))} Scanning ${paint('bold', scan.cidr || 'local network')}  ${paint('gray', `${secs}s`)}`);
-    out.push(`  ${bar(fraction, Math.min(48, W - 24), t)}  ${p ? `${Math.round(fraction * 100)}%  ${p.found.length} with open ports` : ''}`);
+    out.push(`  ${paint('yellow', spinner(t))} ${tr('tui.scanning', { cidr: paint('bold', scan.cidr || tr('tui.localNetwork')) })}  ${paint('gray', `${secs}s`)}`);
+    out.push(`  ${bar(fraction, Math.min(48, W - 24), t)}  ${p ? `${Math.round(fraction * 100)}%  ${tr('tui.withOpenPorts', { count: p.found.length })}` : ''}`);
     if (!p) return out;
     // One dot per address: checked addresses dim, addresses with open ports green.
     out.push('');
@@ -238,33 +240,25 @@ function networkView(s, W, H, t) {
     return out;
   }
   const hosts = scan.result.hosts;
-  out.push(`  ${paint('green', '✓')} ${scan.result.cidr}  ${paint('gray', `${hosts.length} host(s) · ${scan.result.ms} ms · s to scan again`)}`);
-  out.push(paint('gray', row([['HOST', 16], ['NAME', Math.max(8, W - 50)], ['PORTS', 28]], W)));
+  out.push(`  ${paint('green', '✓')} ${scan.result.cidr}  ${paint('gray', tr('tui.scanDone', { count: hosts.length, ms: scan.result.ms }))}`);
+  out.push(paint('gray', row([[tr('tui.col.host'), 16], [tr('tui.col.name'), Math.max(8, W - 50)], [tr('tui.col.ports'), 28]], W)));
   const sel = Math.min(s.sel.network, hosts.length - 1);
   const view = windowed(hosts, sel, H - out.length);
   view.items.forEach((h, i) => out.push(row([[h.host, 16, 'cyan'], [h.hostname || '-', Math.max(8, W - 50)], [h.ports.join(', '), 28]], W, view.start + i === sel)));
   return out;
 }
 
-const HELP = [
-  ['1-4  tab', 'switch tabs (or Tab / Shift+Tab)'],
-  ['↑ ↓', 'move   PgUp PgDn Home End jump'],
-  ['Ports', 'enter details · k stop owner (or its container) · o open in browser · c HTTP check · / search · f filter'],
-  ['Projects', 'enter run / stop · r restart · l show output · i install · a add folder · x remove'],
-  ['Logs', '← → switch script · enter run / stop'],
-  ['Network', 's scan · o open first port'],
-  ['w', 'open the web panel'],
-  ['q', 'quit (stops the scripts this LocalHub started)'],
-];
+const HELP = [['1-4  Tab', 'tabs'], ['↑ ↓', 'move'], ['ports'], ['projects'], ['logs'], ['network'], ['L', 'lang'], ['w', 'web'], ['q', 'quit']];
 
 function helpView(s, W) {
-  return ['', `  ${paint('bold', 'Keys')}`, '', ...HELP.map(([k, v]) => `  ${paint('yellow', fit(k, 10))} ${fit(v, W - 14)}`), '', paint('gray', '  Press any key to close.')];
+  const rows = HELP.map(([k, id = k]) => [k === id ? tr(`tui.tab.${k}`) : k, tr(`tui.help.${id}`)]);
+  return ['', `  ${paint('bold', tr('tui.keys'))}`, '', ...rows.map(([k, v]) => `  ${paint('yellow', fit(k, 12))} ${fit(v, W - 16)}`), '', paint('gray', `  ${tr('tui.closeHelp')}`)];
 }
 
 const HINTS = {
   ports: [['↑↓', 'move'], ['enter', 'details'], ['k', 'stop'], ['o', 'open'], ['c', 'check'], ['/', 'search'], ['f', 'filter']],
-  projects: [['↑↓', 'move'], ['enter', 'run/stop'], ['r', 'restart'], ['l', 'logs'], ['i', 'install'], ['a', 'add'], ['x', 'remove']],
-  logs: [['←→', 'switch'], ['enter', 'run/stop']],
+  projects: [['↑↓', 'move'], ['enter', 'runStop'], ['r', 'restart'], ['l', 'logs'], ['i', 'install'], ['a', 'add'], ['x', 'remove']],
+  logs: [['←→', 'switch'], ['enter', 'runStop']],
   network: [['s', 'scan'], ['↑↓', 'move'], ['o', 'open']],
 };
 
@@ -277,8 +271,8 @@ function footer(s, W, t) {
     return [rule, ` ${paint(style, s.toast.kind === 'error' ? '✕' : s.toast.kind === 'ok' ? '✓' : '•')} ${fit(s.toast.text, W - 4)}`];
   }
   const filtered = s.tab === 'ports' && (s.filter || s.source !== 'all');
-  const pairs = HINTS[s.tab].map(([k, v]) => (filtered && k === 'f' ? [k, `filter: ${s.source}${s.filter ? ` "${s.filter}"` : ''}`] : [k, v]));
-  const tail = [['w', 'web'], ['?', 'help'], ['q', 'quit']];
+  const pairs = HINTS[s.tab].map(([k, v]) => (filtered && k === 'f' ? [k, tr('tui.filterOn', { name: s.source === 'all' ? tr('tui.source.all') : sourceName(s.source) }) + (s.filter ? ` "${s.filter}"` : '')] : [k, tr(`tui.hint.${v}`)]));
+  const tail = [['w', tr('tui.hint.web')], ['?', tr('tui.hint.help')], ['q', tr('tui.hint.quit')]];
   let used = width(tail.map(([k, v]) => `${k} ${v}`).join('  ')) + 2;
   const shown = [];
   for (const p of pairs) {
@@ -297,7 +291,7 @@ function intro(s, W, H, t) {
   for (let i = 0; i < 3; i++) lines.push(e > i * 90 ? center(e > 300 || i !== 1 ? logoLine(i) : paint('bold', LOGO[1].replace('●', ' ')), W) : '');
   const name = 'LocalHub'.slice(0, Math.max(0, Math.floor((e - 300) / 35)));
   lines.push('', center(paint('bold', name.padEnd(8)), W));
-  lines.push(center(paint('gray', e > INTRO_MS && !s.ports ? `${spinner(t)} reading ports` : s.version), W));
+  lines.push(center(paint('gray', e > INTRO_MS && !s.ports ? `${spinner(t)} ${tr('tui.readingPorts')}` : s.version), W));
   return lines.slice(0, H);
 }
 

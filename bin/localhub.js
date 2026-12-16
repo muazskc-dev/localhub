@@ -26,13 +26,14 @@ Usage (localhub works as an alias of lochub):
   lochub mcp [--port <n>]           MCP server on stdio, for coding agents (Claude Code, Codex, Cursor...)
 
 Options:
-  --port <n>   Panel port (default ${DEFAULT_PORT}); ports/kill use a running panel's data
-  --web        Skip the terminal UI and open the web panel
-  --no-open    Do not open the browser (with --web)
-  --json       Machine-readable output
-  --ports      Comma-separated ports for scan (default: common dev ports)
-  -y, --yes    Do not ask for confirmation
-  -h, --help   Show this help
+  --lang <code>  Terminal UI language: en, tr, zh-CN, es, fr, ru, pt-BR (L switches it)
+  --port <n>     Panel port (default ${DEFAULT_PORT}); ports/kill use a running panel's data
+  --web          Skip the terminal UI and open the web panel
+  --no-open      Do not open the browser (with --web)
+  --json         Machine-readable output
+  --ports        Comma-separated ports for scan (default: common dev ports)
+  -y, --yes      Do not ask for confirmation
+  -h, --help     Show this help
   -v, --version`;
 
 function fail(message) {
@@ -180,6 +181,7 @@ async function main() {
       allowPositionals: true,
       options: {
         port: { type: 'string' },
+        lang: { type: 'string' },
         'no-open': { type: 'boolean' },
         web: { type: 'boolean' },
         json: { type: 'boolean' },
@@ -200,7 +202,7 @@ async function main() {
     const port = flags.port === undefined ? DEFAULT_PORT : Number(flags.port);
     if (!Number.isInteger(port) || port < 1 || port > 65535) fail('--port must be 1-65535');
     const { runTui } = await import('../src/tui/index.js');
-    return runTui({ port, version });
+    return runTui({ port, version, lang: flags.lang });
   }
   if (command === 'ports') return cmdPorts(flags);
   if (command === 'kill') return cmdKill(arg, flags);

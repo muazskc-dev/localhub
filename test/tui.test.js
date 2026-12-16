@@ -105,5 +105,27 @@ test('intro plays until the first ports arrive, then the dashboard shows', () =>
   assert.doesNotMatch(frame(s, 80, 20, T + 100).join('\n'), /Ports/);
   assert.match(frame(s, 80, 20, T + 1000).join('\n'), /1 Ports/);
   s.ports = null;
-  assert.match(frame(s, 80, 20, T + 1000).join('\n'), /reading ports/);
+  assert.match(frame(s, 80, 20, T + 1000).join('\n'), /Reading ports/);
+});
+
+test('the terminal UI speaks the chosen language and picks one from locale tags', async () => {
+  const { setLang, match, t } = await import('../src/tui/i18n.js');
+  assert.equal(match('tr_TR.UTF-8'), 'tr');
+  assert.equal(match('pt_PT'), 'pt-BR');
+  assert.equal(match('zh-Hans-CN'), 'zh-CN');
+  assert.equal(match('de-DE'), null);
+  try {
+    setLang('tr');
+    const screen = frame(state(), 120, 30, T).join('\n');
+    assert.match(screen, /Portlar/);
+    assert.match(screen, /3 port/);
+    assert.match(screen, /KAYNAK/);
+    setLang('ru');
+    assert.equal(t('tui.portCount', { count: 5 }), '5 портов');
+    assert.equal(t('tui.portCount', { count: 2 }), '2 порта');
+    setLang('zh-CN');
+    for (const W of [40, 79, 140]) for (const line of frame(state(), W, 24, T)) assert.ok(width(line) <= W, `zh-CN ${W}: ${line}`);
+  } finally {
+    setLang('en');
+  }
 });

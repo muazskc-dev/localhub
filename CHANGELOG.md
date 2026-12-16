@@ -6,6 +6,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Added
+
+- The terminal UI is translated into the web panel's seven languages. It follows the system
+  language; `L` switches it (the choice is remembered) and `--lang <code>` sets it for one run.
+
 ### Changed
 
 - The web panel's script is split into ES modules (`public/app.js` plus one file per page
