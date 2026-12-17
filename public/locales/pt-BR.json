@@ -428,5 +428,12 @@
   "tui.oldHub": "aqui roda o LocalHub {version}: reinicie para usar o {current}",
   "projects.renameHost": "Alterar o endereço de {project}",
   "projects.hostLabel": "Nome antes de .localhost",
-  "ports.named": "Endereço"
+  "ports.named": "Endereço",
+  "ports.phone": "Abrir no celular",
+  "ports.phoneHint": "Leia com a câmera do celular. O celular precisa estar na mesma rede.",
+  "ports.phoneNotExposed": "Só este computador acessa esta porta. Para abrir no celular, inicie o servidor de desenvolvimento escutando na rede (por exemplo vite --host).",
+  "tui.hint.phone": "celular",
+  "tui.qrTitle": "Leia para abrir {url} num celular da mesma rede",
+  "tui.qrNotExposed": "Só este computador acessa esta porta. Inicie o servidor de desenvolvimento escutando na rede (por exemplo vite --host).",
+  "tui.qrNoNetwork": "Este computador não tem um endereço de rede privada que um celular alcance."
 }

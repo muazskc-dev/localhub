@@ -301,3 +301,22 @@ test('names: slugify, unique hosts, routing', async () => {
   assert.equal(table.get('web-b').address, '127.0.0.1');
   assert.equal(table.get('store').port, null, 'services are not dev servers');
 });
+
+test('QR: Reed-Solomon, format bits and layout follow the standard', async () => {
+  const { ecCodewords, formatBits, qr, qrSvg, qrBlocks } = await import('../src/qr.js');
+  // ISO/IEC 18004 worked example (1-M, "HELLO WORLD").
+  assert.deepEqual(ecCodewords([32, 91, 11, 120, 209, 114, 220, 77, 67, 64, 236, 17, 236, 17, 236, 17], 10), [196, 35, 39, 119, 235, 215, 231, 226, 93, 23]);
+  // Format strings for level M, masks 0-7, from the standard's table.
+  assert.deepEqual([0, 1, 2, 3, 4, 5, 6, 7].map((m) => formatBits(m).toString(2).padStart(15, '0')), [
+    '101010000010010', '101000100100101', '101111001111100', '101101101001011',
+    '100010111111001', '100000011001110', '100111110010111', '100101010100000',
+  ]);
+  const grid = qr('http://192.168.1.10:5173/');
+  assert.equal(grid.length, 25, 'version 2');
+  const finderAt = (r, c) => [0, 6].every((d) => grid[r][c + d] && grid[r + d][c]) && grid[r + 3][c + 3] && !grid[r + 1][c + 1];
+  assert.ok(finderAt(0, 0) && finderAt(0, 18) && finderAt(18, 0), 'finder patterns in three corners');
+  assert.equal(qr('http://192.168.100.200:65535/' + 'x'.repeat(150)).length, 4 * 9 + 17, 'longer text, larger version');
+  assert.throws(() => qr('x'.repeat(300)), /too long/);
+  assert.match(qrSvg('http://10.0.0.2:3000/'), /^<svg [^>]*viewBox="0 0 33 33"/, '21 bytes need version 2: 25 modules + quiet zone');
+  assert.equal(qrBlocks('http://10.0.0.2:3000/').length, 15, '25 modules + quiet zone, two rows per line');
+});

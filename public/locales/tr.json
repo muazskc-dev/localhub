@@ -428,5 +428,12 @@
   "tui.oldHub": "burada LocalHub {version} çalışıyor: {current} için yeniden başlat",
   "projects.renameHost": "{project} adresini değiştir",
   "projects.hostLabel": ".localhost öncesindeki ad",
-  "ports.named": "Adres"
+  "ports.named": "Adres",
+  "ports.phone": "Telefonda Aç",
+  "ports.phoneHint": "Telefonun kamerasıyla okut. Telefon aynı ağda olmalı.",
+  "ports.phoneNotExposed": "Bu porta yalnızca bu bilgisayar erişebiliyor. Telefonda açmak için geliştirme sunucusunu ağdan erişilecek şekilde başlat (örneğin vite --host).",
+  "tui.hint.phone": "telefon",
+  "tui.qrTitle": "{url} adresini aynı ağdaki bir telefonda açmak için okut",
+  "tui.qrNotExposed": "Bu porta yalnızca bu bilgisayar erişebiliyor. Geliştirme sunucusunu ağdan erişilecek şekilde başlat (örneğin vite --host).",
+  "tui.qrNoNetwork": "Bu bilgisayarın telefonun erişebileceği özel bir ağ adresi yok."
 }

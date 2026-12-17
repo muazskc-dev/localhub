@@ -175,6 +175,20 @@ async function labelPort(p) {
   loadPorts();
 }
 
+// A QR code to open a dev server on a phone on the same network.
+function phoneSection(p) {
+  if (isSystem(p) || p.container) return null;
+  const address = state.networks?.[0]?.address;
+  if (!p.exposed) return el('div', { class: 'drawer-section' }, el('h3', { text: t('ports.phone') }), el('p', { class: 'small muted', text: t('ports.phoneNotExposed') }));
+  if (!address) return null;
+  const link = `http://${address}:${p.port}/`;
+  return el('div', { class: 'drawer-section phone' },
+    el('h3', { text: t('ports.phone') }),
+    el('img', { class: 'qr', src: `/api/qr?text=${encodeURIComponent(link)}`, width: 168, height: 168, alt: link }),
+    el('a', { class: 'mono small', href: link, target: '_blank', rel: 'noreferrer', text: link }),
+    el('p', { class: 'small muted', text: t('ports.phoneHint') }));
+}
+
 export async function killPort(p) {
   const ok = await confirmStop({
     title: t('dialog.killTitle', { port: String(p.port) }),
@@ -256,6 +270,7 @@ function renderDrawer() {
           : p.protected ? null : button(t('action.stop'), () => killPort(p), { variant: 'error', iconName: 'stop' })),
       p.protected && !p.container && el('p', { class: 'small muted', text: t('ports.protectedReason', { reason: p.protected }) }),
       p.exposed && !isSystem(p) && el('p', { class: 'small', text: t('ports.exposedHint', { addresses: p.addresses.join(', ') }) })),
+    phoneSection(p),
     el('div', { class: 'drawer-section' }, kv([
       [t('ports.col.process'), p.name || t('common.unknownProcess')],
       [t('ports.pid'), el('span', { class: 'mono', text: String(p.pid ?? '—') })],

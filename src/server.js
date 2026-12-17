@@ -16,11 +16,12 @@ import * as system from './system.js';
 import * as projects from './projects.js';
 import * as config from './config.js';
 import { annotate } from './insights.js';
-import { healthCheck, scanNetwork, localNetworks } from './net.js';
+import { healthCheck, scanNetwork, localNetworks, isPrivate } from './net.js';
 import { Runner } from './runner.js';
 import { assignHosts, validHost, routeTable, urlFor } from './names.js';
 import { createGateway, hostName, listenLoopback } from './gateway.js';
 import { isTrusted, loadCa, tlsOptions } from './certs.js';
+import { qrSvg } from './qr.js';
 
 const PUBLIC = path.join(import.meta.dirname, '..', 'public');
 const STATIC = {
@@ -440,6 +441,16 @@ function createServer({ port, version, gateway: publicPorts = false }) {
       return send(res, 200, body, type);
     }
     if (req.method === 'GET' && url.pathname === '/api/events') return events(req, res, url);
+    // QR code (SVG) for opening a dev server on a phone; only http://<private IPv4>:<port>/.
+    if (req.method === 'GET' && url.pathname === '/api/qr') {
+      const text = url.searchParams.get('text') || '';
+      let target;
+      try {
+        target = new URL(text);
+      } catch { /* checked below */ }
+      if (!target || target.protocol !== 'http:' || !isPrivate(target.hostname) || !target.port || target.pathname !== '/' || target.search || target.hash || target.href !== text) throw new HttpError(400, 'Only http://<private address>:<port>/ links');
+      return send(res, 200, qrSvg(text), 'image/svg+xml');
+    }
 
     const route = routes[`${req.method} ${url.pathname}`];
     if (!route) throw new HttpError(404, 'Not found');

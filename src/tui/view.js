@@ -264,8 +264,13 @@ function helpView(s, W) {
   return ['', `  ${paint('bold', tr('tui.keys'))}`, '', ...rows.map(([k, v]) => `  ${paint('yellow', fit(k, 12))} ${fit(v, W - 16)}`), '', paint('gray', `  ${tr('tui.closeHelp')}`)];
 }
 
+function qrView(s, W) {
+  const { text, lines = [] } = s.qr;
+  return ['', `  ${paint('bold', fit(text, W - 4))}`, '', ...lines.map((l) => center(l, W)), '', paint('gray', `  ${tr('tui.closeHelp')}`)];
+}
+
 const HINTS = {
-  ports: [['↑↓', 'move'], ['enter', 'details'], ['k', 'stop'], ['o', 'open'], ['c', 'check'], ['/', 'search'], ['f', 'filter']],
+  ports: [['↑↓', 'move'], ['enter', 'details'], ['k', 'stop'], ['o', 'open'], ['p', 'phone'], ['c', 'check'], ['/', 'search'], ['f', 'filter']],
   projects: [['↑↓', 'move'], ['enter', 'runStop'], ['o', 'open'], ['r', 'restart'], ['l', 'logs'], ['i', 'install'], ['a', 'add'], ['x', 'remove']],
   logs: [['←→', 'switch'], ['enter', 'runStop']],
   network: [['s', 'scan'], ['↑↓', 'move'], ['o', 'open']],
@@ -314,7 +319,7 @@ export function frame(s, W, H, t) {
   const top = [...header(s, W), tabs(s, W)];
   const bottom = footer(s, W, t);
   const bodyH = Math.max(1, H - top.length - bottom.length);
-  const body = (s.help ? helpView(s, W) : VIEWS[s.tab](s, W, bodyH, t)).slice(0, bodyH);
+  const body = (s.qr ? qrView(s, W) : s.help ? helpView(s, W) : VIEWS[s.tab](s, W, bodyH, t)).slice(0, bodyH);
   while (body.length < bodyH) body.push('');
   // On narrow terminals a line that does not fit is cut (and loses its colours) rather than wrapped.
   return [...top, ...body, ...bottom].map((l) => (width(l) > W ? fit(l, W) : l));

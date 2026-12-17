@@ -428,5 +428,12 @@
   "tui.oldHub": "aquí se ejecuta LocalHub {version}: reinícialo para usar {current}",
   "projects.renameHost": "Cambiar la dirección de {project}",
   "projects.hostLabel": "Nombre antes de .localhost",
-  "ports.named": "Dirección"
+  "ports.named": "Dirección",
+  "ports.phone": "Abrir en el móvil",
+  "ports.phoneHint": "Escanéalo con la cámara del móvil. El móvil debe estar en la misma red.",
+  "ports.phoneNotExposed": "Solo este equipo puede acceder a este puerto. Para abrirlo en el móvil, inicia el servidor de desarrollo para que escuche en la red (por ejemplo vite --host).",
+  "tui.hint.phone": "móvil",
+  "tui.qrTitle": "Escanéalo para abrir {url} en un móvil de la misma red",
+  "tui.qrNotExposed": "Solo este equipo puede acceder a este puerto. Inicia el servidor de desarrollo para que escuche en la red (por ejemplo vite --host).",
+  "tui.qrNoNetwork": "Este equipo no tiene una dirección de red privada a la que pueda llegar un móvil."
 }

@@ -428,5 +428,12 @@
   "tui.oldHub": "LocalHub {version} tourne ici : relancez-le pour utiliser {current}",
   "projects.renameHost": "Changer l’adresse de {project}",
   "projects.hostLabel": "Nom avant .localhost",
-  "ports.named": "Adresse"
+  "ports.named": "Adresse",
+  "ports.phone": "Ouvrir sur un téléphone",
+  "ports.phoneHint": "Scannez avec l’appareil photo du téléphone. Le téléphone doit être sur le même réseau.",
+  "ports.phoneNotExposed": "Seul cet ordinateur peut atteindre ce port. Pour l’ouvrir sur un téléphone, lancez le serveur de développement à l’écoute du réseau (par exemple vite --host).",
+  "tui.hint.phone": "téléphone",
+  "tui.qrTitle": "Scannez pour ouvrir {url} sur un téléphone du même réseau",
+  "tui.qrNotExposed": "Seul cet ordinateur peut atteindre ce port. Lancez le serveur de développement à l’écoute du réseau (par exemple vite --host).",
+  "tui.qrNoNetwork": "Cet ordinateur n’a pas d’adresse de réseau privé qu’un téléphone pourrait atteindre."
 }

@@ -443,3 +443,12 @@ test('name.localhost on the panel port reaches the running dev server', async ()
     await json(post('/api/stop', { id: app.id, script: 'dev' }));
   }
 });
+test('QR codes only for http links to private addresses', async () => {
+  const qr = (text) => request(hubPort, { path: `/api/qr?text=${encodeURIComponent(text)}` });
+  const ok = await qr('http://192.168.1.20:5173/');
+  assert.equal(ok.status, 200);
+  assert.match(ok.headers['content-type'], /^image\/svg\+xml/);
+  for (const bad of ['http://8.8.8.8:80/', 'https://192.168.1.20:5173/', 'http://192.168.1.20/', 'javascript:alert(1)', 'http://192.168.1.20:5173/x?y']) {
+    assert.equal((await qr(bad)).status, 400, bad);
+  }
+});

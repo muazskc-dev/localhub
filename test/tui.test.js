@@ -167,3 +167,12 @@ test('warns when attached to a LocalHub of another version', async () => {
     hub.close();
   }
 });
+
+test('the phone view shows the QR code and the link', async () => {
+  const { qrBlocks } = await import('../src/qr.js');
+  const s = state();
+  s.qr = { text: 'Scan to open http://192.168.1.5:3000/ on a phone on the same network', lines: qrBlocks('http://192.168.1.5:3000/') };
+  const screen = frame(s, 100, 30, T);
+  assert.ok(screen.some((l) => l.includes('http://192.168.1.5:3000/')));
+  assert.ok(screen.filter((l) => l.includes('█')).length >= 10);
+});

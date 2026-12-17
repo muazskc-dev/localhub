@@ -4,6 +4,7 @@ import readline from 'node:readline';
 import { openUrl } from '../system.js';
 import { connect, otherVersion, startOrAttach } from './client.js';
 import { SCREEN } from './term.js';
+import { qrBlocks } from '../qr.js';
 import { LANGS, currentLang, detectLang, saveLang, setLang, t } from './i18n.js';
 import { TABS, SOURCES, initialState, frame, introDone, visiblePorts, scriptRows, allRuns } from './view.js';
 
@@ -154,6 +155,16 @@ export async function runTui({ port, version, lang }) {
     else quit();
   }
 
+  // A QR code that opens the port on a phone on the same network.
+  async function showPhone(p) {
+    if (!p.exposed) return void (s.qr = { text: t('tui.qrNotExposed') });
+    s.networks ??= (await client.get('/api/network')).networks;
+    const address = s.networks?.[0]?.address;
+    if (!address) return void (s.qr = { text: t('tui.qrNoNetwork') });
+    const link = `http://${address}:${p.port}/`;
+    s.qr = { text: t('tui.qrTitle', { url: link }), lines: qrBlocks(link) };
+  }
+
   // ---------- keys ----------
   function move(tab, delta, count) {
     if (count === 0) return;
@@ -185,8 +196,9 @@ export async function runTui({ port, version, lang }) {
       pr.onChange?.(pr.value);
       return;
     }
-    if (s.help) {
+    if (s.help || s.qr) {
       s.help = false;
+      s.qr = null;
       return;
     }
 
@@ -218,6 +230,7 @@ export async function runTui({ port, version, lang }) {
         s.sel.ports = 0;
       } else if (p && str === 'k') killPort(p);
       else if (p && str === 'o') openUrl(p.url || `http://localhost:${p.port}/`);
+      else if (p && str === 'p') showPhone(p).catch(fail);
       else if (p && str === 'c') {
         client.get(`/api/check?port=${p.port}`).then((r) => toast(`:${p.port}  ${r.ok ? `HTTP ${r.status} · ${r.ms} ms` : r.error}`, r.ok ? 'ok' : 'error'), fail);
       }

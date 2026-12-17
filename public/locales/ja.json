@@ -428,5 +428,12 @@
   "tui.oldHub": "ここでは LocalHub {version} が動いています: {current} を使うには再起動してください",
   "projects.renameHost": "{project} のアドレスを変更",
   "projects.hostLabel": ".localhost の前の名前",
-  "ports.named": "アドレス"
+  "ports.named": "アドレス",
+  "ports.phone": "スマートフォンで開く",
+  "ports.phoneHint": "スマートフォンのカメラで読み取ってください。同じネットワークにつながっている必要があります。",
+  "ports.phoneNotExposed": "このポートにはこのコンピューターからしか接続できません。スマートフォンで開くには、開発サーバーをネットワークで待ち受けるように起動してください (例: vite --host)。",
+  "tui.hint.phone": "スマホ",
+  "tui.qrTitle": "読み取ると同じネットワークのスマートフォンで {url} を開けます",
+  "tui.qrNotExposed": "このポートにはこのコンピューターからしか接続できません。開発サーバーをネットワークで待ち受けるように起動してください (例: vite --host)。",
+  "tui.qrNoNetwork": "このコンピューターにはスマートフォンから届くプライベートネットワークのアドレスがありません。"
 }

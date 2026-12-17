@@ -428,5 +428,12 @@
   "tui.oldHub": "这里运行的是 LocalHub {version}：重启后才能使用 {current}",
   "projects.renameHost": "更改 {project} 的地址",
   "projects.hostLabel": ".localhost 前面的名称",
-  "ports.named": "地址"
+  "ports.named": "地址",
+  "ports.phone": "在手机上打开",
+  "ports.phoneHint": "用手机相机扫描。手机必须在同一网络中。",
+  "ports.phoneNotExposed": "只有这台电脑能访问此端口。要在手机上打开，请让开发服务器监听网络（例如 vite --host）。",
+  "tui.hint.phone": "手机",
+  "tui.qrTitle": "扫描以在同一网络的手机上打开 {url}",
+  "tui.qrNotExposed": "只有这台电脑能访问此端口。请让开发服务器监听网络（例如 vite --host）。",
+  "tui.qrNoNetwork": "这台电脑没有手机可以访问的私有网络地址。"
 }

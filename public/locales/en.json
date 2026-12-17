@@ -428,5 +428,12 @@
   "tui.oldHub": "LocalHub {version} is running here: restart it to use {current}",
   "projects.renameHost": "Change the address of {project}",
   "projects.hostLabel": "Name before .localhost",
-  "ports.named": "Address"
+  "ports.named": "Address",
+  "ports.phone": "Open on a Phone",
+  "ports.phoneHint": "Scan with the phone's camera. The phone must be on the same network.",
+  "ports.phoneNotExposed": "Only this computer can reach this port. To open it on a phone, start the dev server so it listens on the network (for example vite --host).",
+  "tui.hint.phone": "phone",
+  "tui.qrTitle": "Scan to open {url} on a phone on the same network",
+  "tui.qrNotExposed": "Only this computer can reach this port. Start the dev server so it listens on the network (for example vite --host).",
+  "tui.qrNoNetwork": "This computer has no private network address a phone could reach."
 }
