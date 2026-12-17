@@ -17,6 +17,7 @@ import * as config from './config.js';
 import { annotate } from './insights.js';
 import { healthCheck, scanNetwork, localNetworks } from './net.js';
 import { Runner } from './runner.js';
+import { assignHosts, validHost } from './names.js';
 
 const PUBLIC = path.join(import.meta.dirname, '..', 'public');
 const STATIC = {
@@ -99,6 +100,7 @@ function createServer({ port, version }) {
   const hosts = new Set([`127.0.0.1:${port}`, `localhost:${port}`]);
   const origins = new Set([...hosts].map((h) => `http://${h}`));
   const state = config.load();
+  if (assignHosts(state.projects)) config.save(state);
   const runner = new Runner();
   const clients = new Set();
   const activity = []; // recent events for the Overview page, oldest first
@@ -203,6 +205,7 @@ function createServer({ port, version }) {
     if (existing) return existing;
     const project = { id: crypto.randomUUID(), path: dir, name: projects.inspect(dir).name, lastPort: null };
     state.projects.push(project);
+    assignHosts(state.projects);
     save();
     record('project-add', { project: project.name });
     return project;
@@ -261,6 +264,16 @@ function createServer({ port, version }) {
       save();
       record('project-remove', { project: p.name || projects.inspect(p.path).name });
       return { ok: true };
+    },
+    // Renames a project's address (name.localhost).
+    'POST /api/projects/host': async (req) => {
+      const { id, host } = await readJson(req);
+      const p = getProject(id);
+      if (!validHost(host)) throw new HttpError(400, 'Use lowercase letters, digits and dashes (not "localhub")');
+      if (state.projects.some((x) => x !== p && x.host === host)) throw new HttpError(409, `${host}.localhost is already taken`);
+      p.host = host;
+      save();
+      return { project: projectView(p) };
     },
     'POST /api/projects/favorite': async (req) => {
       const { id, favorite } = await readJson(req);

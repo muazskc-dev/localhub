@@ -270,3 +270,34 @@ test('samePath follows links, so a project reached through a symlink is not adde
   assert.ok(projects.samePath(target, path.join(target, '.')));
   assert.ok(!projects.samePath(target, dir));
 });
+
+test('names: slugify, unique hosts, routing', async () => {
+  const { slugify, assignHosts, routeTable } = await import('../src/names.js');
+  assert.equal(slugify('@acme/Web App'), 'web-app');
+  assert.equal(slugify('---'), 'app');
+  assert.equal(slugify('x'.repeat(80)).length, 63);
+
+  const list = [
+    { id: '1', name: 'web', path: path.join('a', 'web') },
+    { id: '2', name: 'web', path: path.join('b', 'web') },
+    { id: '3', name: 'web', path: path.join('b', 'web') },
+    { id: '4', name: 'shop', path: 'shop', host: 'store' },
+    { id: '5', name: 'LocalHub', path: path.join('x', 'lh') },
+  ];
+  assert.equal(assignHosts(list), true);
+  assert.deepEqual(list.map((p) => p.host), ['web', 'web-b', 'web-2', 'store', 'localhub-x']);
+  assert.equal(assignHosts(list), false, 'stable once assigned');
+
+  const ports = [
+    { port: 5173, source: 'localhub', run: { projectId: '1' }, project: null, addresses: ['::1'] },
+    { port: 3000, source: 'external', run: null, project: { id: '2' }, addresses: ['0.0.0.0'] },
+    { port: 3001, source: 'external', run: null, project: { id: '2' }, addresses: ['127.0.0.1'] },
+    { port: 5432, source: 'service', run: null, project: { id: '4' }, addresses: ['127.0.0.1'] },
+  ];
+  list[1].lastPort = 3001;
+  const table = routeTable(ports, list);
+  assert.deepEqual(table.get('web'), { projectId: '1', name: 'web', port: 5173, address: '::1' });
+  assert.equal(table.get('web-b').port, 3001, 'the port used last wins');
+  assert.equal(table.get('web-b').address, '127.0.0.1');
+  assert.equal(table.get('store').port, null, 'services are not dev servers');
+});

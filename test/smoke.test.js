@@ -407,3 +407,13 @@ test('CLI: run frees a port the script reports as taken and tries again', async 
   assert.match(forced.stdout, /listening/);
   assert.ok(await waitUntil(() => !isAlive(holder.pid)), 'the old owner was stopped');
 });
+
+test('projects get a .localhost name that can be changed', async () => {
+  const { projects: list } = await getJson('/api/projects');
+  const app = list.find((p) => p.path === APP_DIR);
+  assert.equal(app.host, 'fixture-app');
+  assert.equal((await json(post('/api/projects/host', { id: app.id, host: 'localhub' }))).status, 400);
+  assert.equal((await json(post('/api/projects/host', { id: app.id, host: 'Bad Name' }))).status, 400);
+  assert.equal((await json(post('/api/projects/host', { id: app.id, host: 'fx' }))).project.host, 'fx');
+  assert.equal((await json(post('/api/projects/host', { id: app.id, host: 'fixture-app' }))).status, 200);
+});
