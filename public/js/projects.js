@@ -121,14 +121,18 @@ function projectCard(p) {
   const ports = projectPorts(p.id);
   const installRun = runs.get('install');
 
-  const scripts = Object.entries(p.scripts).map(([name, cmd]) => {
+  // Hidden scripts are left out; the default script comes first.
+  const scripts = Object.entries(p.scripts)
+    .filter(([name]) => !p.hiddenScripts?.includes(name))
+    .sort((x, y) => (y[0] === p.defaultScript) - (x[0] === p.defaultScript))
+    .map(([name, cmd]) => {
     const r = runs.get(name);
     const on = r?.status === 'running';
     const exit = r && !on ? (r.stopped ? [t('status.stopped')] : r.exitCode === 0 ? [t('status.exited')] : [t('status.exitedCode', { code: String(r.exitCode ?? '?') }), 'red']) : null;
     return el('li', { class: 'script' },
       el('code', { text: name, title: name }),
       el('span', { class: 'script-cmd', text: cmd, title: cmd }),
-      el('span', {}, on ? badge(t('status.running'), 'green') : exit && badge(exit[0], exit[1])),
+      el('span', {}, name === p.defaultScript && badge(t('ps.defaultBadge'), 'blue'), name === p.defaultScript && ' ', on ? badge(t('status.running'), 'green') : exit && badge(exit[0], exit[1])),
       el('span', { class: 'script-actions' },
         r && iconButton('terminal', t('action.outputOf', { script: name, project: p.name }), () => openLog(p.id, name)),
         on && iconButton('restart', t('action.restartScript', { script: name, project: p.name }), () => restartScript(p, name)),
@@ -152,6 +156,7 @@ function projectCard(p) {
           mainPort(p) && iconButton('phone', t('ports.phoneOf', { name: p.name }), () => openOnPhone(mainPort(p))))),
       el('div', { class: 'row nowrap' },
         installRun && iconButton('terminal', t('projects.installOutput'), () => openLog(p.id, 'install')),
+        iconButton('gear', t('ps.title', { project: p.name }), () => openProjectSettings(p)),
         iconButton('folderOpen', t('projects.openFolder'), () => openFolder(p)),
         iconButton('trash', t('projects.remove', { project: p.name }), () => removeProject(p), { tone: 'danger' }))),
     p.needsInstall && el('div', { class: 'note' },
@@ -171,7 +176,7 @@ function projectTable(list) {
       ['projects.col.name', 'projects.col.status', 'projects.col.ports', 'projects.col.pm', 'projects.col.path'].map((k) => el('th', { scope: 'col', text: t(k) })),
       el('th', {}, el('span', { class: 'sr-only', text: t('common.actions') })))),
     el('tbody', {}, list.map((p) => {
-      const main = MAIN_SCRIPTS.find((s) => p.scripts[s]) || Object.keys(p.scripts)[0];
+      const main = (p.defaultScript && p.scripts[p.defaultScript] ? p.defaultScript : null) ?? MAIN_SCRIPTS.find((s) => p.scripts[s]) ?? Object.keys(p.scripts)[0];
       const r = main && p.runs.find((x) => x.script === main);
       const on = r?.status === 'running';
       return el('tr', {},
@@ -249,6 +254,82 @@ async function toggleFavorite(p) {
 export function mainPort(project) {
   const own = (state.ports || []).filter((x) => (x.run?.projectId ?? x.project?.id) === project.id && ['localhub', 'external', 'orphan'].includes(x.source));
   return own.find((x) => x.port === project.lastPort) ?? own.sort((a, b) => a.port - b.port)[0] ?? null;
+}
+
+// ---------- project settings ----------
+
+const field = (label, control, hint) => el('label', { class: 'form-field' }, el('span', { class: 'form-label', text: label }), control, hint && el('span', { class: 'form-hint', text: hint }));
+const checkbox = (label, checked, hint) => {
+  const input = el('input', { type: 'checkbox', checked });
+  return { input, node: el('label', { class: 'form-check' }, input, el('span', {}, el('span', { text: label }), hint && el('span', { class: 'form-hint', text: hint }))) };
+};
+const select = (value, options) => el('select', {}, options.map(([v, text]) => el('option', { value: v, selected: v === (value ?? ''), text })));
+
+// Every setting of a project in one dialog; saved together.
+export async function openProjectSettings(p) {
+  const names = Object.keys(p.scripts);
+  const defaultScript = select(p.defaultScript, [['', t('ps.auto')], ...names.map((n) => [n, n])]);
+  const pm = select(p.pmOverride, [['', t('ps.pmDetected', { pm: p.pmDetected || 'npm' })], ...['npm', 'pnpm', 'yarn', 'bun'].map((x) => [x, x])]);
+  const rows = names.map((n) => ({
+    name: n,
+    args: el('input', { value: p.args?.[n] || '', placeholder: '--host', spellcheck: 'false', 'aria-label': t('ps.argsOf', { script: n }) }),
+    shown: el('input', { type: 'checkbox', checked: !p.hiddenScripts?.includes(n), 'aria-label': t('ps.showOf', { script: n }) }),
+  }));
+  const port = el('input', { type: 'number', min: 1, max: 65535, value: p.port ?? '', placeholder: p.lastPort ? String(p.lastPort) : '' });
+  const expose = checkbox(t('ps.expose'), !!p.expose, t('ps.exposeHint'));
+  const nodeEnv = select(p.nodeEnv, [['', t('ps.unset')], ['development', 'development'], ['production', 'production'], ['test', 'test']]);
+  const listId = `env-files-${p.id}`;
+  const envFile = el('input', { value: p.envFile || '', placeholder: p.envFiles?.[0] || '.env.local', list: listId, spellcheck: 'false' });
+  const autoStart = checkbox(t('ps.autoStart'), !!p.autoStart);
+  const restart = checkbox(t('ps.restartOnCrash'), !!p.restartOnCrash, t('ps.restartHint'));
+  const openReady = checkbox(t('ps.openOnReady'), !!p.openOnReady);
+  const notify = checkbox(t('ps.notify'), p.notify !== false);
+  const displayName = el('input', { value: p.displayName || '', placeholder: p.packageName || p.name, maxlength: 80 });
+
+  const content = el('div', { class: 'settings-form' },
+    el('h4', { text: t('ps.run') }),
+    field(t('ps.defaultScript'), defaultScript, t('ps.defaultHint')),
+    field(t('ps.pm'), pm),
+    names.length > 0 && el('div', { class: 'form-field' }, el('span', { class: 'form-label', text: t('ps.scripts') }),
+      el('table', { class: 'script-settings' },
+        el('thead', {}, el('tr', {}, el('th', { text: t('ps.script') }), el('th', { text: t('ps.args') }), el('th', { text: t('ps.show') }))),
+        el('tbody', {}, rows.map((r) => el('tr', {}, el('td', {}, el('code', { text: r.name })), el('td', {}, r.args), el('td', {}, r.shown))))),
+      el('span', { class: 'form-hint', text: t('ps.argsHint') })),
+    el('h4', { text: t('ps.env') }),
+    field(t('ps.port'), port, t('ps.portHint')),
+    expose.node,
+    field('NODE_ENV', nodeEnv),
+    field(t('ps.envFile'), envFile, t('ps.envFileHint')),
+    el('datalist', { id: listId }, (p.envFiles || []).map((f) => el('option', { value: f }))),
+    el('h4', { text: t('ps.behavior') }),
+    autoStart.node, restart.node, openReady.node, notify.node,
+    el('h4', { text: t('ps.display') }),
+    field(t('ps.displayName'), displayName));
+
+  if (!(await openDialog({ title: t('ps.title', { project: p.name }), content, ok: t('action.save') }))) return;
+  const settings = {
+    id: p.id,
+    defaultScript: defaultScript.value || null,
+    pm: pm.value || null,
+    args: Object.fromEntries(rows.map((r) => [r.name, r.args.value.trim()])),
+    hiddenScripts: rows.filter((r) => !r.shown.checked).map((r) => r.name),
+    port: port.value ? Number(port.value) : null,
+    expose: expose.input.checked,
+    nodeEnv: nodeEnv.value || null,
+    envFile: envFile.value.trim() || null,
+    autoStart: autoStart.input.checked,
+    restartOnCrash: restart.input.checked,
+    openOnReady: openReady.input.checked,
+    notify: notify.input.checked,
+    displayName: displayName.value.trim() || null,
+  };
+  try {
+    await api('POST', '/api/projects/settings', settings);
+    toast(t('ps.saved', { project: settings.displayName || p.packageName || p.name }));
+  } catch (err) {
+    toast(err.message, 'error');
+  }
+  loadProjects();
 }
 
 async function renameHost(p) {

@@ -66,7 +66,7 @@ export function el(tag, props = {}, ...children) {
     if (k === 'class') node.className = v;
     else if (k === 'text') node.textContent = v;
     else if (k === 'on') for (const [ev, fn] of Object.entries(v)) node.addEventListener(ev, fn);
-    else if (k === 'spellcheck') node.setAttribute(k, v);
+    else if (k === 'spellcheck' || k === 'list') node.setAttribute(k, v); // read-only as properties
     else if (k in node && !k.includes('-')) node[k] = v;
     else node.setAttribute(k, v === true ? '' : v);
   }

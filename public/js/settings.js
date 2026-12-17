@@ -1,12 +1,42 @@
 /* global LANGS, i18n, detectLang, loadLang, t, fmtNum, fmtBytes, fmtDuration, fmtRelative, fmtTime */
-import { $, copyText, el, icon, iconButton, keepFocus, pageHead, prefs, segmented, setPref, state } from './core.js';
+import { $, api, copyText, el, icon, iconButton, keepFocus, pageHead, prefs, segmented, setPref, state, toast } from './core.js';
 import { check } from './ports.js';
 import { applyCollapsed, currentTheme, renderNav, schedulePoll, setLang, setTheme } from '../app.js';
 
 // ---------- settings ----------
 
+// Settings LocalHub keeps itself (config.json), as opposed to this browser's preferences.
+async function saveHub(patch) {
+  try {
+    const r = await api('POST', '/api/settings', patch);
+    state.hubSettings = r.settings;
+    toast(r.autostart?.temporary ? t('settings.npxWarning') : t('settings.saved'), r.autostart?.temporary ? 'error' : undefined);
+  } catch (err) {
+    toast(err.message, 'error');
+  }
+  renderSettings();
+}
+
+function hubCard(setting, card) {
+  const h = state.hubSettings;
+  if (!h) return null;
+  const box = (key, label, onChange) => el('label', { class: 'check' }, el('input', { type: 'checkbox', checked: !!h[key], on: { change: (e) => saveHub({ [key]: e.target.checked }) } }), el('span', { class: 'sr-only', text: label }), onChange);
+  const number = (key, label, min, max) => el('input', { type: 'number', min, max, value: h[key], class: 'narrow', 'aria-label': label, on: { change: (e) => saveHub({ [key]: Number(e.target.value) }) } });
+  const scanPorts = el('input', { value: h.scanPorts.join(', '), spellcheck: 'false', 'aria-label': t('settings.scanPorts'), on: { change: (e) => saveHub({ scanPorts: e.target.value.split(/[\s,]+/).filter(Boolean).map(Number) }) } });
+  return card('settings.localhub',
+    setting('settings.startAtLogin', 'settings.startAtLoginHint', box('startAtLogin', t('settings.startAtLogin'))),
+    setting('settings.gatewayPorts', 'settings.gatewayHint', box('gatewayPorts', t('settings.gatewayPorts'))),
+    setting('settings.staleHours', 'settings.staleHint', number('staleHours', t('settings.staleHours'), 1, 720)),
+    setting('settings.logLines', 'settings.logLinesHint', number('logLines', t('settings.logLines'), 100, 20000)),
+    setting('settings.scanPorts', 'settings.scanPortsHint', scanPorts));
+}
+
 export function renderSettings() {
   const page = $('page-settings');
+  if (state.hubSettings === undefined) {
+    state.hubSettings = null;
+    api('GET', '/api/settings').then((r) => { state.hubSettings = r.settings; renderSettings(); }).catch(() => {});
+  }
   const s = state.system;
   const setting = (titleKey, descKey, control) => el('div', { class: 'setting' },
     el('div', { class: 'setting-text' }, el('div', { class: 'section-title', text: t(titleKey) }), descKey && el('p', { text: t(descKey) })), control);
@@ -22,7 +52,7 @@ export function renderSettings() {
     ['settings.host', s.hostname], ['settings.pid', String(s.pid)],
   ] : [];
 
-  page.dataset.lang = `${i18n.lang}|${state.system ? 1 : 0}`;
+  page.dataset.lang = `${i18n.lang}|${state.system ? 1 : 0}|${state.hubSettings ? 1 : 0}`;
   keepFocus(page, () => page.replaceChildren(
     pageHead(t('settings.title'), t('settings.lede')),
     el('div', { class: 'settings' },
@@ -41,6 +71,7 @@ export function renderSettings() {
       setting('settings.notify', 'settings.notifyHint', toggle('notify', t('settings.notify'), () => {
         if (prefs.notify && 'Notification' in window && Notification.permission === 'default') Notification.requestPermission();
       }))),
+      hubCard(setting, card),
       card('settings.shortcuts', el('dl', { class: 'shortcuts' },
         [['Ctrl', 'K'], ['/'], ['R'], ['1', '–', '5'], ['['], ['Esc']].map((keys, i) => [
           el('dt', {}, keys.map((k) => (k === '–' ? el('span', { text: k }) : el('kbd', { text: k })))),

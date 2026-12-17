@@ -380,3 +380,10 @@ test('start at sign-in writes the right entry for each system, in a temp home', 
     fs.rmSync(home, { recursive: true, force: true });
   }
 });
+
+test('every panel module parses (a syntax error would blank the whole panel)', async () => {
+  const { execFileSync } = await import('node:child_process');
+  const pub = path.join(import.meta.dirname, '..', 'public');
+  const files = ['app.js', 'i18n.js', 'theme.js', ...fs.readdirSync(path.join(pub, 'js')).map((f) => `js/${f}`)];
+  for (const f of files) execFileSync(process.execPath, ['--check', path.join(pub, f)], { stdio: 'pipe' });
+});

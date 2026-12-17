@@ -101,6 +101,7 @@ function annotate(ports, { procs, runs, projects, labels, containers = [], portS
       url: null, // the project's name.localhost address, filled in by the server
       note: portSettings[p.port]?.note ?? null,
       pinned: !!portSettings[p.port]?.pinned,
+      healthPath: portSettings[p.port]?.healthPath ?? null,
       userProtected: !!portSettings[p.port]?.protect, // protected by the user in LocalHub's port settings
       container: container ? { id: container.id, name: container.name, image: container.image } : null,
     };

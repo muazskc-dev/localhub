@@ -240,7 +240,7 @@ h3 { margin: 0; font-size: 1rem; line-height: 24px; font-weight: 600; letter-spa
 .icon-btn[aria-pressed="true"] { color: var(--amber-900); }
 .icon-btn[data-tone="danger"]:hover { color: var(--red-900); }
 
-input[type="text"], input[type="search"], input:not([type]), select {
+input[type="text"], input[type="search"], input[type="number"], input:not([type]), select, textarea {
   width: 100%; min-height: var(--control);
   border: 1px solid var(--border); border-radius: var(--radius-small);
   background: var(--bg-100); color: var(--text);
@@ -359,6 +359,21 @@ input[type="checkbox"] { width: 16px; height: 16px; margin: 0; accent-color: var
 .phone .qr { display: block; margin: var(--s2) 0; border-radius: 6px; image-rendering: pixelated; }
 .failures { margin-bottom: var(--s4); }
 .failure-summary { color: var(--red-900, inherit); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: 2px; }
+.settings-form { display: grid; gap: var(--s3); max-height: min(70vh, 640px); overflow: auto; padding-right: var(--s1); }
+.drawer-section.settings-form { max-height: none; overflow: visible; }
+.settings-form h4 { margin: var(--s2) 0 0; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--gray-900, inherit); }
+.form-field { display: grid; gap: 4px; }
+.form-label { font-size: 0.8125rem; font-weight: 500; }
+.form-hint { display: block; font-size: 0.75rem; color: var(--gray-900, inherit); opacity: 0.8; }
+.form-check { display: flex; align-items: flex-start; gap: var(--s2); cursor: pointer; }
+.form-check input { margin-top: 3px; }
+.settings-form input:not([type=checkbox]), .settings-form select, .settings-form textarea { width: 100%; }
+input.narrow { width: 7rem; }
+.script-settings { width: 100%; border-collapse: collapse; font-size: 0.8125rem; }
+.script-settings th { text-align: left; font-weight: 500; padding: 2px 4px; }
+.script-settings td { padding: 2px 4px; vertical-align: middle; }
+.script-settings td:last-child, .script-settings th:last-child { width: 1%; text-align: center; }
+#dialog:has(.settings-form) { width: min(640px, 94vw); }
 .suggest { margin-bottom: var(--s4); }
 .suggest h3 { margin: 0 0 var(--s1); }
 .scan-list { list-style: none; margin: var(--s3) 0 0; padding: 0; max-height: 320px; overflow: auto; }

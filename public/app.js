@@ -182,7 +182,7 @@ export function render() {
   renderChrome();
   if (state.page === 'settings') {
     // Settings holds open selects; rebuild it only when its text or data is out of date.
-    if ($('page-settings').dataset.lang !== `${i18n.lang}|${state.system ? 1 : 0}`) renderSettings();
+    if ($('page-settings').dataset.lang !== `${i18n.lang}|${state.system ? 1 : 0}|${state.hubSettings ? 1 : 0}`) renderSettings();
   } else ({ overview: renderOverview, projects: renderProjects, ports: renderPorts, network: renderNetwork })[state.page]();
   if (state.dock.tabs.length) renderDockTabsOnly();
 }
@@ -259,8 +259,8 @@ function connectEvents() {
     const f = JSON.parse(e.data);
     state.failures.unshift(f);
     state.failures.length = Math.min(state.failures.length, 20);
-    toast(t('failures.toast', { script: f.script, project: f.project }), 'error');
-    if (prefs.notify && document.hidden && 'Notification' in window && Notification.permission === 'granted') {
+    if (f.notify !== false) toast(t('failures.toast', { script: f.script, project: f.project }), 'error');
+    if (f.notify !== false && prefs.notify && document.hidden && 'Notification' in window && Notification.permission === 'granted') {
       new Notification(t('failures.toast', { script: f.script, project: f.project }), { body: f.summary || '', tag: `failure-${f.projectId}-${f.script}` });
     }
     if (state.page === 'overview') renderOverview();

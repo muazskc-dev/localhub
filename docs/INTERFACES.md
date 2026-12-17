@@ -56,6 +56,7 @@ One entry per listening TCP port and process in `lochub ports --json`.
 | `label` | string \| null | Label set for this port in LocalHub |
 | `note` | string \| null | Note set for this port in LocalHub |
 | `pinned` | boolean | Pinned to the top in LocalHub |
+| `healthPath` | string \| null | Path the HTTP check requests instead of `/` |
 | `userProtected` | boolean | Protected in LocalHub's port settings: bulk stops, conflict fixes and agents leave it running |
 | `run` | object \| null | `{ projectId, script }` when a LocalHub script owns the port |
 | `project` | object \| null | `{ id, name, path }`; `id` is null for a project that is not registered |

@@ -30,6 +30,7 @@ function visiblePorts() {
     .filter(PORT_FILTERS[state.portFilter])
     .filter((p) => matches(q, p.port, p.pid, p.name, p.cmd, p.project?.name, p.label, t(`source.${p.source}`)))
     .sort((a, b) => {
+      if (a.pinned !== b.pinned) return a.pinned ? -1 : 1; // pinned ports stay on top
       const x = SORTS[key](a);
       const y = SORTS[key](b);
       return (x < y ? -1 : x > y ? 1 : a.port - b.port) * dir;
@@ -113,7 +114,7 @@ function portRow(p) {
   })),
   el('td', { class: 'port' }, el('button', { type: 'button', class: 'sort', text: String(p.port), 'aria-label': t('ports.details', { port: String(p.port) }), on: { click: () => openDrawer(key) } })),
   el('td', { title: p.cmd || '' }, el('span', { text: p.name || t('common.unknownProcess') }), ' ', el('span', { class: 'pid', text: p.pid ?? '' })),
-  el('td', {}, badge(t(`source.${p.source}`), SOURCE_TONE[p.source]), exposedBadge(p)),
+  el('td', {}, badge(t(`source.${p.source}`), SOURCE_TONE[p.source]), exposedBadge(p), p.userProtected && [' ', badge(t('ports.userProtected'), 'blue')], p.pinned && [' ', badge(t('portSettings.pinnedBadge'))]),
   el('td', { title: p.project?.path || '' }, p.url ? el('a', { href: p.url, target: '_blank', rel: 'noreferrer', text: project }) : project || '—'),
   el('td', { class: 'num' }, fmtDuration(p.uptime), p.stale && el('span', {}, ' ', badge(t('status.stale'), 'amber'))),
   el('td', { class: 'num', text: fmtBytes(p.memory) }),
@@ -176,6 +177,37 @@ async function labelPort(p) {
   loadPorts();
 }
 
+// Label, note, health path, pin and protection of one port; saved with one button.
+function portSettingsSection(p) {
+  if (isSystem(p)) return null;
+  const label = el('input', { value: p.label || '', maxlength: 80 });
+  const note = el('textarea', { rows: 2, maxlength: 500, text: p.note || '' });
+  const healthPath = el('input', { value: p.healthPath || '', placeholder: '/', spellcheck: 'false' });
+  const pinned = el('input', { type: 'checkbox', checked: p.pinned });
+  const protect = el('input', { type: 'checkbox', checked: p.userProtected });
+  const row = (text, control) => el('label', { class: 'form-field' }, el('span', { class: 'form-label', text }), control);
+  return el('div', { class: 'drawer-section settings-form' },
+    el('h3', { text: t('portSettings.title') }),
+    row(t('ports.label'), label),
+    row(t('portSettings.note'), note),
+    row(t('portSettings.healthPath'), healthPath),
+    el('label', { class: 'form-check' }, pinned, el('span', { text: t('portSettings.pinned') })),
+    el('label', { class: 'form-check' }, protect, el('span', {}, el('span', { text: t('portSettings.protect') }), el('span', { class: 'form-hint', text: t('portSettings.protectHint') }))),
+    button(t('action.save'), async () => {
+      try {
+        await api('POST', '/api/ports/settings', {
+          port: p.port, label: label.value, note: note.value.trim() || null, healthPath: healthPath.value.trim() || null,
+          pinned: pinned.checked, protect: protect.checked,
+        });
+        state.health.delete(p.port);
+        toast(t('portSettings.saved', { port: String(p.port) }));
+      } catch (err) {
+        toast(err.message, 'error');
+      }
+      loadPorts();
+    }, { variant: 'primary' }));
+}
+
 // Dev servers can be opened on a phone: a project's server, or one whose terminal is gone.
 // Other apps that happen to listen (Spotify, sync clients) get no button.
 export const canPhone = (p) => !isSystem(p) && !p.container && !!(p.run || p.project || p.source === 'orphan');
@@ -209,14 +241,17 @@ function phoneSection(p) {
 }
 
 export async function killPort(p) {
-  const ok = await confirmStop({
-    title: t('dialog.killTitle', { port: String(p.port) }),
-    text: t('dialog.killText', { name: p.name || t('common.unknownProcess'), pid: String(p.pid) }),
-    ok: t('dialog.killOk'),
-  });
+  // A port the user protected always asks, even with confirmations turned off.
+  const ok = p.userProtected
+    ? await openDialog({ variant: 'error', title: t('dialog.protectedTitle', { port: String(p.port) }), text: t('dialog.protectedText', { name: p.name || t('common.unknownProcess'), pid: String(p.pid) }), ok: t('dialog.killOk') })
+    : await confirmStop({
+      title: t('dialog.killTitle', { port: String(p.port) }),
+      text: t('dialog.killText', { name: p.name || t('common.unknownProcess'), pid: String(p.pid) }),
+      ok: t('dialog.killOk'),
+    });
   if (!ok) return;
   try {
-    const r = await api('POST', '/api/kill', { port: p.port, pid: p.pid });
+    const r = await api('POST', '/api/kill', { port: p.port, pid: p.pid, override: !!p.userProtected });
     toast(t('toast.killed', { pid: String(p.pid), count: r.tree.length - 1 }));
   } catch (err) {
     toast(t('toast.killFailed', { pid: String(p.pid), error: err.message }), 'error');
@@ -227,7 +262,9 @@ export async function killPort(p) {
 
 // Stops several port owners, one process tree at a time (a tree can own several ports).
 export async function killMany(list, kind) {
-  const targets = list.filter((p) => !p.protected).filter((p, i, a) => a.findIndex((x) => x.pid === p.pid) === i);
+  const skipped = list.filter((p) => p.userProtected).length;
+  if (skipped) toast(t('toast.skippedProtected', { count: skipped }));
+  const targets = list.filter((p) => !p.protected && !p.userProtected).filter((p, i, a) => a.findIndex((x) => x.pid === p.pid) === i);
   if (!targets.length) return;
   const ok = await confirmStop({
     title: t(`dialog.killMany.${kind}`, { count: targets.length }),
@@ -290,6 +327,7 @@ function renderDrawer() {
       p.protected && !p.container && el('p', { class: 'small muted', text: t('ports.protectedReason', { reason: p.protected }) }),
       p.exposed && !isSystem(p) && el('p', { class: 'small', text: t('ports.exposedHint', { addresses: p.addresses.join(', ') }) })),
     phoneSection(p),
+    portSettingsSection(p),
     el('div', { class: 'drawer-section' }, kv([
       [t('ports.col.process'), p.name || t('common.unknownProcess')],
       [t('ports.pid'), el('span', { class: 'mono', text: String(p.pid ?? '—') })],

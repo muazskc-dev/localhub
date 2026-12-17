@@ -233,7 +233,7 @@ function createServer({ port, version, gateway: publicPorts = false, autoStart =
     const info = projects.inspect(p.path);
     return {
       ...p, ...info, id: p.id, path: p.path, name: p.displayName || info.name, packageName: info.name,
-      pm: p.pm || info.pm, pmOverride: p.pm ?? null, envFiles: envFiles(p.path), url: addressOf(p.host), runs: runner.forProject(p.id),
+      pm: p.pm || info.pm, pmOverride: p.pm ?? null, pmDetected: info.pm, envFiles: envFiles(p.path), url: addressOf(p.host), runs: runner.forProject(p.id),
     };
   }
 
