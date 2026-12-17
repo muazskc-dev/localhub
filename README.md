@@ -35,6 +35,31 @@ run `lochub.cmd` instead, or allow local scripts once with
 
 ## Usage
 
+### `lochub run`
+
+In a project folder, `lochub run` works like `npm run dev`, but through LocalHub:
+
+```sh
+cd my-app
+lochub run          # runs dev (or start, serve, preview)
+lochub run build    # or any script from package.json
+```
+
+- The project is added to LocalHub the first time, so the script also shows up in the panel and
+  the terminal UI.
+- If the port is taken (by a dev server whose terminal you closed, say), LocalHub names the
+  process and asks once whether to stop it: before starting when it knows the project's port,
+  or after the script fails with a "port in use" error, and then starts it again. `--force`
+  stops it without asking.
+- Output goes to your terminal, Ctrl+C stops the script, and the exit code is the script's.
+
+### Projects find you
+
+LocalHub suggests projects it finds by itself: dev servers already running from a terminal,
+and projects in the usual code folders (your home folder, `~/dev`, `~/code`, `~/projects`,
+Desktop, Documents, Downloads and a few more, two levels deep). The Projects page lists them
+with one button to add them; in the terminal UI, `A` adds them.
+
 ### Terminal UI
 
 `lochub` in a terminal opens a keyboard-driven dashboard with four tabs:
@@ -93,6 +118,7 @@ sidebar, `Esc` close.
 ```sh
 lochub [--port <n>] [--lang <code>]  # terminal UI and web panel (default port 7709)
 lochub --web [--no-open]             # web panel only
+lochub run [<script>] [--force]      # run a script of the project in this folder
 lochub ports [--json]                # list listening TCP ports and their processes
 lochub kill <port> [--yes]           # stop the process tree (or container) on <port>
 lochub scan [<cidr>] [--ports a,b]   # find open dev ports on your local network

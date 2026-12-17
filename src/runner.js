@@ -41,7 +41,7 @@ class Runner extends EventEmitter {
     });
     const run = {
       key, id: ++this.seq, projectId: project.id, script, pid: child.pid, status: 'running',
-      startedAt: Date.now(), exitCode: null, lines: [], logPort: null, child,
+      startedAt: Date.now(), exitCode: null, lines: [], lineCount: 0, logPort: null, child,
     };
     this.runs.set(key, run);
     this.log(run, 'system', `$ ${pm} ${args.join(' ')}`);
@@ -63,7 +63,8 @@ class Runner extends EventEmitter {
   }
 
   log(run, stream, text) {
-    const line = { run: run.id, key: run.key, stream, text: text.slice(0, MAX_LINE), t: Date.now() };
+    // n numbers the run's lines, so a client can join the saved lines and the live stream without gaps or repeats.
+    const line = { run: run.id, key: run.key, n: ++run.lineCount, stream, text: text.slice(0, MAX_LINE), t: Date.now() };
     run.lines.push(line);
     if (run.lines.length > MAX_LINES) run.lines.shift();
     if (!run.logPort) {

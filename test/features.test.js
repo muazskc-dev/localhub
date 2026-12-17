@@ -222,3 +222,39 @@ test('docs/INTERFACES.md matches the real port objects and MCP tools', async () 
     for (const arg of Object.keys(t.inputSchema.properties)) assert.ok(documented[t.name].includes(arg), `${t.name}: ${arg} is documented`);
   }
 });
+
+test('discover finds projects in the usual code folders and skips app data', (t) => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'localhub-home-'));
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  const make = (...parts) => {
+    const dir = path.join(home, ...parts);
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify({ name: parts.at(-1) }));
+    return dir;
+  };
+  const inHome = make('site');
+  const inCode = make('code', 'api');
+  const deep = make('Downloads', 'work', 'shop');
+  const known = make('dev', 'known');
+  make('AppData', 'Roaming', 'tool');
+  make('code', 'node_modules', 'lib');
+  const names = projects.discover({ home, exclude: [known] }).map((f) => f.path).sort();
+  assert.deepEqual(names, [inHome, inCode, deep].sort());
+});
+
+test('lochub run: picks the main script and reads "port in use" errors', async () => {
+  const { pickScript, portInUse } = await import('../src/run.js');
+  assert.equal(pickScript({ build: 'x', start: 'y', dev: 'z' }), 'dev');
+  assert.equal(pickScript({ build: 'x', preview: 'y' }), 'preview');
+  assert.equal(pickScript({ build: 'x' }, 'build'), 'build');
+  assert.equal(pickScript({}, 'install'), 'install');
+  assert.throws(() => pickScript({ build: 'x' }), /name one.*build/);
+  assert.throws(() => pickScript({ build: 'x' }, 'dev'), /no "dev" script/);
+
+  assert.equal(portInUse('Error: listen EADDRINUSE: address already in use :::3000'), 3000);
+  assert.equal(portInUse('\x1b[31mError: listen EADDRINUSE: address already in use 127.0.0.1:5173\x1b[39m'), 5173);
+  assert.equal(portInUse('error: Port 5173 is already in use'), 5173);
+  assert.equal(portInUse('Address already in use - bind(2) for "127.0.0.1" port 3000 (Errno::EADDRINUSE)'), 3000);
+  assert.equal(portInUse("  code: 'EADDRINUSE',"), null);
+  assert.equal(portInUse('ready on http://localhost:3000/'), null);
+});

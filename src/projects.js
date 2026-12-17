@@ -73,6 +73,9 @@ function inspect(dir) {
   };
 }
 
+// Never projects, and large: app data, caches, installed packages.
+const SKIP_DIRS = new Set(['node_modules', 'AppData', 'Application Data', 'Local Settings', 'Library', 'vendor', 'target', 'dist', 'build']);
+
 // Folders under `root` (root itself, children and grandchildren) that contain a package.json.
 function scanRoot(root, limit = 300) {
   const found = [];
@@ -90,7 +93,7 @@ function scanRoot(root, limit = 300) {
       return;
     }
     for (const e of entries) {
-      if (e.isDirectory() && !e.name.startsWith('.') && e.name !== 'node_modules') visit(path.join(dir, e.name), depth + 1);
+      if (e.isDirectory() && !e.name.startsWith('.') && !SKIP_DIRS.has(e.name)) visit(path.join(dir, e.name), depth + 1);
     }
   };
   visit(root, 0);
@@ -120,4 +123,28 @@ function findProjectRoot(file) {
   return result;
 }
 
-export { inspect, scanRoot, normalizePath, findProjectRoot, readPackage, SCRIPT_NAME };
+// Where people keep their code, relative to the home folder; each is searched two levels deep.
+// The home folder itself comes first, for projects kept right inside it.
+const CODE_DIRS = ['', 'dev', 'Dev', 'code', 'Code', 'projects', 'Projects', 'repos', 'src', 'workspace', 'work', 'Developer', 'Sites', 'git', 'GitHub',
+  'Desktop', 'Documents', 'Downloads', path.join('Documents', 'GitHub'), path.join('Documents', 'Projects'), path.join('source', 'repos')];
+
+// Same folder? Windows and macOS compare paths without case.
+const samePath = (a, b) => path.relative(a, b) === '' || (process.platform !== 'linux' && a.toLowerCase() === b.toLowerCase());
+
+// Projects in the usual code folders, for suggesting what to add. Skips `exclude` (paths).
+function discover({ exclude = [], home = os.homedir(), limit = 100 } = {}) {
+  const found = [];
+  const seen = [...exclude];
+  for (const dir of CODE_DIRS) {
+    const root = path.join(home, dir);
+    if (found.length >= limit || !fs.existsSync(root)) continue;
+    for (const p of scanRoot(root, limit)) {
+      if (found.length >= limit || seen.some((s) => samePath(s, p))) continue;
+      seen.push(p);
+      found.push({ path: p, name: inspect(p).name });
+    }
+  }
+  return found;
+}
+
+export { inspect, scanRoot, normalizePath, findProjectRoot, readPackage, discover, samePath, SCRIPT_NAME };

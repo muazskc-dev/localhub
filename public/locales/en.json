@@ -414,5 +414,15 @@
   "tui.addLabel": "add project folder",
   "tui.added": "Added {name}",
   "tui.noOutputFor": "{script} has no output yet",
-  "tui.removeConfirm": "Remove {name} from LocalHub? (the folder is not touched)"
+  "tui.removeConfirm": "Remove {name} from LocalHub? (the folder is not touched)",
+
+  "projects.suggestedTitle": { "one": "{count} Suggested Project", "other": "{count} Suggested Projects" },
+  "projects.suggestedText": "Found on this computer: dev servers that are already running and projects in your code folders.",
+  "projects.suggestedRunning": "Running on :{port}",
+  "projects.notNow": "Not Now",
+  "tui.suggested": { "one": "{count} suggested project found · A adds it", "other": "{count} suggested projects found · A adds them" },
+  "tui.suggestedRunning": "running :{port}",
+  "tui.help.suggest": "add the suggested projects (running dev servers, code folders)",
+  "tui.addSuggested": { "one": "Add {count} suggested project?", "other": "Add {count} suggested projects?" },
+  "tui.addedMany": { "one": "Added {count} project", "other": "Added {count} projects" }
 }

@@ -414,5 +414,15 @@
   "tui.addLabel": "proje klasörü ekle",
   "tui.added": "{name} eklendi",
   "tui.noOutputFor": "{script} için henüz çıktı yok",
-  "tui.removeConfirm": "{name} LocalHub’dan kaldırılsın mı? (klasöre dokunulmaz)"
+  "tui.removeConfirm": "{name} LocalHub’dan kaldırılsın mı? (klasöre dokunulmaz)",
+
+  "projects.suggestedTitle": { "other": "{count} Önerilen Proje" },
+  "projects.suggestedText": "Bu bilgisayarda bulundu: zaten çalışan geliştirme sunucuları ve kod klasörlerindeki projeler.",
+  "projects.suggestedRunning": ":{port} üzerinde çalışıyor",
+  "projects.notNow": "Şimdi Değil",
+  "tui.suggested": { "other": "{count} önerilen proje bulundu · eklemek için A" },
+  "tui.suggestedRunning": ":{port} çalışıyor",
+  "tui.help.suggest": "önerilen projeleri ekle (çalışan sunucular, kod klasörleri)",
+  "tui.addSuggested": { "other": "{count} önerilen proje eklensin mi?" },
+  "tui.addedMany": { "other": "{count} proje eklendi" }
 }

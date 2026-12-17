@@ -164,12 +164,19 @@ function portsView(s, W, H, t) {
 
 function projectsView(s, W, H, t) {
   if (!s.projects) return [paint('gray', ` ${spinner(t)} ${tr('tui.loadingProjects')}`)];
-  if (s.projects.length === 0) return ['', paint('gray', `  ${tr('tui.noProjects')}`)];
+  // Projects LocalHub found by itself (running dev servers, code folders); A adds them.
+  const found = s.suggestions || [];
+  const sug = found.length ? [` ${paint('yellow', '★')} ${tr('tui.suggested', { count: found.length })}`] : [];
+  if (s.projects.length === 0) {
+    if (!found.length) return ['', paint('gray', `  ${tr('tui.noProjects')}`)];
+    const nameW = Math.min(24, Math.max(8, W - 40));
+    return ['', ...sug, '', ...found.slice(0, H - 3).map((f) => `   ${paint('bold', fit(f.name, nameW))} ${paint('green', fit(f.port ? tr('tui.suggestedRunning', { port: f.port }) : '', 14))} ${paint('gray', fit(f.path, Math.max(8, W - nameW - 20)))}`)];
+  }
   const rows = projectRows(s);
   const scripts = rows.filter((r) => r.type === 'script');
   const selRow = scripts[Math.min(s.sel.projects, scripts.length - 1)];
-  const view = windowed(rows, rows.indexOf(selRow), H);
-  return view.items.map((r) => {
+  const view = windowed(rows, rows.indexOf(selRow), H - sug.length);
+  return [...sug, ...view.items.map((r) => {
     if (r.type === 'project') {
       const p = r.project;
       const warn = p.needsInstall ? paint('yellow', `  ⚠ ${p.needsInstall} (${tr('tui.installHint')})`) : '';
@@ -185,7 +192,7 @@ function projectsView(s, W, H, t) {
     const left = `${selected ? paint('yellow', '▌') : ' '}  ${statusDot(run, t)} ${paint(selected ? 'bold' : 'reset', fit(r.script, 16))} `;
     const rest = Math.max(0, W - width(left) - 18);
     return left + paint('gray', fit(cmd, rest)) + ' ' + paint(run?.status === 'running' ? 'green' : 'red', fit(state, 16, 'right'));
-  });
+  })];
 }
 
 function logsView(s, W, H, t) {
@@ -248,7 +255,7 @@ function networkView(s, W, H, t) {
   return out;
 }
 
-const HELP = [['1-4  Tab', 'tabs'], ['↑ ↓', 'move'], ['ports'], ['projects'], ['logs'], ['network'], ['L', 'lang'], ['w', 'web'], ['q', 'quit']];
+const HELP = [['1-4  Tab', 'tabs'], ['↑ ↓', 'move'], ['ports'], ['projects'], ['A', 'suggest'], ['logs'], ['network'], ['L', 'lang'], ['w', 'web'], ['q', 'quit']];
 
 function helpView(s, W) {
   const rows = HELP.map(([k, id = k]) => [k === id ? tr(`tui.tab.${k}`) : k, tr(`tui.help.${id}`)]);

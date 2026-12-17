@@ -47,7 +47,9 @@ export async function runTui({ port, version, lang }) {
     ports: async () => { s.ports = (await client.get('/api/ports')).ports; },
     projects: async () => { s.projects = (await client.get('/api/projects')).projects; },
     system: async () => { s.system = await client.get('/api/system'); },
+    suggestions: async () => { s.suggestions = (await client.get('/api/discover')).suggestions; },
   };
+  loaders.suggestions().catch(() => {});
   for (const [name, ms] of [['ports', 2000], ['projects', 3000], ['system', 2000]]) {
     (async () => {
       while (!stopped) {
@@ -229,9 +231,16 @@ export async function runTui({ port, version, lang }) {
             if (!v.trim()) return;
             const { projects } = await client.post('/api/projects', { path: v });
             toast(t('tui.added', { name: projects[0].name }), 'ok');
-            await loaders.projects();
+            await Promise.all([loaders.projects(), loaders.suggestions()]);
           },
         };
+      } else if (str === 'A' && s.suggestions?.length) {
+        const paths = s.suggestions.map((f) => f.path);
+        ask(t('tui.addSuggested', { count: paths.length }), async () => {
+          await client.post('/api/projects', { paths });
+          toast(t('tui.addedMany', { count: paths.length }), 'ok');
+          await Promise.all([loaders.projects(), loaders.suggestions()]);
+        });
       } else if (r && key.name === 'return') toggle(r.project, r.script, r.run);
       else if (r && str === 'r') {
         (async () => {

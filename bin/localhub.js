@@ -20,6 +20,8 @@ const HELP = `LocalHub ${version} - run and manage your local dev projects and p
 Usage (localhub works as an alias of lochub):
   lochub [--port <n>]               Open the terminal UI and the web panel (http://127.0.0.1:${DEFAULT_PORT})
   lochub --web [--no-open]          Start only the web panel (also used when not in a terminal)
+  lochub run [<script>] [--force]   Run a script of the project in this folder (default: dev, start,
+                                    serve or preview) through LocalHub; Ctrl+C stops it
   lochub ports [--json]             List listening TCP ports and their processes
   lochub kill <port> [--yes]        Stop the process tree listening on <port>
   lochub scan [<cidr>] [--ports a,b] Find open dev ports on your local network (private ranges only)
@@ -32,9 +34,10 @@ Options:
   --no-open      Do not open the browser (with --web)
   --json         Machine-readable output
   --ports        Comma-separated ports for scan (default: common dev ports)
+  --force        run: stop whatever holds the project's port without asking
   -y, --yes      Do not ask for confirmation
   -h, --help     Show this help
-  -v, --version`;
+  -v, --version  Show the version`;
 
 function fail(message) {
   console.error(`localhub: ${message}`);
@@ -187,6 +190,7 @@ async function main() {
         json: { type: 'boolean' },
         ports: { type: 'string' },
         yes: { type: 'boolean', short: 'y' },
+        force: { type: 'boolean' },
         help: { type: 'boolean', short: 'h' },
         version: { type: 'boolean', short: 'v' },
       },
@@ -203,6 +207,12 @@ async function main() {
     if (!Number.isInteger(port) || port < 1 || port > 65535) fail('--port must be 1-65535');
     const { runTui } = await import('../src/tui/index.js');
     return runTui({ port, version, lang: flags.lang });
+  }
+  if (command === 'run') {
+    const port = flags.port === undefined ? DEFAULT_PORT : Number(flags.port);
+    if (!Number.isInteger(port) || port < 1 || port > 65535) fail('--port must be 1-65535');
+    const { runCommand } = await import('../src/run.js');
+    process.exit(await runCommand({ script: arg, port, version, force: flags.force, yes: flags.yes }));
   }
   if (command === 'ports') return cmdPorts(flags);
   if (command === 'kill') return cmdKill(arg, flags);

@@ -414,5 +414,15 @@
   "tui.addLabel": "プロジェクトのフォルダーを追加",
   "tui.added": "{name} を追加しました",
   "tui.noOutputFor": "{script} にはまだ出力がありません",
-  "tui.removeConfirm": "{name} を LocalHub から削除しますか? (フォルダーには触れません)"
+  "tui.removeConfirm": "{name} を LocalHub から削除しますか? (フォルダーには触れません)",
+
+  "projects.suggestedTitle": { "other": "{count} 個のおすすめプロジェクト" },
+  "projects.suggestedText": "このコンピューターで見つかりました: すでに動いている開発サーバーと、コードフォルダー内のプロジェクト。",
+  "projects.suggestedRunning": ":{port} で実行中",
+  "projects.notNow": "今はしない",
+  "tui.suggested": { "other": "{count} 個のおすすめプロジェクト · A で追加" },
+  "tui.suggestedRunning": ":{port} で実行中",
+  "tui.help.suggest": "おすすめのプロジェクトを追加 (実行中の開発サーバー、コードフォルダー)",
+  "tui.addSuggested": { "other": "{count} 個のおすすめプロジェクトを追加しますか?" },
+  "tui.addedMany": { "other": "{count} 個のプロジェクトを追加しました" }
 }

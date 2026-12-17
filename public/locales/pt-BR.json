@@ -414,5 +414,15 @@
   "tui.addLabel": "adicionar pasta de projeto",
   "tui.added": "{name} adicionado",
   "tui.noOutputFor": "{script} ainda não tem saída",
-  "tui.removeConfirm": "Remover {name} do LocalHub? (a pasta não é alterada)"
+  "tui.removeConfirm": "Remover {name} do LocalHub? (a pasta não é alterada)",
+
+  "projects.suggestedTitle": { "one": "{count} projeto sugerido", "other": "{count} projetos sugeridos" },
+  "projects.suggestedText": "Encontrados neste computador: servidores de desenvolvimento já em execução e projetos nas suas pastas de código.",
+  "projects.suggestedRunning": "Em execução em :{port}",
+  "projects.notNow": "Agora não",
+  "tui.suggested": { "one": "{count} projeto sugerido · A adiciona", "other": "{count} projetos sugeridos · A adiciona" },
+  "tui.suggestedRunning": "em :{port}",
+  "tui.help.suggest": "adicionar os projetos sugeridos (servidores em execução, pastas de código)",
+  "tui.addSuggested": { "one": "Adicionar {count} projeto sugerido?", "other": "Adicionar {count} projetos sugeridos?" },
+  "tui.addedMany": { "one": "{count} projeto adicionado", "other": "{count} projetos adicionados" }
 }

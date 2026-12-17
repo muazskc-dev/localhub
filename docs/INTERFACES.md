@@ -21,15 +21,17 @@ of script logs. Do not parse these.
 |---|---|
 | `lochub` | Terminal UI (in a terminal) or the web panel |
 | `lochub --web` | Web panel on `http://127.0.0.1:7709/` |
+| `lochub run [<script>] [--force] [--yes]` | Runs a `package.json` script of the project in the current folder (default `dev`, `start`, `serve` or `preview`); the script's output goes to stdout and stderr, LocalHub's own lines to stderr |
 | `lochub ports [--json]` | Listening ports; `--json` prints an array of [port objects](#port-object) |
 | `lochub kill <port> [--yes]` | Stops the process tree (or Docker container) on a port |
 | `lochub scan [<cidr>] [--ports a,b] [--json]` | Open dev ports on the local network; `--json` prints a [scan result](#scan-result) |
 | `lochub mcp` | MCP server on stdio ([tools](#mcp-tools)) |
 
-Flags: `--port <n>`, `--lang <code>`, `--web`, `--no-open`, `--json`, `--ports`, `-y`/`--yes`,
+Flags: `--port <n>`, `--lang <code>`, `--web`, `--no-open`, `--json`, `--ports`, `--force`, `-y`/`--yes`,
 `-h`/`--help`, `-v`/`--version`. The `localhub` command is an alias of `lochub`.
 
-Exit code `0` means success, `1` means an error; the message goes to stderr.
+Exit code `0` means success, `1` means an error; the message goes to stderr. `lochub run` exits
+with the script's own exit code, or `130` when it was stopped with Ctrl+C.
 
 ## Port object
 

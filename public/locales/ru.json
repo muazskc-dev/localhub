@@ -414,5 +414,15 @@
   "tui.addLabel": "добавить папку проекта",
   "tui.added": "{name} добавлен",
   "tui.noOutputFor": "У {script} пока нет вывода",
-  "tui.removeConfirm": "Удалить {name} из LocalHub? (папка не изменится)"
+  "tui.removeConfirm": "Удалить {name} из LocalHub? (папка не изменится)",
+
+  "projects.suggestedTitle": { "one": "{count} предложенный проект", "few": "{count} предложенных проекта", "many": "{count} предложенных проектов", "other": "{count} предложенного проекта" },
+  "projects.suggestedText": "Найдено на этом компьютере: уже запущенные серверы разработки и проекты в папках с кодом.",
+  "projects.suggestedRunning": "Запущен на :{port}",
+  "projects.notNow": "Не сейчас",
+  "tui.suggested": { "one": "найден {count} предложенный проект · A — добавить", "few": "найдено {count} предложенных проекта · A — добавить", "many": "найдено {count} предложенных проектов · A — добавить", "other": "найдено {count} предложенного проекта · A — добавить" },
+  "tui.suggestedRunning": "запущен :{port}",
+  "tui.help.suggest": "добавить предложенные проекты (запущенные серверы, папки с кодом)",
+  "tui.addSuggested": { "one": "Добавить {count} предложенный проект?", "few": "Добавить {count} предложенных проекта?", "many": "Добавить {count} предложенных проектов?", "other": "Добавить {count} предложенного проекта?" },
+  "tui.addedMany": { "one": "Добавлен {count} проект", "few": "Добавлено {count} проекта", "many": "Добавлено {count} проектов", "other": "Добавлено {count} проекта" }
 }

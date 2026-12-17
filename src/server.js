@@ -216,13 +216,47 @@ function createServer({ port, version }) {
       const body = await readJson(req);
       const paths = Array.isArray(body.paths) ? body.paths : [body.path];
       if (paths.length > 300) throw new HttpError(400, 'Too many folders');
-      return { projects: paths.map(addProject).map(projectView) };
+      const added = paths.map(addProject);
+      // A dev server of the project may already be running from a terminal: take its port as the
+      // project's port, so starting the project from LocalHub finds the conflict.
+      if (added.some((p) => p.lastPort == null)) {
+        const ports = await portsView().catch(() => []);
+        for (const p of added) {
+          const own = ports.filter((x) => x.project?.id === p.id && (x.source === 'external' || x.source === 'orphan')).map((x) => x.port);
+          if (p.lastPort == null && own.length) p.lastPort = Math.min(...own);
+        }
+        save();
+      }
+      return { projects: added.map(projectView) };
+    },
+    // Projects to suggest: those of dev servers already running from a terminal, then the ones
+    // in the usual code folders. Registered and hidden folders are left out.
+    'GET /api/discover': async () => {
+      const known = [...state.projects.map((p) => p.path), ...(state.hidden || [])];
+      const isKnown = (dir) => known.some((k) => projects.samePath(k, dir));
+      const running = [];
+      for (const p of await portsView()) {
+        const proj = p.project;
+        if (!proj || proj.id || (p.source !== 'external' && p.source !== 'orphan')) continue;
+        if (isKnown(proj.path) || running.some((r) => projects.samePath(r.path, proj.path))) continue;
+        running.push({ path: proj.path, name: proj.name, port: p.port });
+      }
+      const folders = projects.discover({ exclude: [...known, ...running.map((r) => r.path)] }).map((f) => ({ ...f, port: null }));
+      return { suggestions: [...running, ...folders] };
+    },
+    'POST /api/discover/hide': async (req) => {
+      const { paths } = await readJson(req);
+      if (!Array.isArray(paths) || paths.length > 300 || !paths.every((p) => typeof p === 'string')) throw new HttpError(400, 'paths must be a list of folders');
+      state.hidden = [...new Set([...(state.hidden || []), ...paths.map(projects.normalizePath)])].slice(-1000);
+      save();
+      return { ok: true };
     },
     'POST /api/projects/remove': async (req) => {
       const { id } = await readJson(req);
       const p = getProject(id);
       if (runner.forProject(id).some((r) => r.status === 'running')) throw new HttpError(409, 'Stop its scripts first');
       state.projects = state.projects.filter((x) => x !== p);
+      state.hidden = [...(state.hidden || []), p.path].slice(-1000); // removed on purpose: do not suggest it again
       runner.remove(id);
       save();
       record('project-remove', { project: p.name || projects.inspect(p.path).name });

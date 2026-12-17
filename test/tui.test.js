@@ -133,3 +133,17 @@ test('the terminal UI speaks the chosen language and picks one from locale tags'
     setLang('en');
   }
 });
+
+test('projects tab lists suggested projects and how to add them', () => {
+  const s = state();
+  s.tab = 'projects';
+  s.suggestions = [{ path: '/home/me/code/api', name: 'api', port: 4000 }, { path: '/home/me/site', name: 'site', port: null }];
+  let screen = frame(s, 100, 24, T).join('\n');
+  assert.match(screen, /2 suggested projects found · A adds them/);
+  assert.match(screen, /shop/, 'registered projects are still listed');
+  s.projects = [];
+  screen = frame(s, 100, 24, T).join('\n');
+  assert.match(screen, /api\s+running :4000\s+\/home\/me\/code\/api/);
+  assert.match(screen, /site\s+\/home\/me\/site/);
+  for (const W of [40, 79]) for (const line of frame(s, W, 24, T)) assert.ok(width(line) <= W, `${W}: ${line}`);
+});

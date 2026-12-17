@@ -8,6 +8,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Added
 
+- `lochub run [<script>]` runs a script of the project in the current folder through LocalHub,
+  like `npm run`: the project is added on first use, output goes to the terminal, Ctrl+C stops
+  it and the exit code is the script's. When the port is taken it names the owner and offers to
+  stop it, before starting or after a "port in use" error (then it tries once more); `--force`
+  skips the question.
+- Project suggestions: dev servers already running from a terminal and projects in the usual
+  code folders are listed on the Projects page and in the terminal UI (`A` adds them).
+- A project added while its dev server already runs takes that server's port, so starting it
+  from LocalHub finds the conflict.
+
 - [docs/INTERFACES.md](docs/INTERFACES.md) lists the interfaces scripts and agents can rely on
   (`--json` fields, MCP tools, config file, environment variables). A test keeps it in step
   with the code.
@@ -20,6 +30,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Fixed
 
+- A project removed from LocalHub is not suggested again.
 - An unreadable `config.json` is copied to `config.json.unreadable-<time>` before LocalHub
   starts with an empty config, instead of being overwritten on the next save.
 

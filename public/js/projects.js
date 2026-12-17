@@ -18,7 +18,55 @@ export function renderProjects() {
       el('button', { class: 'btn', type: 'submit', name: 'mode', value: 'scan' }, icon('search'), t('projects.find'))),
     el('div', { id: 'scan-results', class: 'card card-body', hidden: true }),
   ]);
+  if (state.suggestions === undefined) loadSuggestions();
   keepFocus(body, () => body.replaceChildren(projectsBody()));
+}
+
+// ---------- suggestions ----------
+
+// Projects LocalHub found by itself: dev servers already running and projects in the usual code
+// folders. Loaded when the page opens and after projects change, not on every refresh.
+export async function loadSuggestions() {
+  state.suggestions ??= null;
+  try {
+    ({ suggestions: state.suggestions } = await api('GET', '/api/discover'));
+  } catch {
+    state.suggestions = [];
+  }
+  if (state.page === 'projects') renderProjects();
+}
+
+function suggestionsCard() {
+  const list = state.suggestions;
+  if (!list?.length) return null;
+  const off = state.suggestOff ??= new Set(); // unticked paths, kept across refreshes
+  const picked = () => list.map((f) => f.path).filter((p) => !off.has(p));
+  return el('section', { class: 'card card-body suggest', 'aria-labelledby': 'suggest-title' },
+    el('h3', { id: 'suggest-title', text: t('projects.suggestedTitle', { count: list.length }) }),
+    el('p', { class: 'muted small', text: t('projects.suggestedText') }),
+    el('ul', { class: 'scan-list' }, list.map((f) => el('li', {}, el('label', { class: 'check' },
+      el('input', { type: 'checkbox', value: f.path, checked: !off.has(f.path), on: { change: (e) => (e.target.checked ? off.delete(f.path) : off.add(f.path)) } }),
+      el('span', {}, el('strong', { text: f.name }), ' ',
+        f.port ? badge(t('projects.suggestedRunning', { port: String(f.port) }), 'green') : null, ' ',
+        el('span', { class: 'mono small muted', text: f.path })))))),
+    el('div', { class: 'row gap-top' },
+      button(t('projects.addSelected'), async () => {
+        const paths = picked();
+        if (!paths.length) return;
+        try {
+          await api('POST', '/api/projects', { paths });
+          toast(t('toast.addedMany', { count: paths.length }));
+        } catch (err) {
+          toast(err.message, 'error');
+        }
+        await loadProjects();
+        loadSuggestions();
+      }, { variant: 'primary' }),
+      button(t('projects.notNow'), async () => {
+        await api('POST', '/api/discover/hide', { paths: list.map((f) => f.path) }).catch((err) => toast(err.message, 'error'));
+        state.suggestions = [];
+        renderProjects();
+      }, { variant: 'tertiary' })));
 }
 
 function projectsBody() {
@@ -27,7 +75,9 @@ function projectsBody() {
   }
   if (!state.projects) return el('div', { class: 'card card-body gap-top', 'aria-busy': 'true' }, el('div', { class: 'skeleton' }), el('span', { class: 'sr-only', text: t('status.loading') }));
   const all = state.projects;
+  const suggest = suggestionsCard();
   if (all.length === 0) {
+    if (suggest) return el('div', { class: 'gap-top' }, suggest);
     return el('div', { class: 'gap-top' }, emptyState({
       iconName: 'folder', title: t('projects.emptyTitle'), text: t('projects.emptyText'),
       action: button(t('projects.add'), () => $('add-path').focus(), { variant: 'primary', size: null }),
@@ -55,7 +105,7 @@ function projectsBody() {
       ? emptyState({ iconName: 'search', title: t('search.noMatchTitle'), text: t('search.noMatchText', { query: $('search').value.trim() }), action: button(t('search.clear'), clearSearch) })
       : emptyState({ iconName: 'folder', title: t(`projects.empty.${state.projectFilter}`) });
   } else body = prefs.projectView === 'list' ? projectTable(list) : el('ul', { class: 'projects' }, list.map(projectCard));
-  return el('div', {}, toolbar, body);
+  return el('div', {}, suggest, toolbar, body);
 }
 
 function projectStatus(p) {
@@ -226,6 +276,7 @@ async function addProjectSubmit(e) {
       $('add-path').value = '';
       toast(t('toast.added', { project: projects[0].name }));
       loadProjects();
+      loadSuggestions();
     }
   } catch (err) {
     toast(err.message, 'error');
@@ -260,6 +311,7 @@ function renderScan(found, root) {
         }
         close();
         loadProjects();
+        loadSuggestions();
       }, { variant: 'primary' }),
       button(t('action.cancel'), close, { variant: 'tertiary' })));
 }

@@ -351,6 +351,8 @@ input[type="checkbox"] { width: 16px; height: 16px; margin: 0; accent-color: var
 .script-cmd { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-2); font-family: var(--font-mono); font-size: 0.75rem; }
 .script-actions { display: flex; gap: 2px; }
 .port-link { font-family: var(--font-mono); font-size: 0.8125rem; }
+.suggest { margin-bottom: var(--s4); }
+.suggest h3 { margin: 0 0 var(--s1); }
 .scan-list { list-style: none; margin: var(--s3) 0 0; padding: 0; max-height: 320px; overflow: auto; }
 .scan-list li { padding: var(--s2) 0; border-bottom: 1px solid var(--border-subtle); }
 #scan-results { margin-top: var(--s3); }

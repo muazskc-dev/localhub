@@ -414,5 +414,15 @@
   "tui.addLabel": "añadir carpeta de proyecto",
   "tui.added": "{name} añadido",
   "tui.noOutputFor": "{script} aún no tiene salida",
-  "tui.removeConfirm": "¿Quitar {name} de LocalHub? (la carpeta no se toca)"
+  "tui.removeConfirm": "¿Quitar {name} de LocalHub? (la carpeta no se toca)",
+
+  "projects.suggestedTitle": { "one": "{count} proyecto sugerido", "other": "{count} proyectos sugeridos" },
+  "projects.suggestedText": "Encontrados en este equipo: servidores de desarrollo que ya están en ejecución y proyectos en tus carpetas de código.",
+  "projects.suggestedRunning": "En ejecución en :{port}",
+  "projects.notNow": "Ahora no",
+  "tui.suggested": { "one": "{count} proyecto sugerido · A lo añade", "other": "{count} proyectos sugeridos · A los añade" },
+  "tui.suggestedRunning": "en :{port}",
+  "tui.help.suggest": "añadir los proyectos sugeridos (servidores en ejecución, carpetas de código)",
+  "tui.addSuggested": { "one": "¿Añadir {count} proyecto sugerido?", "other": "¿Añadir {count} proyectos sugeridos?" },
+  "tui.addedMany": { "one": "{count} proyecto añadido", "other": "{count} proyectos añadidos" }
 }

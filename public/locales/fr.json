@@ -414,5 +414,15 @@
   "tui.addLabel": "ajouter un dossier de projet",
   "tui.added": "{name} ajouté",
   "tui.noOutputFor": "{script} n’a pas encore de sortie",
-  "tui.removeConfirm": "Retirer {name} de LocalHub ? (le dossier n’est pas modifié)"
+  "tui.removeConfirm": "Retirer {name} de LocalHub ? (le dossier n’est pas modifié)",
+
+  "projects.suggestedTitle": { "one": "{count} projet suggéré", "other": "{count} projets suggérés" },
+  "projects.suggestedText": "Trouvés sur cet ordinateur : des serveurs de développement déjà lancés et des projets dans vos dossiers de code.",
+  "projects.suggestedRunning": "Lancé sur :{port}",
+  "projects.notNow": "Pas maintenant",
+  "tui.suggested": { "one": "{count} projet suggéré · A pour l’ajouter", "other": "{count} projets suggérés · A pour les ajouter" },
+  "tui.suggestedRunning": "lancé :{port}",
+  "tui.help.suggest": "ajouter les projets suggérés (serveurs lancés, dossiers de code)",
+  "tui.addSuggested": { "one": "Ajouter {count} projet suggéré ?", "other": "Ajouter {count} projets suggérés ?" },
+  "tui.addedMany": { "one": "{count} projet ajouté", "other": "{count} projets ajoutés" }
 }

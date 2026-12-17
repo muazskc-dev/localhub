@@ -44,11 +44,13 @@ export async function connect(port) {
     return data;
   }
 
-  // Server-sent events over fetch; reconnects until `signal` aborts.
-  async function events(onEvent, signal) {
+  // Server-sent events over fetch; reconnects until `signal` aborts. onOpen runs on every
+  // (re)connect, so a caller can catch up on what it missed.
+  async function events(onEvent, signal, onOpen) {
     while (!signal.aborted) {
       try {
         const res = await fetch(`${base}/api/events?token=${token}`, { signal });
+        if (res.ok) onOpen?.();
         const decoder = new TextDecoder();
         let buf = '';
         for await (const chunk of res.body) {

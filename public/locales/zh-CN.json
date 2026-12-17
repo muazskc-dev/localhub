@@ -414,5 +414,15 @@
   "tui.addLabel": "添加项目文件夹",
   "tui.added": "已添加 {name}",
   "tui.noOutputFor": "{script} 还没有输出",
-  "tui.removeConfirm": "从 LocalHub 移除 {name}？（不会改动文件夹）"
+  "tui.removeConfirm": "从 LocalHub 移除 {name}？（不会改动文件夹）",
+
+  "projects.suggestedTitle": { "other": "{count} 个推荐项目" },
+  "projects.suggestedText": "在这台电脑上找到：已在运行的开发服务器，以及代码文件夹中的项目。",
+  "projects.suggestedRunning": "正在 :{port} 上运行",
+  "projects.notNow": "暂不",
+  "tui.suggested": { "other": "找到 {count} 个推荐项目 · 按 A 添加" },
+  "tui.suggestedRunning": "运行于 :{port}",
+  "tui.help.suggest": "添加推荐的项目（正在运行的开发服务器、代码文件夹）",
+  "tui.addSuggested": { "other": "添加 {count} 个推荐项目？" },
+  "tui.addedMany": { "other": "已添加 {count} 个项目" }
 }

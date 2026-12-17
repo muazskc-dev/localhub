@@ -348,3 +348,62 @@ test('shutdown stops every script LocalHub started', async () => {
   await server.shutdown();
   assert.ok(await waitUntil(() => !isAlive(run.pid) && tree.every((pid) => !isAlive(pid))), 'process left behind after shutdown');
 });
+
+test('project suggestions leave out registered and hidden folders', async () => {
+  const { suggestions } = await getJson('/api/discover');
+  assert.ok(Array.isArray(suggestions));
+  assert.ok(!suggestions.some((s) => s.path === APP_DIR), 'a registered project is not suggested');
+  assert.equal((await json(post('/api/discover/hide', { paths: 'nope' }))).status, 400);
+  assert.equal((await json(post('/api/discover/hide', { paths: [path.join(TMP, 'hidden')] }))).status, 200);
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(CONFIG_DIR, 'config.json'), 'utf8')).hidden.slice(-1), [path.join(TMP, 'hidden')]);
+});
+
+// `lochub run` in a project folder, with its own LocalHub on a free port and its own config.
+function lochubRun(args, env = {}) {
+  return new Promise((resolve) => {
+    execFile(process.execPath, [CLI, 'run', ...args], {
+      cwd: path.join(TMP, 'run-app'), timeout: 60000, env: { ...process.env, LOCALHUB_CONFIG_DIR: path.join(TMP, 'run-config'), ...env },
+    }, (err, stdout, stderr) => resolve({ code: err ? err.code : 0, stdout, stderr }));
+  });
+}
+
+test('CLI: run registers the project, streams its output and returns its exit code', async () => {
+  const dir = path.join(TMP, 'run-app');
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, 'script.js'), `
+    const mode = process.argv[2];
+    if (mode === 'fail') { console.log('hello from fail'); console.error('oops'); process.exit(3); }
+    require('node:net').createServer().listen(Number(process.env.RUN_PORT), '127.0.0.1', () => { console.log('listening'); setTimeout(() => process.exit(0), 300); });
+  `);
+  fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify({ name: 'run-app', scripts: { fail: 'node script.js fail', busy: 'node script.js busy' } }));
+
+  const port = String(await freePort());
+  const failed = await lochubRun(['fail', '--port', port]);
+  assert.equal(failed.code, 3, failed.stderr);
+  assert.match(failed.stdout, /hello from fail/);
+  assert.match(failed.stderr, /oops/);
+  assert.match(failed.stderr, /run-app · fail/);
+  const saved = JSON.parse(fs.readFileSync(path.join(TMP, 'run-config', 'config.json'), 'utf8'));
+  assert.equal(saved.projects[0].path, dir, 'registered on first use');
+
+  const unknown = await lochubRun(['nope', '--port', port]);
+  assert.equal(unknown.code, 1);
+  assert.match(unknown.stderr, /no "nope" script.*fail, busy/);
+});
+
+test('CLI: run frees a port the script reports as taken and tries again', async () => {
+  const holder = await startFixture(null, { LOCALHUB_FIXTURE_PORT: String(await freePort()) });
+  const env = { RUN_PORT: String(holder.port) };
+  const port = String(await freePort());
+
+  const refused = await lochubRun(['busy', '--port', port], env);
+  assert.equal(refused.code, 1, 'without a terminal it does not stop anything by itself');
+  assert.match(refused.stderr, new RegExp(`port ${holder.port} is busy`));
+  assert.ok(isAlive(holder.pid));
+
+  const forced = await lochubRun(['busy', '--force', '--port', port], env);
+  assert.equal(forced.code, 0, forced.stderr);
+  assert.match(forced.stderr, new RegExp(`freed port ${holder.port}`));
+  assert.match(forced.stdout, /listening/);
+  assert.ok(await waitUntil(() => !isAlive(holder.pid)), 'the old owner was stopped');
+});
