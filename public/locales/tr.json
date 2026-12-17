@@ -424,5 +424,6 @@
   "tui.suggestedRunning": ":{port} çalışıyor",
   "tui.help.suggest": "önerilen projeleri ekle (çalışan sunucular, kod klasörleri)",
   "tui.addSuggested": { "other": "{count} önerilen proje eklensin mi?" },
-  "tui.addedMany": { "other": "{count} proje eklendi" }
+  "tui.addedMany": { "other": "{count} proje eklendi" },
+  "tui.oldHub": "burada LocalHub {version} çalışıyor: {current} için yeniden başlat"
 }

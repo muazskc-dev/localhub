@@ -424,5 +424,6 @@
   "tui.suggestedRunning": ":{port} で実行中",
   "tui.help.suggest": "おすすめのプロジェクトを追加 (実行中の開発サーバー、コードフォルダー)",
   "tui.addSuggested": { "other": "{count} 個のおすすめプロジェクトを追加しますか?" },
-  "tui.addedMany": { "other": "{count} 個のプロジェクトを追加しました" }
+  "tui.addedMany": { "other": "{count} 個のプロジェクトを追加しました" },
+  "tui.oldHub": "ここでは LocalHub {version} が動いています: {current} を使うには再起動してください"
 }

@@ -4,6 +4,14 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- A LocalHub started before an update keeps running the old version, and a new `lochub` attaches
+  to it. The terminal UI, `lochub run`, `lochub --web` and `lochub mcp` now say so and how to
+  restart it.
+
 ## [0.6.0] - 2026-12-17
 
 ### Added

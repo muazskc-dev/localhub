@@ -5,14 +5,28 @@ import { createServer } from '../server.js';
 
 const TOKEN = /name="localhub-token" content="([0-9a-f]{64})"/;
 
-export async function isLocalHub(port) {
+// The version of the LocalHub answering on `port`, or null when none does.
+export async function localHubVersion(port) {
   try {
     const res = await fetch(`http://127.0.0.1:${port}/api/health`, { signal: AbortSignal.timeout(1000) });
-    return (await res.json()).app === 'localhub';
+    const body = await res.json();
+    return body.app === 'localhub' ? String(body.version) : null;
   } catch {
-    return false;
+    return null;
   }
 }
+
+export const isLocalHub = async (port) => (await localHubVersion(port)) !== null;
+
+// A LocalHub started before an update keeps running the old code, and a new one attaches to
+// it. Returns the other version when it differs from this one, else null.
+export async function otherVersion(port, version) {
+  const other = await localHubVersion(port);
+  return other && other !== version ? other : null;
+}
+
+export const oldHubMessage = (other, version, port) =>
+  `LocalHub ${other} is already running on port ${port} and this is ${version}: close it (Ctrl+C in its terminal) and start again to use ${version}.`;
 
 // Serves the panel from this process, or returns null when a LocalHub already runs on `port`.
 export async function startOrAttach(port, version) {

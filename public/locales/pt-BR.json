@@ -424,5 +424,6 @@
   "tui.suggestedRunning": "em :{port}",
   "tui.help.suggest": "adicionar os projetos sugeridos (servidores em execução, pastas de código)",
   "tui.addSuggested": { "one": "Adicionar {count} projeto sugerido?", "other": "Adicionar {count} projetos sugeridos?" },
-  "tui.addedMany": { "one": "{count} projeto adicionado", "other": "{count} projetos adicionados" }
+  "tui.addedMany": { "one": "{count} projeto adicionado", "other": "{count} projetos adicionados" },
+  "tui.oldHub": "aqui roda o LocalHub {version}: reinicie para usar o {current}"
 }

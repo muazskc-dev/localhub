@@ -8,7 +8,7 @@ import { annotate } from '../src/insights.js';
 import { scanNetwork, localNetworks } from '../src/net.js';
 import * as config from '../src/config.js';
 import { createServer } from '../src/server.js';
-import { isLocalHub } from '../src/tui/client.js';
+import { isLocalHub, oldHubMessage, otherVersion } from '../src/tui/client.js';
 import { formatBytes, formatUptime, spinner, bar } from '../src/tui/term.js';
 
 const { version } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
@@ -149,7 +149,8 @@ function cmdServe(flags) {
   server.on('error', async (/** @type {NodeJS.ErrnoException} */ err) => {
     if (err.code !== 'EADDRINUSE') fail(err.message);
     if (await isLocalHub(port)) {
-      console.log(`LocalHub is already running at ${url}`);
+      const other = await otherVersion(port, version);
+      console.log(other ? oldHubMessage(other, version, port) : `LocalHub is already running at ${url}`);
       if (!flags['no-open']) system.openUrl(url);
       process.exit(0);
     }

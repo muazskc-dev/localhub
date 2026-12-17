@@ -2,7 +2,7 @@
 // already running) and drives everything through the same HTTP API the web panel uses.
 import readline from 'node:readline';
 import { openUrl } from '../system.js';
-import { connect, startOrAttach } from './client.js';
+import { connect, otherVersion, startOrAttach } from './client.js';
 import { SCREEN } from './term.js';
 import { LANGS, currentLang, detectLang, saveLang, setLang, t } from './i18n.js';
 import { TABS, SOURCES, initialState, frame, introDone, visiblePorts, scriptRows, allRuns } from './view.js';
@@ -19,6 +19,7 @@ export async function runTui({ port, version, lang }) {
   const stdin = process.stdin;
   const quiet = !!(process.env.NO_COLOR || process.env.CI || process.env.LOCALHUB_NO_ANIM || process.env.TERM === 'dumb');
   const s = initialState({ version, url, owned: !!server });
+  if (!server) s.otherVersion = await otherVersion(port, version);
   if (!quiet) s.introAt = Date.now();
   const abort = new AbortController();
   let stopped = false;

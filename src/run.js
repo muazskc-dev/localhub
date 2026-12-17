@@ -6,7 +6,7 @@ import path from 'node:path';
 import readline from 'node:readline/promises';
 import { styleText } from 'node:util';
 import { findProjectRoot, inspect } from './projects.js';
-import { connect, startOrAttach } from './tui/client.js';
+import { connect, oldHubMessage, otherVersion, startOrAttach } from './tui/client.js';
 
 const MAIN_SCRIPTS = ['dev', 'start', 'serve', 'preview'];
 const dim = (text) => styleText('gray', text, { stream: process.stderr });
@@ -42,6 +42,8 @@ export async function runCommand({ script, port, version, force = false, yes = f
   const name = pickScript(inspect(dir).scripts, script);
 
   const server = await startOrAttach(port, version);
+  const other = server ? null : await otherVersion(port, version);
+  if (other) note(styleText('yellow', oldHubMessage(other, version, port), { stream: process.stderr }));
   const client = await connect(port);
   const [project] = (await client.post('/api/projects', { path: dir })).projects;
   const where = path.relative(process.cwd(), dir) || '.';

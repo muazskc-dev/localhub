@@ -3,7 +3,7 @@
 // apply (protected processes, PID re-check, script names from package.json). Dual-era: answers
 // modern per-request `_meta` (2026-07-28) and the legacy `initialize` handshake.
 import readline from 'node:readline';
-import { connect, startOrAttach } from './tui/client.js';
+import { connect, oldHubMessage, otherVersion, startOrAttach } from './tui/client.js';
 import { strip } from './tui/term.js';
 
 const MODERN = ['2026-07-28'];
@@ -200,6 +200,8 @@ export async function runMcp({ port, version }) {
   // The panel server starts on the first tool call, so a client can list tools even if the port is busy.
   const getApi = () => (apiPromise ??= (async () => {
     server = await startOrAttach(port, version);
+    const other = server ? null : await otherVersion(port, version);
+    if (other) console.error(`[lochub] ${oldHubMessage(other, version, port)}`);
     return connect(port);
   })().catch((err) => {
     apiPromise = null;

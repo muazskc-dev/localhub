@@ -110,7 +110,8 @@ function header(s, W) {
   const right = [
     `${paint('green', '●')} ${paint('gray', tr(s.owned ? 'tui.web' : 'tui.attached'))} ${s.url} `,
     sys ? `${paint('gray', 'cpu')} ${sys.cpu ?? '-'}%  ${paint('gray', 'mem')} ${mem}% ` : '',
-    '',
+    // Attached to a LocalHub of another version (started before an update): say so until restarted.
+    s.otherVersion ? `${paint('yellow', `⚠ ${tr('tui.oldHub', { version: s.otherVersion, current: s.version })}`)} ` : '',
   ];
   return left.map((l, i) => spread(l, right[i], W));
 }

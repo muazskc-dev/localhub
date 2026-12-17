@@ -147,3 +147,22 @@ test('projects tab lists suggested projects and how to add them', () => {
   assert.match(screen, /site\s+\/home\/me\/site/);
   for (const W of [40, 79]) for (const line of frame(s, W, 24, T)) assert.ok(width(line) <= W, `${W}: ${line}`);
 });
+
+test('warns when attached to a LocalHub of another version', async () => {
+  const s = state();
+  assert.doesNotMatch(frame(s, 120, 30, T).join('\n'), /restart it/);
+  s.otherVersion = '0.3.0';
+  assert.match(frame(s, 120, 30, T).join('\n'), /LocalHub 0\.3\.0 is running here: restart it to use 9\.9\.9/);
+
+  const { otherVersion } = await import('../src/tui/client.js');
+  const http = await import('node:http');
+  const hub = http.createServer((req, res) => res.end(JSON.stringify({ ok: true, app: 'localhub', version: '0.3.0' })));
+  await new Promise((r) => hub.listen(0, '127.0.0.1', r));
+  try {
+    const { port } = hub.address();
+    assert.equal(await otherVersion(port, '0.6.0'), '0.3.0');
+    assert.equal(await otherVersion(port, '0.3.0'), null, 'same version: nothing to say');
+  } finally {
+    hub.close();
+  }
+});
