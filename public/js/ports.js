@@ -1,6 +1,7 @@
 /* global LANGS, i18n, detectLang, loadLang, t, fmtNum, fmtBytes, fmtDuration, fmtRelative, fmtTime */
 import { $, api, badge, button, confirmStop, copyText, el, emptyState, icon, iconButton, isSystem, keepFocus, matches, openDialog, pageHead, portKey, prefs, query, segmented, setPref, state, toast, urlFor } from './core.js';
 import { clearSearch, loadPorts, refreshAll, renderNav } from '../app.js';
+import { openShareDialog } from './shares.js';
 
 // ---------- ports ----------
 
@@ -122,6 +123,7 @@ function portRow(p) {
   el('td', { class: 'actions' }, el('div', { class: 'row' },
     iconButton('external', t('action.openPort', { port: String(p.port) }), () => window.open(p.url || urlFor(p.port), '_blank', 'noreferrer')),
     iconButton('copy', t('action.copyUrl', { port: String(p.port) }), () => copyText(p.url || urlFor(p.port))),
+    canPhone(p) && !p.userProtected && !p.protected && iconButton('share', t('shares.shareOf', { name: p.project?.name || p.name || `:${p.port}` }), () => openShareDialog(p.run ? { projectId: p.run.projectId } : { port: p.port })),
     canPhone(p) && iconButton('phone', t('ports.phoneOf', { name: p.project?.name || p.name || `:${p.port}` }), () => openOnPhone(p)),
     p.container ? el('button', { type: 'button', class: 'btn', 'data-size': 'small', on: { click: (e) => { e.stopPropagation(); stopContainer(p); } } }, t('action.stopContainer'))
       : p.protected ? el('span', { class: 'small muted', title: p.protected, text: t('ports.protected') })

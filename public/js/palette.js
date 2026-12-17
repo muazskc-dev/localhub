@@ -2,6 +2,7 @@
 import { $, PAGES, PAGE_ICONS, el, icon, isSystem, state, urlFor } from './core.js';
 import { openFolder, restartScript, runScript, stopScript } from './projects.js';
 import { canPhone, killPort, openOnPhone } from './ports.js';
+import { openShareDialog } from './shares.js';
 import { refreshAll, selectPage, setLang, setTheme, toggleCollapsed } from '../app.js';
 
 // ---------- command palette (Ctrl+K) ----------
@@ -22,6 +23,7 @@ function paletteCommands() {
   }
   for (const p of (state.ports || []).filter((x) => !isSystem(x))) {
     cmds.push({ text: t('action.openPort', { port: String(p.port) }), group: p.name || t('ports.title'), iconName: 'external', run: () => window.open(urlFor(p.port), '_blank', 'noreferrer') });
+    if (canPhone(p) && !p.userProtected && !p.protected) cmds.push({ text: t('shares.shareOf', { name: p.project?.name || `:${p.port}` }), group: p.name || t('ports.title'), iconName: 'share', run: () => openShareDialog(p.run ? { projectId: p.run.projectId } : { port: p.port }) });
     if (canPhone(p)) cmds.push({ text: t('ports.phoneOf', { name: p.project?.name || `:${p.port}` }), group: p.name || t('ports.title'), iconName: 'phone', run: () => openOnPhone(p) });
     if (!p.protected) cmds.push({ text: t('action.stopProcessOn', { port: String(p.port) }), group: p.name || t('ports.title'), iconName: 'stop', run: () => killPort(p) });
   }

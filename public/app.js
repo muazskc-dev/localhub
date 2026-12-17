@@ -4,6 +4,7 @@ import { renderOverview } from './js/overview.js';
 import { renderProjects } from './js/projects.js';
 import { closeDrawer, renderPorts } from './js/ports.js';
 import { renderNetwork, updateScanView } from './js/network.js';
+import { renderShares } from './js/shares.js';
 import { renderSettings } from './js/settings.js';
 import { MAX_LOG_LINES, logLine, plain, renderDock } from './js/dock.js';
 import { openPalette, palette } from './js/palette.js';
@@ -33,7 +34,7 @@ export function renderNav() {
   const running = runningRuns().length;
   const ports = (state.ports || []).filter((p) => !isSystem(p));
   const orphans = ports.filter((p) => p.source === 'orphan').length;
-  const counts = { projects: state.projects?.length, ports: state.ports ? ports.length : null };
+  const counts = { projects: state.projects?.length, ports: state.ports ? ports.length : null, shares: state.shares?.shares?.length || null };
   $('nav').replaceChildren(...PAGES.map((p, i) => el('button', {
     type: 'button', class: 'nav-item', 'aria-current': p === state.page ? 'page' : null,
     title: prefs.collapsed ? t(`nav.${p}`) : null,
@@ -183,7 +184,7 @@ export function render() {
   if (state.page === 'settings') {
     // Settings holds open selects; rebuild it only when its text or data is out of date.
     if ($('page-settings').dataset.lang !== `${i18n.lang}|${state.system ? 1 : 0}|${state.hubSettings ? 1 : 0}`) renderSettings();
-  } else ({ overview: renderOverview, projects: renderProjects, ports: renderPorts, network: renderNetwork })[state.page]();
+  } else ({ overview: renderOverview, projects: renderProjects, ports: renderPorts, network: renderNetwork, shares: renderShares })[state.page]();
   if (state.dock.tabs.length) renderDockTabsOnly();
 }
 
@@ -265,6 +266,11 @@ function connectEvents() {
     }
     if (state.page === 'overview') renderOverview();
   });
+  events.addEventListener('shares', (e) => {
+    if (state.shares) state.shares = { ...state.shares, ...JSON.parse(e.data) };
+    renderNav();
+    if (state.page === 'shares') renderShares();
+  });
   events.addEventListener('activity', (e) => {
     state.activity.push(JSON.parse(e.data));
     if (state.activity.length > 100) state.activity.shift();
@@ -301,7 +307,7 @@ document.addEventListener('keydown', (e) => {
     toast(t('toast.refreshed'));
   } else if (e.key === '[') {
     toggleCollapsed();
-  } else if (/^[1-5]$/.test(e.key)) {
+  } else if (/^[1-6]$/.test(e.key)) {
     selectPage(PAGES[Number(e.key) - 1], { focus: true });
   }
 });

@@ -118,6 +118,7 @@ function activityText(e) {
   if (e.type === 'container-stop') return t('activity.containerStopped', { name: e.name, port: String(e.port) });
   if (e.type === 'project-add') return t('activity.projectAdded', { project });
   if (e.type === 'project-remove') return t('activity.projectRemoved', { project });
+  if (e.type === 'share-start') return t('activity.shareStart', { project, url: e.url });
   if (e.type === 'restart') return t('activity.restart', { script: e.script, project, seconds: String(e.seconds), attempt: String(e.attempt) });
   if (e.type === 'restart-gave-up') return t('activity.restartGaveUp', { script: e.script, project });
   if (e.type === 'restart-failed') return t('activity.restartFailed', { script: e.script, project, error: e.error });

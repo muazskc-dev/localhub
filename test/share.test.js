@@ -181,3 +181,13 @@ test('server: share a port, list it with the token, refuse LocalHub and protecte
     delete process.env.LOCALHUB_CLOUDFLARED;
   }
 });
+
+test('CLI: lochub share without cloudflared says how to install it', async () => {
+  const { execFile } = await import('node:child_process');
+  const env = { ...process.env, LOCALHUB_CONFIG_DIR: TMP, PATH: '', Path: '', ProgramFiles: TMP, 'ProgramFiles(x86)': TMP };
+  delete env.LOCALHUB_CLOUDFLARED;
+  const cli = path.join(import.meta.dirname, '..', 'bin', 'localhub.js');
+  const res = await new Promise((resolve) => execFile(process.execPath, [cli, 'share', '3000'], { env }, (err, stdout, stderr) => resolve({ code: err?.code ?? 0, stderr })));
+  assert.equal(res.code, 1);
+  assert.match(res.stderr, /cloudflared is not installed\. Install it with: /);
+});

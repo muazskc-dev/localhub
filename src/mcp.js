@@ -55,6 +55,12 @@ export const TOOLS = [
     annotations: { destructiveHint: true, idempotentHint: true },
   },
   {
+    name: 'list_shares',
+    description: 'Dev servers the user is sharing over the internet through Cloudflare Tunnel: address, target, expiry and request count. Sharing is started only by the user.',
+    inputSchema: { type: 'object', properties: {} },
+    annotations: { readOnlyHint: true },
+  },
+  {
     name: 'get_failures',
     description: 'Scripts that exited with an error, newest first: project, command, exit code, a one-line summary of the error and the last lines of output. Use it to find out why a dev server or build broke, then fix the code.',
     inputSchema: { type: 'object', properties: { project: { ...projectArg, description: 'Only this project (name or id); all projects when left out' } } },
@@ -132,6 +138,10 @@ export async function callTool(api, name, args = {}) {
           running: p.runs.filter((r) => r.status === 'running').map((r) => ({ script: r.script, pid: r.pid, port: r.logPort ?? p.lastPort, startedAt: new Date(r.startedAt).toISOString() })),
         })),
       };
+    }
+    case 'list_shares': {
+      const { shares } = await api.get('/api/shares');
+      return { shares: shares.map((s) => ({ name: s.name, url: s.url, kind: s.kind, target: s.target, password: !!s.password, viewOnly: s.viewOnly, expiresAt: s.expiresAt ? new Date(s.expiresAt).toISOString() : null, requests: s.stats.requests })) };
     }
     case 'get_failures': {
       const project = args.project === undefined ? null : await findProject(api, args.project);

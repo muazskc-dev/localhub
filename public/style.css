@@ -374,6 +374,12 @@ input.narrow { width: 7rem; }
 .script-settings td { padding: 2px 4px; vertical-align: middle; }
 .script-settings td:last-child, .script-settings th:last-child { width: 1%; text-align: center; }
 #dialog:has(.settings-form) { width: min(640px, 94vw); }
+.shares { list-style: none; margin: 0 0 var(--s4); padding: 0; display: grid; gap: var(--s3); }
+.share { padding: var(--s4); display: grid; gap: var(--s2); }
+.share-meta { flex-wrap: wrap; gap: var(--s4); }
+.share-log { list-style: none; margin: var(--s2) 0 0; padding: 0; max-height: 220px; overflow: auto; }
+.share-log li { display: flex; gap: var(--s3); padding: 2px 0; border-bottom: 1px solid var(--border-subtle); }
+.share-warning { color: var(--amber-900, inherit); }
 .suggest { margin-bottom: var(--s4); }
 .suggest h3 { margin: 0 0 var(--s1); }
 .scan-list { list-style: none; margin: var(--s3) 0 0; padding: 0; max-height: 320px; overflow: auto; }

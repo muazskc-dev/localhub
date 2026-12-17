@@ -26,6 +26,10 @@ Usage (localhub works as an alias of lochub):
   lochub kill <port> [--yes]        Stop the process tree listening on <port>
   lochub scan [<cidr>] [--ports a,b] Find open dev ports on your local network (private ranges only)
   lochub mcp [--port <n>]           MCP server on stdio, for coding agents (Claude Code, Codex, Cursor...)
+  lochub share [<project|port>]     Share a running dev server through Cloudflare Tunnel (until Ctrl+C)
+      [--password [text]] [--expires 15m|1h|8h|1d|never] [--view-only] [--domain host]
+  lochub shares [--json]            List what is shared;  lochub unshare <id|all> stops it
+  lochub tunnel [token|forget]      Own-domain tunnel: status, save the token (stdin), remove it
   lochub trust                      Make https://<name>.localhost trusted (adds a local certificate authority)
   lochub untrust                    Remove that certificate authority again
 
@@ -202,10 +206,15 @@ function cmdServe(flags) {
   });
 }
 
+// A bare --password (no value) asks for a generated one.
+const GENERATE = '\u0000generate';
+const argv = process.argv.slice(2).map((a, i, all) => (a === '--password' && (i === all.length - 1 || all[i + 1].startsWith('-')) ? `--password=${GENERATE}` : a));
+
 async function main() {
   let parsed;
   try {
     parsed = parseArgs({
+      args: argv,
       allowPositionals: true,
       options: {
         port: { type: 'string' },
@@ -216,6 +225,10 @@ async function main() {
         ports: { type: 'string' },
         yes: { type: 'boolean', short: 'y' },
         force: { type: 'boolean' },
+        password: { type: 'string' },
+        expires: { type: 'string' },
+        'view-only': { type: 'boolean' },
+        domain: { type: 'string' },
         help: { type: 'boolean', short: 'h' },
         version: { type: 'boolean', short: 'v' },
       },
@@ -243,6 +256,15 @@ async function main() {
   if (command === 'kill') return cmdKill(arg, flags);
   if (command === 'scan') return cmdScan(arg, flags);
   if (command === 'trust' || command === 'untrust') return cmdTrust(command);
+  if (['share', 'shares', 'unshare', 'tunnel'].includes(command)) {
+    const port = flags.port === undefined ? DEFAULT_PORT : Number(flags.port);
+    const cli = await import('../src/cli-share.js');
+    if (command === 'shares') return cli.sharesCommand({ port, json: flags.json });
+    if (command === 'unshare') return cli.unshareCommand({ port, id: arg });
+    if (command === 'tunnel') return cli.tunnelCommand({ port, sub: arg });
+    const password = flags.password === GENERATE ? true : flags.password;
+    process.exit(await cli.shareCommand({ what: arg, port, version, password, expires: flags.expires, viewOnly: flags['view-only'], domain: flags.domain }));
+  }
   if (command === 'mcp') {
     const { runMcp } = await import('../src/mcp.js');
     return runMcp({ port: flags.port === undefined ? DEFAULT_PORT : Number(flags.port), version });

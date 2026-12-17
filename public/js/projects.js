@@ -1,6 +1,7 @@
 /* global LANGS, i18n, detectLang, loadLang, t, fmtNum, fmtBytes, fmtDuration, fmtRelative, fmtTime */
 import { $, MAIN_SCRIPTS, api, badge, button, confirmStop, el, emptyState, icon, iconButton, keepFocus, matches, openDialog, pageHead, pageShell, prefs, projectPorts, query, runningRuns, segmented, setPref, state, toast, urlFor } from './core.js';
 import { check, openOnPhone } from './ports.js';
+import { openShareDialog } from './shares.js';
 import { closeLog, openLog } from './dock.js';
 import { clearSearch, loadProjects, refreshAll, render } from '../app.js';
 
@@ -153,7 +154,8 @@ function projectCard(p) {
         p.url && el('div', { class: 'project-host' },
           el('a', { class: 'host-link mono', href: p.url, target: '_blank', rel: 'noreferrer', text: p.url.replace(/^https?:\/\/|\/$/g, '') }),
           iconButton('tag', t('projects.renameHost', { project: p.name }), () => renameHost(p)),
-          mainPort(p) && iconButton('phone', t('ports.phoneOf', { name: p.name }), () => openOnPhone(mainPort(p))))),
+          mainPort(p) && iconButton('phone', t('ports.phoneOf', { name: p.name }), () => openOnPhone(mainPort(p))),
+          running && iconButton('share', t('shares.shareOf', { name: p.name }), () => openShareDialog({ projectId: p.id })))),
       el('div', { class: 'row nowrap' },
         installRun && iconButton('terminal', t('projects.installOutput'), () => openLog(p.id, 'install')),
         iconButton('gear', t('ps.title', { project: p.name }), () => openProjectSettings(p)),
