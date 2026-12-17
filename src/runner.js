@@ -6,7 +6,6 @@ import { EventEmitter } from 'node:events';
 import { killTree } from './system.js';
 import { SCRIPT_NAME } from './projects.js';
 
-const MAX_LINES = 1000;
 const MAX_LINE = 4000;
 const URL_PORT = /https?:\/\/(?:localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1?\]):(\d{2,5})/;
 const ANSI = /\x1b\[[0-9;]*m/g;
@@ -16,6 +15,7 @@ class Runner extends EventEmitter {
     super();
     this.runs = new Map(); // key "projectId:script" -> run
     this.seq = 0;
+    this.maxLines = 1000; // output lines kept per run (a LocalHub setting)
   }
 
   key(projectId, script) {
@@ -23,12 +23,13 @@ class Runner extends EventEmitter {
   }
 
   // pm: npm | pnpm | yarn | bun; script: a key of package.json "scripts" or the special "install".
-  start(project, pm, script) {
+  // args (already validated by settings.splitArgs) go to the script; env is added to LocalHub's own.
+  start(project, pm, script, { args: extra = [], env = {} } = {}) {
     if (!SCRIPT_NAME.test(script) || !/^(npm|pnpm|yarn|bun)$/.test(pm)) throw new Error('Invalid script or package manager');
     const key = this.key(project.id, script);
     if (this.runs.get(key)?.status === 'running') throw new Error(`"${script}" is already running`);
 
-    const args = script === 'install' ? ['install'] : ['run', script];
+    const args = commandFor(pm, script, extra);
     // Windows needs a shell to launch npm.cmd/pnpm.cmd. pm and script are validated above
     // (no spaces or shell metacharacters), so joining them into one command line is safe.
     const isWin = process.platform === 'win32';
@@ -36,7 +37,7 @@ class Runner extends EventEmitter {
       cwd: project.path,
       shell: isWin,
       windowsHide: true,
-      env: { ...process.env, FORCE_COLOR: '1' },
+      env: { ...process.env, FORCE_COLOR: '1', ...env },
       stdio: ['ignore', 'pipe', 'pipe'],
     });
     const run = {
@@ -66,7 +67,7 @@ class Runner extends EventEmitter {
     // n numbers the run's lines, so a client can join the saved lines and the live stream without gaps or repeats.
     const line = { run: run.id, key: run.key, n: ++run.lineCount, stream, text: text.slice(0, MAX_LINE), t: Date.now() };
     run.lines.push(line);
-    if (run.lines.length > MAX_LINES) run.lines.shift();
+    if (run.lines.length > this.maxLines) run.lines.splice(0, run.lines.length - this.maxLines);
     if (!run.logPort) {
       const m = URL_PORT.exec(text.replace(ANSI, ''));
       if (m) run.logPort = Number(m[1]);
@@ -115,6 +116,12 @@ class Runner extends EventEmitter {
     const { child, lines, ...rest } = run;
     return rest;
   }
+}
+
+// npm needs `--` before arguments meant for the script; pnpm, yarn and bun pass them on.
+export function commandFor(pm, script, args = []) {
+  if (script === 'install') return ['install'];
+  return pm === 'npm' && args.length ? ['run', script, '--', ...args] : ['run', script, ...args];
 }
 
 export { Runner };

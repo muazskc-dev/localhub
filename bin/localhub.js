@@ -168,7 +168,7 @@ function cmdServe(flags) {
   const port = flags.port === undefined ? DEFAULT_PORT : Number(flags.port);
   if (!Number.isInteger(port) || port < 1 || port > 65535) fail('--port must be 1-65535');
   const url = `http://127.0.0.1:${port}/`;
-  const server = createServer({ port, version, gateway: true });
+  const server = createServer({ port, version, gateway: true, autoStart: true });
 
   server.on('error', async (/** @type {NodeJS.ErrnoException} */ err) => {
     if (err.code !== 'EADDRINUSE') fail(err.message);

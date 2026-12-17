@@ -25,10 +25,10 @@ async function confirm(question, likely) {
 }
 
 // The script to run: the one named, else the project's main script.
-export function pickScript(scripts, name) {
+export function pickScript(scripts, name, preferred = null) {
   const list = Object.keys(scripts).join(', ') || 'none';
   if (name == null) {
-    const main = MAIN_SCRIPTS.find((s) => Object.hasOwn(scripts, s));
+    const main = (preferred && Object.hasOwn(scripts, preferred) ? preferred : null) ?? MAIN_SCRIPTS.find((s) => Object.hasOwn(scripts, s));
     if (!main) throw new Error(`no dev, start, serve or preview script; name one: lochub run <script> (scripts: ${list})`);
     return main;
   }
@@ -39,13 +39,14 @@ export function pickScript(scripts, name) {
 export async function runCommand({ script, port, version, force = false, yes = false, cwd = process.cwd() }) {
   const dir = findProjectRoot(cwd);
   if (!dir) throw new Error('no package.json in this folder or above');
-  const name = pickScript(inspect(dir).scripts, script);
+  pickScript(inspect(dir).scripts, script); // fail before starting anything when there is nothing to run
 
   const server = await startOrAttach(port, version);
   const other = server ? null : await otherVersion(port, version);
   if (other) note(styleText('yellow', oldHubMessage(other, version, port), { stream: process.stderr }));
   const client = await connect(port);
   const [project] = (await client.post('/api/projects', { path: dir })).projects;
+  const name = pickScript(inspect(dir).scripts, script, project.defaultScript); // the project's default script, if set
   const where = path.relative(process.cwd(), dir) || '.';
   note(`${styleText('bold', `${project.name} · ${name}`, { stream: process.stderr })}  ${dim(`${where}  ·  panel ${client.base}/`)}`);
 

@@ -23,6 +23,7 @@ import { createGateway, hostName, listenLoopback } from './gateway.js';
 import { isTrusted, loadCa, tlsOptions } from './certs.js';
 import { qrSvg } from './qr.js';
 import { Failures } from './failures.js';
+import { DEFAULTS, SettingsError, applyPatch, argsFor, envFiles, envFor, globalSettings, portSettings, projectSettings } from './settings.js';
 
 const PUBLIC = path.join(import.meta.dirname, '..', 'public');
 const STATIC = {
@@ -101,14 +102,19 @@ function toInt(value, min, max, name) {
 const toPort = (v) => toInt(v, 1, 65535, 'port');
 
 // gateway: also serve name.localhost on port 80 when it is free (the panel port always does).
-function createServer({ port, version, gateway: publicPorts = false }) {
+// openUrl and restartBaseMs are there for the tests.
+// autoStart: start the projects set to start with LocalHub (the panel and terminal UI do; lochub run and mcp do not).
+function createServer({ port, version, gateway: publicPorts = false, autoStart = false, openUrl = system.openUrl, restartBaseMs = 1000 }) {
   const token = crypto.randomBytes(32).toString('hex');
   // localhub.localhost is the panel too (on port 80 it has no port in the Host header).
   const hosts = new Set([`127.0.0.1:${port}`, `localhost:${port}`, `localhub.localhost:${port}`, 'localhub.localhost']);
   const origins = new Set([...hosts].flatMap((h) => [`http://${h}`, `https://${h}`]));
   const state = config.load();
   if (assignHosts(state.projects)) config.save(state);
+  state.portSettings ??= {};
+  const settingsOf = () => ({ ...DEFAULTS, ...state.settings });
   const runner = new Runner();
+  runner.maxLines = settingsOf().logLines;
   const clients = new Set();
   const activity = []; // recent events for the Overview page, oldest first
   let lastCpu = cpuTimes();
@@ -144,9 +150,49 @@ function createServer({ port, version, gateway: publicPorts = false }) {
     if (project && run.status !== 'running') {
       const command = projects.inspect(project.path).scripts[run.script] ?? run.script;
       const failure = failures.add(run, { name: project.name, path: project.path }, command, runner.lines(run.projectId, run.script));
-      if (failure) broadcast('failure', failure);
+      if (failure) broadcast('failure', { ...failure, notify: project.notify !== false });
+      if (failure && project.restartOnCrash) scheduleRestart(project, run.script);
     }
   });
+
+  // Restart on crash: wait 1, 2, 4, 8, 16 s; give up after 5 tries in 10 minutes. A user Stop cancels it.
+  const restarts = new Map();
+  function scheduleRestart(p, script) {
+    const key = runner.key(p.id, script);
+    const entry = restarts.get(key) ?? { times: [], timer: null };
+    entry.times = entry.times.filter((t) => Date.now() - t < 10 * 60_000);
+    if (entry.times.length >= 5) {
+      restarts.delete(key);
+      record('restart-gave-up', { project: p.name, projectId: p.id, script });
+      return;
+    }
+    const delay = restartBaseMs * 2 ** entry.times.length;
+    entry.times.push(Date.now());
+    record('restart', { project: p.name, projectId: p.id, script, attempt: entry.times.length, seconds: delay / 1000 });
+    entry.timer = setTimeout(() => {
+      entry.timer = null;
+      startScript(p, script).catch((err) => record('restart-failed', { project: p.name, projectId: p.id, script, error: err.message }));
+    }, delay);
+    entry.timer.unref?.();
+    restarts.set(key, entry);
+  }
+  // Returns whether a restart was waiting.
+  function cancelRestart(id, script) {
+    const entry = restarts.get(runner.key(id, script));
+    restarts.delete(runner.key(id, script));
+    if (!entry?.timer) return false;
+    clearTimeout(entry.timer);
+    return true;
+  }
+
+  // Settings come from the panel: SettingsError means bad input (400).
+  const validated = (fn, input) => {
+    try {
+      return fn(input);
+    } catch (err) {
+      throw err instanceof SettingsError ? new HttpError(400, err.message) : err;
+    }
+  };
 
   function record(type, data) {
     const event = { t: Date.now(), type, ...data };
@@ -182,7 +228,50 @@ function createServer({ port, version, gateway: publicPorts = false }) {
   const addressOf = (host) => urlFor(host, { ...gatewayPorts, panelPort: port });
 
   function projectView(p) {
-    return { ...p, ...projects.inspect(p.path), id: p.id, path: p.path, url: addressOf(p.host), runs: runner.forProject(p.id) };
+    const info = projects.inspect(p.path);
+    return {
+      ...p, ...info, id: p.id, path: p.path, name: p.displayName || info.name, packageName: info.name,
+      pm: p.pm || info.pm, pmOverride: p.pm ?? null, envFiles: envFiles(p.path), url: addressOf(p.host), runs: runner.forProject(p.id),
+    };
+  }
+
+  // Starts a script with the project's settings (port, arguments, environment). If the port it
+  // uses is held by a process LocalHub did not start, answers 409 with the owner; force stops
+  // that owner first, unless the user protected the port.
+  async function startScript(p, script, { force = false } = {}) {
+    const info = projects.inspect(p.path);
+    if (script !== 'install' && !Object.hasOwn(info.scripts, script)) throw new HttpError(400, 'Unknown script');
+    const port = p.port ?? p.lastPort;
+    if (script !== 'install' && port) {
+      const owner = (await portsView()).find((x) => x.port === port && x.source !== 'localhub');
+      if (owner && !force) throw new HttpError(409, `Port ${port} is in use by ${owner.name || 'another process'} (PID ${owner.pid})`, { conflict: owner });
+      if (owner) {
+        if (owner.protected) throw new HttpError(403, `Refusing to stop PID ${owner.pid}: ${owner.protected}`);
+        if (owner.userProtected) throw new HttpError(403, `Port ${port} is protected in LocalHub; stop ${owner.name || 'it'} yourself first`);
+        await system.killTree(owner.pid);
+        record('kill', { port: owner.port, pid: owner.pid, name: owner.name });
+      }
+    }
+    const env = validated(envFor, p);
+    const args = script === 'install' ? [] : validated(() => argsFor(p, script, info.scripts[script]));
+    let run;
+    try {
+      run = runner.start(p, p.pm || info.pm || 'npm', script, { args, env });
+    } catch (err) {
+      throw new HttpError(409, err.message);
+    }
+    if (p.openOnReady && script !== 'install') openWhenReady(p, run.id);
+    return run;
+  }
+
+  // Opens the project's address once its dev server listens (checks every second for a minute).
+  async function openWhenReady(p, runId) {
+    for (let i = 0; i < 60; i++) {
+      await new Promise((r) => setTimeout(r, 1000));
+      if (!runner.forProject(p.id).some((r) => r.id === runId && r.status === 'running')) return;
+      const mine = (await portsView().catch(() => [])).find((x) => x.run?.projectId === p.id && x.url);
+      if (mine) return void openUrl(mine.url);
+    }
   }
 
   // One OS snapshot -> annotated ports; also records the port each running project uses.
@@ -192,7 +281,7 @@ function createServer({ port, version, gateway: publicPorts = false }) {
     const raw = await system.listPorts(snap);
     // Ask Docker only when one of its processes holds a port: `docker ps` is slow without Docker.
     const containers = raw.some((p) => system.isDockerProcess(p.name)) ? await system.readContainers() : [];
-    const ports = annotate(raw, { procs: snap.procs, runs: runner.running(), projects: named, labels: state.labels, containers });
+    const ports = annotate(raw, { procs: snap.procs, runs: runner.running(), projects: named, labels: state.labels, containers, portSettings: state.portSettings, staleSeconds: settingsOf().staleHours * 3600 });
     const hostOf = new Map(state.projects.map((p) => [p.id, p.host]));
     for (const p of ports) {
       const id = p.run?.projectId ?? p.project?.id;
@@ -326,27 +415,13 @@ function createServer({ port, version, gateway: publicPorts = false }) {
     // start, answers 409 with the owner; repeat with force:true to stop that owner first.
     'POST /api/run': async (req) => {
       const { id, script, force } = await readJson(req);
-      const p = getProject(id);
-      const info = projects.inspect(p.path);
-      if (script !== 'install' && !Object.hasOwn(info.scripts, script)) throw new HttpError(400, 'Unknown script');
-      if (script !== 'install' && p.lastPort) {
-        const owner = (await portsView()).find((x) => x.port === p.lastPort && x.source !== 'localhub');
-        if (owner && !force) throw new HttpError(409, `Port ${p.lastPort} is in use by ${owner.name || 'another process'} (PID ${owner.pid})`, { conflict: owner });
-        if (owner) {
-          if (owner.protected) throw new HttpError(403, `Refusing to stop PID ${owner.pid}: ${owner.protected}`);
-          await system.killTree(owner.pid);
-          record('kill', { port: owner.port, pid: owner.pid, name: owner.name });
-        }
-      }
-      try {
-        return { run: runner.start(p, info.pm || 'npm', script) };
-      } catch (err) {
-        throw new HttpError(409, err.message);
-      }
+      return { run: await startScript(getProject(id), script, { force: force === true }) };
     },
     'POST /api/stop': async (req) => {
       const { id, script } = await readJson(req);
       getProject(id);
+      const waiting = cancelRestart(id, script);
+      if (waiting && !runner.forProject(id).some((r) => r.script === script && r.status === 'running')) return { ok: true };
       try {
         await runner.stop(id, script);
       } catch (err) {
@@ -367,7 +442,7 @@ function createServer({ port, version, gateway: publicPorts = false }) {
       const target = toPort(url.searchParams.get('port'));
       const entry = (await system.listPorts()).find((p) => p.port === target);
       const v4 = !entry || entry.addresses.some((a) => a === '127.0.0.1' || a === '0.0.0.0');
-      return { port: target, ...(await healthCheck(target, { host: v4 ? '127.0.0.1' : '::1' })) };
+      return { port: target, ...(await healthCheck(target, { host: v4 ? '127.0.0.1' : '::1', path: state.portSettings[target]?.healthPath })) };
     },
     'POST /api/kill': async (req) => {
       const body = await readJson(req);
@@ -377,6 +452,8 @@ function createServer({ port, version, gateway: publicPorts = false }) {
       const entry = (await system.listPorts()).find((p) => p.port === targetPort && p.pid === pid);
       if (!entry) throw new HttpError(409, `PID ${pid} is no longer listening on port ${targetPort}`);
       if (entry.protected) throw new HttpError(403, `Refusing to stop PID ${pid}: ${entry.protected}`);
+      // A port the user protected is only stopped from a single, confirmed Stop (override).
+      if (state.portSettings[targetPort]?.protect && body.override !== true) throw new HttpError(403, `Port ${targetPort} is protected in LocalHub`, { userProtected: true });
       try {
         const result = await system.killTree(pid);
         record('kill', { port: targetPort, pid, name: entry.name });
@@ -410,12 +487,44 @@ function createServer({ port, version, gateway: publicPorts = false }) {
       return { labels: state.labels };
     },
 
+    'POST /api/projects/settings': async (req) => {
+      const { id, ...rest } = await readJson(req);
+      const p = getProject(id);
+      applyPatch(p, validated(projectSettings, rest));
+      save();
+      routeCache = null;
+      return { project: projectView(p) };
+    },
+    'POST /api/ports/settings': async (req) => {
+      const { port: rawPort, label, ...rest } = await readJson(req);
+      const target = toPort(rawPort);
+      const patch = validated(portSettings, rest);
+      if (label !== undefined) {
+        const text = String(label ?? '').trim().slice(0, 80);
+        if (text) state.labels[target] = text;
+        else delete state.labels[target];
+      }
+      const next = applyPatch({ ...state.portSettings[target] }, patch);
+      for (const [k, v] of Object.entries(next)) if (v === false) delete next[k];
+      if (Object.keys(next).length) state.portSettings[target] = next;
+      else delete state.portSettings[target];
+      save();
+      return { portSettings: state.portSettings[target] ?? {}, label: state.labels[target] ?? null };
+    },
+    'GET /api/settings': () => ({ settings: settingsOf() }),
+    'POST /api/settings': async (req) => {
+      const patch = validated(globalSettings, await readJson(req));
+      state.settings = applyPatch({ ...state.settings }, patch);
+      runner.maxLines = settingsOf().logLines;
+      save();
+      return { settings: settingsOf() };
+    },
     'GET /api/network': () => ({ networks: localNetworks() }),
     'GET /api/system': () => systemView(),
     'GET /api/activity': () => ({ activity }),
     'POST /api/scan': async (req) => {
       const body = await readJson(req);
-      const ports = body.ports === undefined ? undefined : Array.isArray(body.ports) ? body.ports.map(toPort) : null;
+      const ports = body.ports === undefined ? settingsOf().scanPorts : Array.isArray(body.ports) ? body.ports.map(toPort) : null;
       if (ports === null) throw new HttpError(400, 'ports must be an array');
       // Progress goes to every open panel and terminal UI as 'scan' events, at most ten a second.
       const found = new Set();
@@ -506,6 +615,16 @@ function createServer({ port, version, gateway: publicPorts = false }) {
   const server = http.createServer(onRequest);
   server.on('upgrade', onUpgrade);
   server.requestTimeout = 60000;
+  if (autoStart) {
+    server.once('listening', () => {
+      for (const p of state.projects) {
+        if (!p.autoStart) continue;
+        const scripts = projects.inspect(p.path).scripts;
+        const script = p.defaultScript && Object.hasOwn(scripts, p.defaultScript) ? p.defaultScript : projects.mainScript(scripts);
+        if (script) startScript(p, script).catch((err) => record('autostart-failed', { project: p.name, projectId: p.id, script, error: err.message }));
+      }
+    });
+  }
 
   // HTTPS once `lochub trust` made the certificate authority. The panel port serves both:
   // a TLS connection starts with byte 0x16, a plain HTTP request with a letter.
@@ -535,7 +654,7 @@ function createServer({ port, version, gateway: publicPorts = false }) {
   const extra = [];
   // https: whether addresses use HTTPS (the authority is trusted), and on which port.
   const gatewayPorts = { http: null, https: null, tls: !!tlsOpts && isTrusted() };
-  if (publicPorts && process.env.LOCALHUB_GATEWAY_PORTS !== '0') {
+  if (publicPorts && process.env.LOCALHUB_GATEWAY_PORTS !== '0' && settingsOf().gatewayPorts) {
     server.once('listening', async () => {
       const plainServers = await listenLoopback(80, onRequest, onUpgrade);
       if (plainServers.length) gatewayPorts.http = 80;

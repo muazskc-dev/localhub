@@ -159,4 +159,7 @@ function discover({ exclude = [], home = os.homedir(), limit = 100 } = {}) {
   return found;
 }
 
-export { inspect, scanRoot, normalizePath, findProjectRoot, readPackage, discover, samePath, SCRIPT_NAME };
+// The script a project is usually started with.
+const mainScript = (scripts) => ['dev', 'start', 'serve', 'preview'].find((s) => Object.hasOwn(scripts, s)) ?? null;
+
+export { inspect, scanRoot, normalizePath, findProjectRoot, readPackage, discover, samePath, mainScript, SCRIPT_NAME };

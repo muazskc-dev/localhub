@@ -10,10 +10,10 @@ const DEV_PORTS = [3000, 3001, 3002, 3003, 4000, 4200, 4321, 5000, 5001, 5173, 5
 const MAX_HOSTS = 1024;
 
 // HTTP GET to a local port. `ok` means "answered HTTP", whatever the status code.
-function healthCheck(port, { host = '127.0.0.1', timeout = 1500 } = {}) {
+function healthCheck(port, { host = '127.0.0.1', timeout = 1500, path = '/' } = {}) {
   const started = Date.now();
   return new Promise((resolve) => {
-    const req = http.get({ host, port, path: '/', timeout, headers: { 'User-Agent': 'localhub-health' } }, (res) => {
+    const req = http.get({ host, port, path: path || '/', timeout, headers: { 'User-Agent': 'localhub-health' } }, (res) => {
       res.destroy();
       resolve({ ok: true, status: res.statusCode, ms: Date.now() - started });
     });

@@ -73,7 +73,7 @@ const isLoopback = (a) => /^127\./.test(a) || a === '::1' || /^::ffff:127\./i.te
 const isExposed = (p) => p.addresses.some((a) => !isLoopback(a));
 
 // ctx: { procs, runs (running run objects), projects (config entries with name), labels, containers }
-function annotate(ports, { procs, runs, projects, labels, containers = [] }) {
+function annotate(ports, { procs, runs, projects, labels, containers = [], portSettings = {}, staleSeconds = STALE_SECONDS }) {
   const owners = new Map(); // pid -> run
   for (const run of runs) for (const pid of descendants(run.pid, procs)) owners.set(pid, run);
 
@@ -95,10 +95,13 @@ function annotate(ports, { procs, runs, projects, labels, containers = [] }) {
       source,
       run: run ? { projectId: run.projectId, script: run.script } : null,
       project: project ? { id: project.id, name: project.name, path: project.path } : projectFor(p, projects),
-      stale: source !== 'localhub' && isDevProcess(p) && (p.uptime ?? 0) > STALE_SECONDS,
+      stale: source !== 'localhub' && isDevProcess(p) && (p.uptime ?? 0) > staleSeconds,
       label: labels[p.port] || null,
       exposed: isExposed(p),
       url: null, // the project's name.localhost address, filled in by the server
+      note: portSettings[p.port]?.note ?? null,
+      pinned: !!portSettings[p.port]?.pinned,
+      userProtected: !!portSettings[p.port]?.protect, // protected by the user in LocalHub's port settings
       container: container ? { id: container.id, name: container.name, image: container.image } : null,
     };
   });

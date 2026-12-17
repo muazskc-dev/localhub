@@ -49,11 +49,14 @@ One entry per listening TCP port and process in `lochub ports --json`.
 | `exposed` | boolean | Bound to an address other devices on the network can reach |
 | `url` | string \| null | The project's named address, such as `http://storefront.localhost/`; null for ports that are not a project's dev server, and from `lochub ports --json` when no LocalHub panel is running |
 | `source` | string | `localhub`, `self`, `external`, `orphan`, `docker`, `service` or `system` |
-| `stale` | boolean | A dev server running for more than 24 hours |
+| `stale` | boolean | A dev server running longer than the stale setting (24 hours by default) |
 | `protected` | string \| null | Why LocalHub refuses to stop this process, or null |
 | `uptime` | number \| null | Seconds since the process started |
 | `memory` | number \| null | Resident memory in bytes |
 | `label` | string \| null | Label set for this port in LocalHub |
+| `note` | string \| null | Note set for this port in LocalHub |
+| `pinned` | boolean | Pinned to the top in LocalHub |
+| `userProtected` | boolean | Protected in LocalHub's port settings: bulk stops, conflict fixes and agents leave it running |
 | `run` | object \| null | `{ projectId, script }` when a LocalHub script owns the port |
 | `project` | object \| null | `{ id, name, path }`; `id` is null for a project that is not registered |
 | `container` | object \| null | `{ id, name, image }` when a Docker container publishes the port |

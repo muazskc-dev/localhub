@@ -113,6 +113,7 @@ export async function callTool(api, name, args = {}) {
       }
       const blocked = owners.find((p) => p.protected);
       if (blocked) throw new ToolError(`Refusing to stop PID ${blocked.pid} (${blocked.name}): ${blocked.protected}`);
+      if (owners.some((p) => p.userProtected)) throw new ToolError(`Port ${args.port} is protected in LocalHub's port settings; the user has to stop it.`);
       const stopped = [];
       for (const pid of new Set(owners.map((p) => p.pid))) {
         const r = await api.post('/api/kill', { port: args.port, pid });
@@ -127,6 +128,7 @@ export async function callTool(api, name, args = {}) {
       return {
         projects: projects.map((p) => ({
           id: p.id, name: p.name, url: p.url, path: p.path, packageManager: p.pm, scripts: p.scripts, needsInstall: p.needsInstall,
+          defaultScript: p.defaultScript ?? null, port: p.port ?? p.lastPort ?? null,
           running: p.runs.filter((r) => r.status === 'running').map((r) => ({ script: r.script, pid: r.pid, port: r.logPort ?? p.lastPort, startedAt: new Date(r.startedAt).toISOString() })),
         })),
       };

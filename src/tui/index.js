@@ -13,7 +13,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 export async function runTui({ port, version, lang }) {
   setLang(detectLang(lang));
-  const server = await startOrAttach(port, version);
+  const server = await startOrAttach(port, version, { autoStart: true });
   const client = await connect(port);
   const url = `http://127.0.0.1:${port}/`;
   const out = process.stdout;
