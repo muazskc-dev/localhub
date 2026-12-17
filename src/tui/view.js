@@ -156,7 +156,7 @@ function portsView(s, W, H, t) {
     out.push(paint('gray', ` ${'╌'.repeat(W - 2)}`),
       line('command', p.cmd),
       line('process', `${tr('tui.pidParent', { pid: p.pid ?? '?', ppid: p.ppid ?? '?' })}  ${p.protected ? tr('tui.protected', { reason: p.protected }) : ''}`),
-      line('address', p.addresses.map((a) => `${a}:${p.port}`).join('  ') + (onLan(p) ? `   ${tr('tui.reachable')}` : '')),
+      line('address', (p.url ? `${p.url}   ` : '') + p.addresses.map((a) => `${a}:${p.port}`).join('  ') + (onLan(p) ? `   ${tr('tui.reachable')}` : '')),
       line(p.container ? 'container' : 'project', p.container ? `${p.container.name}  ${p.container.image}  ${p.container.id.slice(0, 12)}` : p.project ? `${p.project.name}  ${p.project.path ?? ''}` : null),
       line('started', p.run ? tr('tui.byLocalHub', { script: p.run.script }) : sourceName(p.source)));
   }
@@ -182,7 +182,8 @@ function projectsView(s, W, H, t) {
       const p = r.project;
       const warn = p.needsInstall ? paint('yellow', `  ⚠ ${p.needsInstall} (${tr('tui.installHint')})`) : '';
       const missing = p.exists === false ? paint('red', `  ${tr('tui.folderMissing')}`) : '';
-      return ` ${paint('bold', p.name)}  ${paint('gray', `${p.pm || '-'}  ${p.path}`)}${warn}${missing}`;
+      const url = p.url ? `${paint('cyan', p.url)}  ` : '';
+      return ` ${paint('bold', p.name)}  ${url}${paint('gray', `${p.pm || '-'}  ${p.path}`)}${warn}${missing}`;
     }
     const run = r.run;
     const port = run?.status === 'running' && (run.logPort || r.project.lastPort);
@@ -265,7 +266,7 @@ function helpView(s, W) {
 
 const HINTS = {
   ports: [['↑↓', 'move'], ['enter', 'details'], ['k', 'stop'], ['o', 'open'], ['c', 'check'], ['/', 'search'], ['f', 'filter']],
-  projects: [['↑↓', 'move'], ['enter', 'runStop'], ['r', 'restart'], ['l', 'logs'], ['i', 'install'], ['a', 'add'], ['x', 'remove']],
+  projects: [['↑↓', 'move'], ['enter', 'runStop'], ['o', 'open'], ['r', 'restart'], ['l', 'logs'], ['i', 'install'], ['a', 'add'], ['x', 'remove']],
   logs: [['←→', 'switch'], ['enter', 'runStop']],
   network: [['s', 'scan'], ['↑↓', 'move'], ['o', 'open']],
 };

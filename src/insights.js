@@ -98,6 +98,7 @@ function annotate(ports, { procs, runs, projects, labels, containers = [] }) {
       stale: source !== 'localhub' && isDevProcess(p) && (p.uptime ?? 0) > STALE_SECONDS,
       label: labels[p.port] || null,
       exposed: isExposed(p),
+      url: null, // the project's name.localhost address, filled in by the server
       container: container ? { id: container.id, name: container.name, image: container.image } : null,
     };
   });

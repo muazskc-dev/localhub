@@ -145,7 +145,10 @@ function projectCard(p) {
         el('div', { class: 'project-meta' },
           p.pm && badge(p.pm, null, 'mono'),
           !running && p.lastPort && el('span', { class: 'mono', title: t('projects.lastPort'), text: `:${p.lastPort}` }),
-          el('span', { class: 'project-path', title: p.path, text: p.path }))),
+          el('span', { class: 'project-path', title: p.path, text: p.path })),
+        p.url && el('div', { class: 'project-host' },
+          el('a', { class: 'host-link mono', href: p.url, target: '_blank', rel: 'noreferrer', text: p.url.replace(/^https?:\/\/|\/$/g, '') }),
+          iconButton('tag', t('projects.renameHost', { project: p.name }), () => renameHost(p)))),
       el('div', { class: 'row nowrap' },
         installRun && iconButton('terminal', t('projects.installOutput'), () => openLog(p.id, 'install')),
         iconButton('folderOpen', t('projects.openFolder'), () => openFolder(p)),
@@ -239,6 +242,17 @@ async function toggleFavorite(p) {
   } catch (err) {
     toast(err.message, 'error');
   }
+}
+
+async function renameHost(p) {
+  const value = await openDialog({ title: t('projects.renameHost', { project: p.name }), ok: t('dialog.labelOk'), input: { label: t('projects.hostLabel'), value: p.host || '' } });
+  if (value === null) return;
+  try {
+    await api('POST', '/api/projects/host', { id: p.id, host: value.trim().toLowerCase() });
+  } catch (err) {
+    toast(err.message, 'error');
+  }
+  loadProjects();
 }
 
 export async function openFolder(p) {

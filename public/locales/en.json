@@ -425,5 +425,8 @@
   "tui.help.suggest": "add the suggested projects (running dev servers, code folders)",
   "tui.addSuggested": { "one": "Add {count} suggested project?", "other": "Add {count} suggested projects?" },
   "tui.addedMany": { "one": "Added {count} project", "other": "Added {count} projects" },
-  "tui.oldHub": "LocalHub {version} is running here: restart it to use {current}"
+  "tui.oldHub": "LocalHub {version} is running here: restart it to use {current}",
+  "projects.renameHost": "Change the address of {project}",
+  "projects.hostLabel": "Name before .localhost",
+  "ports.named": "Address"
 }

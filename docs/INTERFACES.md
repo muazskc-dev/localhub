@@ -46,6 +46,7 @@ One entry per listening TCP port and process in `lochub ports --json`.
 | `cmd` | string \| null | Command line; null when the OS does not show it |
 | `addresses` | string[] | Addresses the port is bound to, such as `127.0.0.1` or `::` |
 | `exposed` | boolean | Bound to an address other devices on the network can reach |
+| `url` | string \| null | The project's named address, such as `http://storefront.localhost/`; null for ports that are not a project's dev server, and from `lochub ports --json` when no LocalHub panel is running |
 | `source` | string | `localhub`, `self`, `external`, `orphan`, `docker`, `service` or `system` |
 | `stale` | boolean | A dev server running for more than 24 hours |
 | `protected` | string \| null | Why LocalHub refuses to stop this process, or null |

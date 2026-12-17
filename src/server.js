@@ -17,7 +17,7 @@ import * as config from './config.js';
 import { annotate } from './insights.js';
 import { healthCheck, scanNetwork, localNetworks } from './net.js';
 import { Runner } from './runner.js';
-import { assignHosts, validHost, routeTable } from './names.js';
+import { assignHosts, validHost, routeTable, urlFor } from './names.js';
 import { createGateway, hostName, listenLoopback } from './gateway.js';
 
 const PUBLIC = path.join(import.meta.dirname, '..', 'public');
@@ -169,8 +169,10 @@ function createServer({ port, version, gateway: publicPorts = false }) {
     return p;
   }
 
+  const addressOf = (host) => urlFor(host, { http: gatewayPorts.http, panelPort: port });
+
   function projectView(p) {
-    return { ...p, ...projects.inspect(p.path), id: p.id, path: p.path, runs: runner.forProject(p.id) };
+    return { ...p, ...projects.inspect(p.path), id: p.id, path: p.path, url: addressOf(p.host), runs: runner.forProject(p.id) };
   }
 
   // One OS snapshot -> annotated ports; also records the port each running project uses.
@@ -181,6 +183,11 @@ function createServer({ port, version, gateway: publicPorts = false }) {
     // Ask Docker only when one of its processes holds a port: `docker ps` is slow without Docker.
     const containers = raw.some((p) => system.isDockerProcess(p.name)) ? await system.readContainers() : [];
     const ports = annotate(raw, { procs: snap.procs, runs: runner.running(), projects: named, labels: state.labels, containers });
+    const hostOf = new Map(state.projects.map((p) => [p.id, p.host]));
+    for (const p of ports) {
+      const id = p.run?.projectId ?? p.project?.id;
+      if (hostOf.has(id) && ['localhub', 'external', 'orphan'].includes(p.source)) p.url = addressOf(hostOf.get(id));
+    }
     // A project's main port: the one its output printed as a URL, else the lowest it listens on.
     const byProject = new Map();
     for (const p of ports) {

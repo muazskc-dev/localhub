@@ -35,6 +35,9 @@ export function assignHosts(projects) {
   return changed;
 }
 
+// The address of a project: no port when the gateway has port 80, else the panel's port.
+export const urlFor = (host, { http, panelPort }) => (http === 80 ? `http://${host}.localhost/` : `http://${host}.localhost:${panelPort}/`);
+
 // The address to reach a port on: IPv4 when the server accepts it, else ::1.
 function loopbackFor(addresses) {
   return addresses.some((a) => a === '127.0.0.1' || a === '0.0.0.0' || a === '::') ? '127.0.0.1' : '::1';

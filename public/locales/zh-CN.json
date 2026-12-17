@@ -425,5 +425,8 @@
   "tui.help.suggest": "添加推荐的项目（正在运行的开发服务器、代码文件夹）",
   "tui.addSuggested": { "other": "添加 {count} 个推荐项目？" },
   "tui.addedMany": { "other": "已添加 {count} 个项目" },
-  "tui.oldHub": "这里运行的是 LocalHub {version}：重启后才能使用 {current}"
+  "tui.oldHub": "这里运行的是 LocalHub {version}：重启后才能使用 {current}",
+  "projects.renameHost": "更改 {project} 的地址",
+  "projects.hostLabel": ".localhost 前面的名称",
+  "ports.named": "地址"
 }

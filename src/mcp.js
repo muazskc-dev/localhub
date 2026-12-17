@@ -66,7 +66,7 @@ class ToolError extends Error {}
 
 function portView(p) {
   return {
-    port: p.port, pid: p.pid, process: p.name, source: p.source, exposed: p.exposed, addresses: p.addresses,
+    port: p.port, url: p.url, pid: p.pid, process: p.name, source: p.source, exposed: p.exposed, addresses: p.addresses,
     project: p.project?.name ?? null, projectPath: p.project?.path ?? null, container: p.container, label: p.label,
     script: p.run?.script ?? null, uptimeSeconds: p.uptime, memoryBytes: p.memory, stale: p.stale, protected: p.protected, command: p.cmd,
   };
@@ -120,7 +120,7 @@ export async function callTool(api, name, args = {}) {
       const { projects } = await api.get('/api/projects');
       return {
         projects: projects.map((p) => ({
-          id: p.id, name: p.name, path: p.path, packageManager: p.pm, scripts: p.scripts, needsInstall: p.needsInstall,
+          id: p.id, name: p.name, url: p.url, path: p.path, packageManager: p.pm, scripts: p.scripts, needsInstall: p.needsInstall,
           running: p.runs.filter((r) => r.status === 'running').map((r) => ({ script: r.script, pid: r.pid, port: r.logPort ?? p.lastPort, startedAt: new Date(r.startedAt).toISOString() })),
         })),
       };

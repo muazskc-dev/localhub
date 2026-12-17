@@ -105,6 +105,17 @@ export async function runCommand({ script, port, version, force = false, yes = f
     }
   };
 
+  // Prints the project's address once its dev server listens.
+  const announce = async (id) => {
+    for (let i = 0; i < 240; i++) {
+      await new Promise((r) => setTimeout(r, 500));
+      if (run?.id !== id || stopping) return;
+      const ports = (await client.get('/api/ports').catch(() => null))?.ports ?? [];
+      const mine = ports.find((p) => p.run?.projectId === project.id && p.url);
+      if (mine) return note(`→ ${styleText(['bold', 'cyan'], mine.url, { stream: process.stderr })}`);
+    }
+  };
+
   let stopping = false;
   process.on('SIGINT', () => {
     if (stopping || following || !run) return done(null);
@@ -121,6 +132,7 @@ export async function runCommand({ script, port, version, force = false, yes = f
     busyPort = null;
     run = await start();
     await catchUp();
+    announce(run.id);
     end = await finished;
     // A script that died because its port is taken gets one more try once the port is free.
     if (attempt > 0 || following || stopping || !end || end.exitCode === 0 || !busyPort) break;

@@ -374,7 +374,7 @@ test('CLI: run registers the project, streams its output and returns its exit co
   fs.writeFileSync(path.join(dir, 'script.js'), `
     const mode = process.argv[2];
     if (mode === 'fail') { console.log('hello from fail'); console.error('oops'); process.exit(3); }
-    require('node:net').createServer().listen(Number(process.env.RUN_PORT), '127.0.0.1', () => { console.log('listening'); setTimeout(() => process.exit(0), 300); });
+    require('node:net').createServer().listen(Number(process.env.RUN_PORT), '127.0.0.1', () => { console.log('listening'); setTimeout(() => process.exit(0), 1500); });
   `);
   fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify({ name: 'run-app', scripts: { fail: 'node script.js fail', busy: 'node script.js busy' } }));
 
@@ -406,6 +406,7 @@ test('CLI: run frees a port the script reports as taken and tries again', async 
   assert.equal(forced.code, 0, forced.stderr);
   assert.match(forced.stderr, new RegExp(`freed port ${holder.port}`));
   assert.match(forced.stdout, /listening/);
+  assert.match(forced.stderr, /→ http:\/\/run-app\.localhost:\d+\//, 'prints the address once the server listens');
   assert.ok(await waitUntil(() => !isAlive(holder.pid)), 'the old owner was stopped');
 });
 
@@ -431,6 +432,11 @@ test('name.localhost on the panel port reaches the running dev server', async ()
   started.add(run.run.pid);
   try {
     assert.ok(await waitUntil(async () => (await request(hubPort, { headers: { Host: host } })).body === 'ok', 15000), 'forwarded to the fixture server');
+    const url = `http://${app.host}.localhost:${hubPort}/`;
+    const { ports } = await getJson('/api/ports');
+    assert.ok(ports.some((p) => p.run?.projectId === app.id && p.url === url), 'port objects carry the address');
+    assert.ok(ports.filter((p) => p.source === 'system').every((p) => p.url === null));
+    assert.equal((await getJson('/api/projects')).projects.find((p) => p.id === app.id).url, url);
     assert.equal((await request(hubPort, { headers: { Host: `nope.localhost:${hubPort}` } })).status, 404);
     assert.equal((await request(hubPort, { path: '/api/health', headers: { Host: `localhub.localhost:${hubPort}` } })).status, 200, 'localhub.localhost is the panel');
   } finally {

@@ -114,13 +114,13 @@ function portRow(p) {
   el('td', { class: 'port' }, el('button', { type: 'button', class: 'sort', text: String(p.port), 'aria-label': t('ports.details', { port: String(p.port) }), on: { click: () => openDrawer(key) } })),
   el('td', { title: p.cmd || '' }, el('span', { text: p.name || t('common.unknownProcess') }), ' ', el('span', { class: 'pid', text: p.pid ?? '' })),
   el('td', {}, badge(t(`source.${p.source}`), SOURCE_TONE[p.source]), exposedBadge(p)),
-  el('td', { title: p.project?.path || '', text: project || '—' }),
+  el('td', { title: p.project?.path || '' }, p.url ? el('a', { href: p.url, target: '_blank', rel: 'noreferrer', text: project }) : project || '—'),
   el('td', { class: 'num' }, fmtDuration(p.uptime), p.stale && el('span', {}, ' ', badge(t('status.stale'), 'amber'))),
   el('td', { class: 'num', text: fmtBytes(p.memory) }),
   el('td', {}, health ? healthBadge(health) : button(t('action.check'), (e) => { e.stopPropagation(); check(p); }, { variant: 'tertiary', label: t('action.checkPort', { port: String(p.port) }) })),
   el('td', { class: 'actions' }, el('div', { class: 'row' },
-    iconButton('external', t('action.openPort', { port: String(p.port) }), () => window.open(urlFor(p.port), '_blank', 'noreferrer')),
-    iconButton('copy', t('action.copyUrl', { port: String(p.port) }), () => copyText(urlFor(p.port))),
+    iconButton('external', t('action.openPort', { port: String(p.port) }), () => window.open(p.url || urlFor(p.port), '_blank', 'noreferrer')),
+    iconButton('copy', t('action.copyUrl', { port: String(p.port) }), () => copyText(p.url || urlFor(p.port))),
     p.container ? el('button', { type: 'button', class: 'btn', 'data-size': 'small', on: { click: (e) => { e.stopPropagation(); stopContainer(p); } } }, t('action.stopContainer'))
       : p.protected ? el('span', { class: 'small muted', title: p.protected, text: t('ports.protected') })
       : el('button', { type: 'button', class: 'btn', 'data-size': 'small', 'aria-label': t('action.stopProcessOn', { port: String(p.port) }), on: { click: stop } }, t('action.stop')))));
@@ -261,6 +261,7 @@ function renderDrawer() {
       [t('ports.pid'), el('span', { class: 'mono', text: String(p.pid ?? '—') })],
       [t('ports.ppid'), el('span', { class: 'mono', text: String(p.ppid ?? '—') })],
       [t('ports.col.source'), badge(t(`source.${p.source}`), SOURCE_TONE[p.source])],
+      p.url && [t('ports.named'), el('a', { class: 'mono', href: p.url, target: '_blank', rel: 'noreferrer', text: p.url })],
       [t('ports.addresses'), el('span', { class: 'mono', text: p.addresses.join(', ') })],
       [t('ports.col.uptime'), [fmtDuration(p.uptime), p.stale ? ' ' : '', p.stale && badge(t('status.stale'), 'amber')]],
       [t('ports.col.memory'), fmtBytes(p.memory)],

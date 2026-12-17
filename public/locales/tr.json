@@ -425,5 +425,8 @@
   "tui.help.suggest": "önerilen projeleri ekle (çalışan sunucular, kod klasörleri)",
   "tui.addSuggested": { "other": "{count} önerilen proje eklensin mi?" },
   "tui.addedMany": { "other": "{count} proje eklendi" },
-  "tui.oldHub": "burada LocalHub {version} çalışıyor: {current} için yeniden başlat"
+  "tui.oldHub": "burada LocalHub {version} çalışıyor: {current} için yeniden başlat",
+  "projects.renameHost": "{project} adresini değiştir",
+  "projects.hostLabel": ".localhost öncesindeki ad",
+  "ports.named": "Adres"
 }

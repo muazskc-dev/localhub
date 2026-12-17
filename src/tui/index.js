@@ -217,7 +217,7 @@ export async function runTui({ port, version, lang }) {
         s.source = SOURCES[(SOURCES.indexOf(s.source) + 1) % SOURCES.length];
         s.sel.ports = 0;
       } else if (p && str === 'k') killPort(p);
-      else if (p && str === 'o') openUrl(`http://localhost:${p.port}/`);
+      else if (p && str === 'o') openUrl(p.url || `http://localhost:${p.port}/`);
       else if (p && str === 'c') {
         client.get(`/api/check?port=${p.port}`).then((r) => toast(`:${p.port}  ${r.ok ? `HTTP ${r.status} · ${r.ms} ms` : r.error}`, r.ok ? 'ok' : 'error'), fail);
       }
@@ -243,6 +243,7 @@ export async function runTui({ port, version, lang }) {
           await Promise.all([loaders.projects(), loaders.suggestions()]);
         });
       } else if (r && key.name === 'return') toggle(r.project, r.script, r.run);
+      else if (r && str === 'o' && r.project.url) openUrl(r.project.url);
       else if (r && str === 'r') {
         (async () => {
           if (r.run?.status === 'running') await client.post('/api/stop', { id: r.project.id, script: r.script });
