@@ -199,7 +199,7 @@ function createServer({ port, version }) {
     const dir = projects.normalizePath(input);
     if (!dir || !fs.existsSync(dir) || !fs.statSync(dir).isDirectory()) throw new HttpError(400, 'Folder not found');
     if (!fs.existsSync(path.join(dir, 'package.json'))) throw new HttpError(400, 'No package.json in this folder');
-    const existing = state.projects.find((p) => path.relative(p.path, dir) === '');
+    const existing = state.projects.find((p) => projects.samePath(p.path, dir));
     if (existing) return existing;
     const project = { id: crypto.randomUUID(), path: dir, name: projects.inspect(dir).name, lastPort: null };
     state.projects.push(project);
@@ -284,7 +284,7 @@ function createServer({ port, version }) {
         found: projects.scanRoot(root).map((dir) => ({
           path: dir,
           name: projects.inspect(dir).name,
-          added: state.projects.some((p) => path.relative(p.path, dir) === ''),
+          added: state.projects.some((p) => projects.samePath(p.path, dir)),
         })),
       };
     },

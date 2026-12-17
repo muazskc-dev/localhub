@@ -258,3 +258,15 @@ test('lochub run: picks the main script and reads "port in use" errors', async (
   assert.equal(portInUse("  code: 'EADDRINUSE',"), null);
   assert.equal(portInUse('ready on http://localhost:3000/'), null);
 });
+
+test('samePath follows links, so a project reached through a symlink is not added twice', (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'localhub-link-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const target = path.join(dir, 'app');
+  const link = path.join(dir, 'link');
+  fs.mkdirSync(target);
+  fs.symlinkSync(target, link, 'junction'); // a junction needs no admin rights on Windows
+  assert.ok(projects.samePath(target, link));
+  assert.ok(projects.samePath(target, path.join(target, '.')));
+  assert.ok(!projects.samePath(target, dir));
+});

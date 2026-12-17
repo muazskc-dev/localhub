@@ -128,8 +128,20 @@ function findProjectRoot(file) {
 const CODE_DIRS = ['', 'dev', 'Dev', 'code', 'Code', 'projects', 'Projects', 'repos', 'src', 'workspace', 'work', 'Developer', 'Sites', 'git', 'GitHub',
   'Desktop', 'Documents', 'Downloads', path.join('Documents', 'GitHub'), path.join('Documents', 'Projects'), path.join('source', 'repos')];
 
-// Same folder? Windows and macOS compare paths without case.
-const samePath = (a, b) => path.relative(a, b) === '' || (process.platform !== 'linux' && a.toLowerCase() === b.toLowerCase());
+// Same folder? Links are followed (on macOS /var is /private/var, and a project can be reached
+// through a symlink), and Windows and macOS compare without case.
+const real = (p) => {
+  try {
+    return fs.realpathSync.native(p);
+  } catch {
+    return p;
+  }
+};
+function samePath(a, b) {
+  if (path.relative(a, b) === '') return true;
+  const [ra, rb] = [real(a), real(b)];
+  return path.relative(ra, rb) === '' || (process.platform !== 'linux' && ra.toLowerCase() === rb.toLowerCase());
+}
 
 // Projects in the usual code folders, for suggesting what to add. Skips `exclude` (paths).
 function discover({ exclude = [], home = os.homedir(), limit = 100 } = {}) {

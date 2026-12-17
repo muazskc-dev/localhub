@@ -31,6 +31,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 ### Fixed
 
 - A project removed from LocalHub is not suggested again.
+- A project folder reached through a link (such as `/var` on macOS, or a symlink or junction)
+  is recognized as the same project instead of being added twice.
 - An unreadable `config.json` is copied to `config.json.unreadable-<time>` before LocalHub
   starts with an empty config, instead of being overwritten on the next save.
 

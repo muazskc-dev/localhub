@@ -384,7 +384,7 @@ test('CLI: run registers the project, streams its output and returns its exit co
   assert.match(failed.stderr, /oops/);
   assert.match(failed.stderr, /run-app · fail/);
   const saved = JSON.parse(fs.readFileSync(path.join(TMP, 'run-config', 'config.json'), 'utf8'));
-  assert.equal(saved.projects[0].path, dir, 'registered on first use');
+  assert.equal(fs.realpathSync(saved.projects[0].path), fs.realpathSync(dir), 'registered on first use');
 
   const unknown = await lochubRun(['nope', '--port', port]);
   assert.equal(unknown.code, 1);
