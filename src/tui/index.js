@@ -74,6 +74,10 @@ export async function runTui({ port, version, lang }) {
     } else if (event === 'run') loaders.projects().catch(fail);
     else if (event === 'scan' && s.scan?.running) s.scan.progress = data;
     else if (event === 'shares' && s.shares) s.shares = { ...s.shares, shares: data.shares };
+    else if (event === 'cloudflared') {
+      const mb = (n) => (n / 1048576).toFixed(1);
+      s.toast = { text: `${t('shares.downloading')} ${mb(data.received)}${data.total ? ` / ${mb(data.total)}` : ''} MB`, kind: 'info', at: Date.now() };
+    }
     else if (event === 'failure') {
       s.toast = { text: t('tui.failed', { name: `${data.project}:${data.script}`, summary: data.summary || `exit ${data.exitCode}` }), kind: 'error', at: Date.now() + 6000 };
     }
@@ -219,7 +223,17 @@ export async function runTui({ port, version, lang }) {
   }
   async function shareForm(preset) {
     if (!s.shares) await loaders.shares();
-    if (!s.shares.cloudflared) return toast(`${t('tui.noCloudflared')} ${s.shares.installHint}`, 'error');
+    if (!s.shares.cloudflared) {
+      if (!s.shares.canDownload) return toast(`${t('tui.noCloudflared')} ${s.shares.installHint}`, 'error');
+      // One question, then the download (progress in the footer), then on to the share form.
+      return ask(t('tui.downloadCloudflared'), async () => {
+        toast(t('shares.downloading'), 'info');
+        await client.post('/api/cloudflared/install');
+        toast(t('shares.downloaded'), 'ok');
+        await loaders.shares();
+        await shareForm(preset);
+      });
+    }
     const targets = shareTargets();
     if (!targets.length) return toast(t('shares.nothingRunning'), 'error');
     s.form = {

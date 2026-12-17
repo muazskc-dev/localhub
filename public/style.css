@@ -552,6 +552,8 @@ dialog::backdrop { background: oklch(0 0 0 / 0.5); }
 .toasts { position: fixed; right: var(--s4); bottom: var(--s4); z-index: 20; display: grid; gap: var(--s2); max-width: min(420px, calc(100vw - 32px)); }
 .toast { padding: var(--s3) var(--s4); border: 1px solid var(--border); border-radius: var(--radius-large); background: var(--bg-100); box-shadow: 0 4px 12px var(--gray-alpha-200); overflow-wrap: anywhere; }
 .toast[data-tone="error"] { border-color: var(--red-400); }
+.toast-progress { display: grid; gap: var(--s2); min-width: 260px; }
+.toast-progress progress { width: 100%; height: 6px; accent-color: var(--green-700, currentColor); }
 
 /* ---------- narrow screens ---------- */
 

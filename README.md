@@ -136,9 +136,14 @@ Share a running dev server with someone else through [Cloudflare Tunnel](https:/
 Every share goes through a door in LocalHub first: an optional password (a generated one by
 default), an expiry (15 minutes to 1 day, or never), **view only** (visitors can look but not
 send forms or change data) and the last 50 requests (time, method, path and status; no IP
-addresses). Shares end when you stop them or when LocalHub exits. Sharing needs `cloudflared`
-(`winget install --id Cloudflare.cloudflared`, `brew install cloudflared`); LocalHub never
-downloads it. The tunnel token is kept in a file only you can read and is never shown again.
+addresses). Shares end when you stop them or when LocalHub exits.
+
+Sharing runs through `cloudflared`, Cloudflare's tunnel program. You do not install it yourself:
+the first time you share, LocalHub offers to download it (one click in the panel, one key in the
+terminal UI, a yes in `lochub share`). It comes from Cloudflare's official GitHub releases, is
+checked against the SHA-256 GitHub publishes for it, and is kept in LocalHub's config folder;
+nothing is installed system-wide and no admin rights are needed. A `cloudflared` you already
+installed (for example with `winget` or `brew`) is used instead. The tunnel token is kept in a file only you can read and is never shown again.
 Coding agents can list shares but cannot open one.
 
 ```sh

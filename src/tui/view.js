@@ -276,7 +276,10 @@ function qrView(s, W) {
 function sharesView(s, W, H, t) {
   const info = s.shares;
   if (!info) return [paint('gray', ` ${spinner(t)} ${tr('tui.loadingShares')}`)];
-  if (!info.cloudflared) return ['', `  ${paint('yellow', tr('tui.noCloudflared'))}`, `  ${paint('bold', info.installHint)}`];
+  if (!info.cloudflared) {
+    return info.canDownload ? ['', `  ${paint('bold', tr('shares.needModule'))}`, `  ${fit(tr('shares.needModuleText'), W - 4)}`, '', `  ${paint('yellow', 'n')} ${tr('tui.downloadKey')}`]
+      : ['', `  ${paint('yellow', tr('tui.noCloudflared'))}`, `  ${paint('bold', info.installHint)}`];
+  }
   if (!info.shares.length) return ['', paint('gray', `  ${tr('tui.noShares')}`)];
   const sel = Math.min(s.sel.shares, info.shares.length - 1);
   const out = [];

@@ -26,7 +26,7 @@ of script logs. Do not parse these.
 | `lochub kill <port> [--yes]` | Stops the process tree (or Docker container) on a port |
 | `lochub scan [<cidr>] [--ports a,b] [--json]` | Open dev ports on the local network; `--json` prints a [scan result](#scan-result) |
 | `lochub mcp` | MCP server on stdio ([tools](#mcp-tools)) |
-| `lochub share [<project\|port>] [--password [text]] [--expires 15m\|1h\|8h\|1d\|never] [--view-only] [--domain host]` | Shares a running dev server through Cloudflare Tunnel until Ctrl+C; prints its address (and password) |
+| `lochub share [<project\|port>] [--password [text]] [--expires 15m\|1h\|8h\|1d\|never] [--view-only] [--domain host] [--yes]` | Shares a running dev server through Cloudflare Tunnel until Ctrl+C; prints its address (and password). Without `cloudflared` it asks to download it first (`--yes` downloads without asking; without a terminal and without `--yes` it exits with an error) |
 | `lochub shares [--json]` / `lochub unshare <id\|all>` | Lists or stops shares |
 | `lochub tunnel [token\|forget]` | Own-domain tunnel status; `token` reads the token from stdin and saves it, `forget` removes it |
 | `lochub project [<name\|path>] [--set key=value]... [--json]` | A project's settings (the one in the current folder when no name is given); `--set` changes one ([keys](#config-file)), an empty value resets it |
@@ -107,7 +107,8 @@ or `$XDG_CONFIG_HOME/localhub`; `LOCALHUB_CONFIG_DIR` overrides it). It has a `v
 A newer LocalHub migrates older files; an older LocalHub keeps fields it does not know. An
 unreadable file is copied to `config.json.unreadable-<time>` before LocalHub starts with an
 empty one. `tui.json` in the same folder holds the terminal UI's language, and `tunnel-token`
-(readable only by you) the Cloudflare tunnel token.
+(readable only by you) the Cloudflare tunnel token. `bin/cloudflared` (`bin\cloudflared.exe` on
+Windows) is the `cloudflared` LocalHub downloaded, if it downloaded one.
 
 Settings in `config.json` (all optional; a missing key means the default):
 

@@ -12,6 +12,40 @@ export async function loadShares() {
   if (state.page === 'shares') renderShares();
 }
 
+// Sharing runs through cloudflared. When it is missing: one short explanation, one button, a
+// progress bar, and then on to what the user wanted. Returns true when cloudflared is ready.
+let downloading = null;
+// explained: the Shares page already shows the explanation next to its button, so no dialog then.
+export async function getCloudflared({ explained = false } = {}) {
+  const info = state.shares;
+  if (!info?.canDownload) {
+    toast(`${t('shares.noCloudflared')} ${info?.installHint ?? ''}`, 'error');
+    return false;
+  }
+  if (!downloading) {
+    if (!explained && !(await openDialog({ title: t('shares.needModule'), text: t('shares.needModuleText'), ok: t('shares.download') }))) return false;
+    const bar = el('progress', { max: 1, value: 0, 'aria-label': t('shares.downloading') });
+    const label = el('span', { text: t('shares.downloading') });
+    const node = el('div', { class: 'toast toast-progress', role: 'status' }, label, bar);
+    $('toasts').append(node);
+    const onProgress = (e) => {
+      const { received, total } = JSON.parse(e.data);
+      if (total) bar.value = received / total;
+      label.textContent = `${t('shares.downloading')} ${fmtBytes(received)}${total ? ` / ${fmtBytes(total)}` : ''}`;
+    };
+    state.events?.addEventListener('cloudflared', onProgress);
+    downloading = api('POST', '/api/cloudflared/install')
+      .then(() => { toast(t('shares.downloaded'), 'ok'); return true; }, (err) => { toast(err.message, 'error'); return false; })
+      .finally(async () => {
+        state.events?.removeEventListener('cloudflared', onProgress);
+        node.remove();
+        downloading = null;
+        await loadShares();
+      });
+  }
+  return downloading;
+}
+
 // Dev servers that can be shared: running projects and ports that are not LocalHub, system or protected.
 const shareablePorts = () => (state.ports || []).filter((p) => !isSystem(p) && !p.protected && !p.userProtected && !!(p.run || p.project || p.source === 'orphan'));
 const field = (label, control, hint) => el('label', { class: 'form-field' }, el('span', { class: 'form-label', text: label }), control, hint && el('span', { class: 'form-hint', text: hint }));
@@ -19,11 +53,8 @@ const field = (label, control, hint) => el('label', { class: 'form-field' }, el(
 /** The share dialog; `preset` is { projectId } or { port }. */
 export async function openShareDialog(preset = {}) {
   if (!state.shares) await loadShares();
+  if (!state.shares?.cloudflared && !(await getCloudflared())) return;
   const info = state.shares;
-  if (!info?.cloudflared) {
-    toast(t('shares.noCloudflared'), 'error');
-    return;
-  }
   const projects = runningRuns().map((r) => r.project).filter((p, i, a) => a.findIndex((x) => x.id === p.id) === i);
   const targets = [
     ...projects.map((p) => [`p:${p.id}`, p.name]),
@@ -134,13 +165,13 @@ export function renderShares() {
   }
   const info = state.shares;
   keepFocus(page, () => page.replaceChildren(
-    pageHead(t('shares.title'), t('shares.lede'), info?.cloudflared && button(t('shares.new'), () => openShareDialog(), { variant: 'primary', iconName: 'plus' })),
+    pageHead(t('shares.title'), t('shares.lede'), info && button(t('shares.new'), () => openShareDialog(), { variant: 'primary', iconName: 'plus' })),
     ...[!info ? el('div', { class: 'card card-body', 'aria-busy': 'true' }, el('div', { class: 'skeleton' }))
       : !info.cloudflared ? el('section', { class: 'card card-body' },
-        el('h3', { text: t('shares.noCloudflared') }),
-        el('p', { class: 'small', text: t('shares.noCloudflaredText') }),
-        el('div', { class: 'row' }, el('code', { class: 'mono', text: info.installHint }), iconButton('copy', t('action.copy'), () => copyText(info.installHint))),
-        el('div', { class: 'row gap-top' }, button(t('shares.checkAgain'), loadShares)))
+        el('h3', { text: t('shares.needModule') }),
+        el('p', { class: 'small', text: t('shares.needModuleText') }),
+        info.canDownload ? el('div', { class: 'row' }, button(t('shares.download'), async () => { if (await getCloudflared({ explained: true })) openShareDialog(); }, { variant: 'primary', iconName: 'download' }))
+          : el('div', { class: 'row' }, el('code', { class: 'mono', text: info.installHint }), iconButton('copy', t('action.copy'), () => copyText(info.installHint))))
         : [
           info.shares.length ? el('ul', { class: 'shares' }, info.shares.map(shareCard)) : emptyState({ iconName: 'share', title: t('shares.empty'), text: t('shares.emptyText') }),
           domainCard(info),

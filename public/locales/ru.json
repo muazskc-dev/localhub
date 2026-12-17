@@ -519,8 +519,6 @@
   "shares.empty": "Ничего не открыто",
   "shares.emptyText": "Откройте доступ к запущенному проекту, чтобы получить ссылку, которую может открыть любой.",
   "shares.noCloudflared": "Для общего доступа нужен cloudflared",
-  "shares.noCloudflaredText": "LocalHub открывает туннель с помощью cloudflared от Cloudflare. Установите его и проверьте снова:",
-  "shares.checkAgain": "Проверить снова",
   "shares.warning": "Пока доступ открыт, любой со ссылкой может зайти на этот сервер разработки из интернета. Не открывайте серверы с настоящими данными или секретами.",
   "shares.what": "Что открыть",
   "shares.kind": "Адрес",
@@ -608,5 +606,12 @@
   "tui.notePrompt": "заметка для :{port}",
   "tui.healthPrompt": "путь проверки для :{port}",
   "tui.stopShareConfirm": "Закрыть доступ к {name} ({url})?",
-  "tui.tokenPrompt": "токен туннеля"
+  "tui.tokenPrompt": "токен туннеля",
+  "shares.needModule": "Для общего доступа нужен ещё один компонент: cloudflared",
+  "shares.needModuleText": "cloudflared — бесплатная программа туннелей от Cloudflare. LocalHub один раз скачивает её из официальных релизов Cloudflare, проверяет и хранит в своей папке. В систему ничего не устанавливается.",
+  "shares.download": "Скачать и продолжить",
+  "shares.downloading": "Скачивание cloudflared…",
+  "shares.downloaded": "cloudflared готов",
+  "tui.downloadCloudflared": "Для общего доступа нужен cloudflared, программа туннелей Cloudflare. Скачать её сейчас в папку LocalHub?",
+  "tui.downloadKey": "скачивает его и открывает форму доступа"
 }

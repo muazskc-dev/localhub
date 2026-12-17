@@ -519,8 +519,6 @@
   "shares.empty": "没有正在分享的内容",
   "shares.emptyText": "分享一个正在运行的项目，就能得到任何人都能打开的链接。",
   "shares.noCloudflared": "分享需要 cloudflared",
-  "shares.noCloudflaredText": "LocalHub 使用 Cloudflare 的 cloudflared 打开隧道。安装后再检查：",
-  "shares.checkAgain": "再次检查",
   "shares.warning": "分享期间，拥有链接的任何人都能从互联网访问这个开发服务器。不要分享含有真实数据或机密的服务器。",
   "shares.what": "要分享的内容",
   "shares.kind": "地址",
@@ -608,5 +606,12 @@
   "tui.notePrompt": ":{port} 的备注",
   "tui.healthPrompt": ":{port} 的健康检查路径",
   "tui.stopShareConfirm": "停止分享 {name}（{url}）？",
-  "tui.tokenPrompt": "隧道令牌"
+  "tui.tokenPrompt": "隧道令牌",
+  "shares.needModule": "分享还需要一个组件：cloudflared",
+  "shares.needModuleText": "cloudflared 是 Cloudflare 的免费隧道程序。LocalHub 会从 Cloudflare 官方发布页下载一次、校验，并保存在自己的文件夹中。不会在系统中安装任何东西。",
+  "shares.download": "下载并继续",
+  "shares.downloading": "正在下载 cloudflared…",
+  "shares.downloaded": "cloudflared 已就绪",
+  "tui.downloadCloudflared": "分享需要 Cloudflare 的隧道程序 cloudflared。现在下载到 LocalHub 的文件夹吗？",
+  "tui.downloadKey": "下载并打开分享表单"
 }

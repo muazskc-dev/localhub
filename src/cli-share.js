@@ -5,6 +5,26 @@ import { styleText } from 'node:util';
 import { connect, isLocalHub, startOrAttach } from './tui/client.js';
 import { findProjectRoot, samePath } from './projects.js';
 import * as share from './share.js';
+import { assetName, installCloudflared } from './cloudflared.js';
+
+// No cloudflared: ask once (or --yes), download it with a progress line, and carry on.
+async function ensureCloudflared(yes) {
+  if (share.findCloudflared()) return;
+  const manual = `Install it with: ${share.installHint()}`;
+  if (!assetName()) throw new Error(`sharing needs cloudflared. ${manual}`);
+  if (!yes) {
+    if (!process.stdin.isTTY) throw new Error(`sharing needs cloudflared: run again with --yes to download it, or ${manual}`);
+    const rl = readline.createInterface({ input: process.stdin, output: process.stderr });
+    const answer = await rl.question(`Sharing needs cloudflared, Cloudflare's tunnel program. Download it into LocalHub's folder now? [Y/n] `);
+    rl.close();
+    if (/^n/i.test(answer.trim())) throw new Error(`sharing needs cloudflared. ${manual}`);
+  }
+  const mb = (n) => `${(n / 1048576).toFixed(1)} MB`;
+  const { version } = await installCloudflared({
+    onProgress: ({ received, total }) => process.stderr.write(`\r  downloading cloudflared  ${mb(received)}${total ? ` / ${mb(total)}` : ''}   `),
+  });
+  process.stderr.write(`\r  ${styleText('green', '✓')} cloudflared ${version ?? ''} downloaded and checked            \n`);
+}
 
 const EXPIRY = { '15m': 15, '1h': 60, '8h': 480, '1d': 1440, never: null };
 const out = (text) => process.stdout.write(`${text}\n`);
@@ -28,11 +48,11 @@ async function targetFor(client, what) {
 }
 
 /**
- * @param {{ what?: string, port: number, version: string, password?: string | true, expires?: string, viewOnly?: boolean, domain?: string }} o
+ * @param {{ what?: string, port: number, version: string, password?: string | true, expires?: string, viewOnly?: boolean, domain?: string, yes?: boolean }} o
  */
-export async function shareCommand({ what, port, version, password, expires = '1h', viewOnly = false, domain }) {
-  if (!share.findCloudflared()) throw new Error(`cloudflared is not installed. Install it with: ${share.installHint()}`);
+export async function shareCommand({ what, port, version, password, expires = '1h', viewOnly = false, domain, yes = false }) {
   if (!Object.hasOwn(EXPIRY, expires)) throw new Error(`--expires must be one of ${Object.keys(EXPIRY).join(', ')}`);
+  await ensureCloudflared(yes);
   const server = await startOrAttach(port, version);
   const client = await connect(port);
   const target = await targetFor(client, what);

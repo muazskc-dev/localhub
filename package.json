@@ -25,7 +25,7 @@
   },
   "scripts": {
     "start": "node bin/localhub.js",
-    "test": "node --test test/system.test.js test/features.test.js test/tui.test.js test/mcp.test.js test/gateway.test.js test/certs.test.js test/settings.test.js test/share.test.js test/smoke.test.js",
+    "test": "node --test test/system.test.js test/features.test.js test/tui.test.js test/mcp.test.js test/gateway.test.js test/certs.test.js test/settings.test.js test/share.test.js test/cloudflared.test.js test/smoke.test.js",
     "typecheck": "tsc -p ."
   },
   "keywords": [

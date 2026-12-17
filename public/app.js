@@ -228,6 +228,7 @@ function waitAndReload() {
 
 function connectEvents() {
   const events = new EventSource(`/api/events?token=${token}`);
+  state.events = events; // pages listen to it for their own events (the cloudflared download)
   events.addEventListener('open', () => { state.connected = true; renderChrome(); });
   events.addEventListener('error', () => {
     state.connected = false;

@@ -4,6 +4,17 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- Sharing no longer needs `cloudflared` to be installed by hand. The first time you share,
+  LocalHub explains what it needs and downloads `cloudflared` with one click (panel), one key
+  (terminal UI) or one yes (`lochub share`, or `--yes`), shows the progress and carries on to the
+  share form. The file comes from Cloudflare's official GitHub releases, must match the SHA-256
+  GitHub publishes for it, and is kept in LocalHub's config folder: nothing is installed
+  system-wide. An installed `cloudflared` is still preferred.
+
 ## [0.8.0] - 2026-12-18
 
 ### Added

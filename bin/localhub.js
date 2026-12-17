@@ -28,6 +28,7 @@ Usage (localhub works as an alias of lochub):
   lochub mcp [--port <n>]           MCP server on stdio, for coding agents (Claude Code, Codex, Cursor...)
   lochub share [<project|port>]     Share a running dev server through Cloudflare Tunnel (until Ctrl+C)
       [--password [text]] [--expires 15m|1h|8h|1d|never] [--view-only] [--domain host]
+      (downloads cloudflared first when it is missing, after asking; --yes skips the question)
   lochub shares [--json]            List what is shared;  lochub unshare <id|all> stops it
   lochub tunnel [token|forget]      Own-domain tunnel: status, save the token (stdin), remove it
   lochub project [<name|path>]      Show a project's settings; --set key=value changes one (repeatable)
@@ -275,7 +276,7 @@ async function main() {
     if (command === 'unshare') return cli.unshareCommand({ port, id: arg });
     if (command === 'tunnel') return cli.tunnelCommand({ port, sub: arg });
     const password = flags.password === GENERATE ? true : flags.password;
-    process.exit(await cli.shareCommand({ what: arg, port, version, password, expires: flags.expires, viewOnly: flags['view-only'], domain: flags.domain }));
+    process.exit(await cli.shareCommand({ what: arg, port, version, password, expires: flags.expires, viewOnly: flags['view-only'], domain: flags.domain, yes: flags.yes }));
   }
   if (['project', 'settings', 'port'].includes(command)) {
     const port = flags.port === undefined ? DEFAULT_PORT : Number(flags.port);

@@ -7,6 +7,7 @@
 //           the share by Host.
 import crypto from 'node:crypto';
 import fs from 'node:fs';
+import { localCloudflared } from './cloudflared.js';
 import http from 'node:http';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
@@ -23,7 +24,7 @@ export class ShareError extends Error {}
 
 // ---------- cloudflared ----------
 
-/** The cloudflared binary: LOCALHUB_CLOUDFLARED (tests), PATH, then where winget puts it. */
+/** The cloudflared binary: LOCALHUB_CLOUDFLARED (tests), PATH, where winget puts it, then the one LocalHub downloaded. */
 export function findCloudflared(env = process.env) {
   if (env.LOCALHUB_CLOUDFLARED) return env.LOCALHUB_CLOUDFLARED;
   const exe = process.platform === 'win32' ? 'cloudflared.exe' : 'cloudflared';
@@ -34,7 +35,7 @@ export function findCloudflared(env = process.env) {
     const file = path.join(dir, exe);
     if (fs.existsSync(file)) return file;
   }
-  return null;
+  return fs.existsSync(localCloudflared()) ? localCloudflared() : null;
 }
 
 export function installHint(platform = process.platform) {
@@ -165,7 +166,7 @@ export class ShareManager {
    */
   async start({ kind, hostname, target, name, password = null, viewOnly = false, expiresIn = null }) {
     const bin = this.cloudflared();
-    if (!bin) throw new ShareError(`cloudflared is not installed. Install it with: ${installHint()}`);
+    if (!bin) throw new ShareError(`cloudflared is not installed: download it from the Shares page, or install it with: ${installHint()}`);
     if (expiresIn != null && !EXPIRY_MINUTES.includes(expiresIn)) throw new ShareError(`expiresIn must be one of ${EXPIRY_MINUTES.join(', ')} minutes, or none`);
     const share = {
       id: `s${++this.seq}`, kind, name, target, password, viewOnly: !!viewOnly, url: null, hostname: null,

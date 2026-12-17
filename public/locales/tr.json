@@ -519,8 +519,6 @@
   "shares.empty": "Paylaşılan Bir Şey Yok",
   "shares.emptyText": "Çalışan bir projeyi paylaşınca herkesin açabileceği bir bağlantı alırsın.",
   "shares.noCloudflared": "Paylaşmak için cloudflared gerekiyor",
-  "shares.noCloudflaredText": "LocalHub tüneli açmak için Cloudflare'in cloudflared aracını kullanır. Kur, sonra yeniden kontrol et:",
-  "shares.checkAgain": "Yeniden Kontrol Et",
   "shares.warning": "Paylaşım açıkken bağlantıya sahip herkes bu geliştirme sunucusuna internetten erişebilir. Gerçek veri ya da gizli bilgi içeren sunucuları paylaşma.",
   "shares.what": "Paylaşılacak sunucu",
   "shares.kind": "Adres",
@@ -608,5 +606,12 @@
   "tui.notePrompt": ":{port} için not",
   "tui.healthPrompt": ":{port} için sağlık kontrolü yolu",
   "tui.stopShareConfirm": "{name} ({url}) paylaşımı durdurulsun mu?",
-  "tui.tokenPrompt": "tünel token'ı"
+  "tui.tokenPrompt": "tünel token'ı",
+  "shares.needModule": "Paylaşım için bir parça daha gerekiyor: cloudflared",
+  "shares.needModuleText": "cloudflared, Cloudflare'in ücretsiz tünel programı. LocalHub onu Cloudflare'in resmi sürümlerinden bir kez indirir, doğrular ve kendi klasöründe tutar. Sistemine hiçbir şey kurulmaz.",
+  "shares.download": "İndir ve devam et",
+  "shares.downloading": "cloudflared indiriliyor…",
+  "shares.downloaded": "cloudflared hazır",
+  "tui.downloadCloudflared": "Paylaşım için Cloudflare'in tünel programı cloudflared gerekiyor. Şimdi LocalHub'ın klasörüne indirilsin mi?",
+  "tui.downloadKey": "indirir ve paylaşım formunu açar"
 }

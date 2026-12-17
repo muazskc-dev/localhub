@@ -116,7 +116,7 @@ test('cloudflared that exits at once fails the share and leaves no door', async 
 
 test('missing cloudflared says how to install it', async () => {
   const m = manager({ cloudflared: () => null });
-  await assert.rejects(m.start({ kind: 'quick', target: { port: route.port }, name: 'app' }), /not installed\. Install it with/);
+  await assert.rejects(m.start({ kind: 'quick', target: { port: route.port }, name: 'app' }), /not installed: download it from the Shares page, or install it with/);
 });
 
 test('own domain: needs a token, routes by host, unknown hosts get 404', async () => {
@@ -182,12 +182,12 @@ test('server: share a port, list it with the token, refuse LocalHub and protecte
   }
 });
 
-test('CLI: lochub share without cloudflared says how to install it', async () => {
+test('CLI: lochub share without cloudflared and without a terminal says how to get it', async () => {
   const { execFile } = await import('node:child_process');
   const env = { ...process.env, LOCALHUB_CONFIG_DIR: TMP, PATH: '', Path: '', ProgramFiles: TMP, 'ProgramFiles(x86)': TMP };
   delete env.LOCALHUB_CLOUDFLARED;
   const cli = path.join(import.meta.dirname, '..', 'bin', 'localhub.js');
   const res = await new Promise((resolve) => execFile(process.execPath, [cli, 'share', '3000'], { env }, (err, stdout, stderr) => resolve({ code: err?.code ?? 0, stderr })));
   assert.equal(res.code, 1);
-  assert.match(res.stderr, /cloudflared is not installed\. Install it with: /);
+  assert.match(res.stderr, /sharing needs cloudflared: run again with --yes to download it, or Install it with: /);
 });

@@ -23,6 +23,7 @@ import { createGateway, hostName, listenLoopback } from './gateway.js';
 import { isTrusted, loadCa, tlsOptions } from './certs.js';
 import { qrSvg } from './qr.js';
 import { Failures } from './failures.js';
+import { InstallError, assetName, installCloudflared, localCloudflared, removeCloudflared } from './cloudflared.js';
 import { DOMAIN_PORT, ShareError, ShareManager, findCloudflared, forgetToken, hasToken, installHint, newPassword, saveToken, validHostname } from './share.js';
 import { isAutostart, setAutostart } from './autostart.js';
 import { DEFAULTS, SettingsError, applyPatch, argsFor, envFiles, envFor, globalSettings, portSettings, projectSettings } from './settings.js';
@@ -134,6 +135,7 @@ function createServer({ port, version, gateway: publicPorts = false, autoStart =
     if (!tokenOk(req.headers['x-localhub-token'])) throw new HttpError(403, 'Missing or invalid token');
   }
 
+  let installing = null; // one cloudflared download at a time
   function broadcast(event, data) {
     const msg = `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
     for (const res of clients) {
@@ -544,6 +546,8 @@ function createServer({ port, version, gateway: publicPorts = false, autoStart =
     // ---------- sharing through Cloudflare Tunnel ----------
     'GET /api/shares': () => ({
       shares: shares.list(), cloudflared: !!findCloudflared(), installHint: installHint(), token: hasToken(),
+      // 'local' when LocalHub downloaded it (it can update or remove that one); canDownload when Cloudflare publishes one for this system
+      cloudflaredSource: !findCloudflared() ? null : findCloudflared() === localCloudflared() ? 'local' : 'system', canDownload: !!assetName(),
       hostnames: state.shareHostnames ?? [], domainPort: DOMAIN_PORT,
     }),
     'POST /api/shares': async (req) => {
@@ -580,6 +584,19 @@ function createServer({ port, version, gateway: publicPorts = false, autoStart =
       return { ok: true };
     },
     // The own-domain tunnel: the token (write only) and saved hostname -> project pairs.
+    // Downloads cloudflared into LocalHub's folder; progress goes out as 'cloudflared' events.
+    'POST /api/cloudflared/install': async () => {
+      installing ??= installCloudflared({ onProgress: (p) => broadcast('cloudflared', p) })
+        .catch((err) => { throw err instanceof InstallError ? new HttpError(502, err.message) : err; })
+        .finally(() => { installing = null; });
+      const result = await installing;
+      broadcast('shares', { shares: shares.list() });
+      return { cloudflared: result };
+    },
+    'POST /api/cloudflared/remove': () => {
+      removeCloudflared();
+      return { ok: true };
+    },
     'POST /api/tunnel': async (req) => {
       const body = await readJson(req);
       try {

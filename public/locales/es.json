@@ -519,8 +519,6 @@
   "shares.empty": "No hay nada compartido",
   "shares.emptyText": "Comparte un proyecto en ejecución para obtener un enlace que cualquiera puede abrir.",
   "shares.noCloudflared": "Para compartir hace falta cloudflared",
-  "shares.noCloudflaredText": "LocalHub usa cloudflared de Cloudflare para abrir el túnel. Instálalo y vuelve a comprobar:",
-  "shares.checkAgain": "Comprobar de nuevo",
   "shares.warning": "Mientras esté abierto, cualquiera con el enlace puede llegar a este servidor de desarrollo desde internet. No compartas servidores con datos reales o secretos.",
   "shares.what": "Qué compartir",
   "shares.kind": "Dirección",
@@ -608,5 +606,12 @@
   "tui.notePrompt": "nota para :{port}",
   "tui.healthPrompt": "ruta de comprobación para :{port}",
   "tui.stopShareConfirm": "¿Dejar de compartir {name} ({url})?",
-  "tui.tokenPrompt": "token del túnel"
+  "tui.tokenPrompt": "token del túnel",
+  "shares.needModule": "Para compartir falta una pieza: cloudflared",
+  "shares.needModuleText": "cloudflared es el programa de túneles gratuito de Cloudflare. LocalHub lo descarga una vez de las versiones oficiales de Cloudflare, lo verifica y lo guarda en su propia carpeta. No se instala nada en tu sistema.",
+  "shares.download": "Descargar y continuar",
+  "shares.downloading": "Descargando cloudflared…",
+  "shares.downloaded": "cloudflared está listo",
+  "tui.downloadCloudflared": "Para compartir hace falta cloudflared, el programa de túneles de Cloudflare. ¿Descargarlo ahora en la carpeta de LocalHub?",
+  "tui.downloadKey": "lo descarga y abre el formulario para compartir"
 }

@@ -519,8 +519,6 @@
   "shares.empty": "共有しているものはありません",
   "shares.emptyText": "実行中のプロジェクトを共有すると、誰でも開けるリンクが手に入ります。",
   "shares.noCloudflared": "共有には cloudflared が必要です",
-  "shares.noCloudflaredText": "LocalHub はトンネルを開くのに Cloudflare の cloudflared を使います。インストールしてから再確認してください:",
-  "shares.checkAgain": "再確認",
   "shares.warning": "共有している間は、リンクを知っている人なら誰でもインターネットからこの開発サーバーに接続できます。本物のデータや秘密を扱うサーバーは共有しないでください。",
   "shares.what": "共有するもの",
   "shares.kind": "アドレス",
@@ -608,5 +606,12 @@
   "tui.notePrompt": ":{port} のメモ",
   "tui.healthPrompt": ":{port} のヘルスチェックのパス",
   "tui.stopShareConfirm": "{name} ({url}) の共有を停止しますか?",
-  "tui.tokenPrompt": "トンネルトークン"
+  "tui.tokenPrompt": "トンネルトークン",
+  "shares.needModule": "共有にはもう 1 つ必要です: cloudflared",
+  "shares.needModuleText": "cloudflared は Cloudflare の無料トンネルプログラムです。LocalHub が Cloudflare の公式リリースから一度だけダウンロードして検証し、自分のフォルダーに保存します。システムには何もインストールされません。",
+  "shares.download": "ダウンロードして続ける",
+  "shares.downloading": "cloudflared をダウンロード中…",
+  "shares.downloaded": "cloudflared の準備ができました",
+  "tui.downloadCloudflared": "共有には Cloudflare のトンネルプログラム cloudflared が必要です。今 LocalHub のフォルダーにダウンロードしますか?",
+  "tui.downloadKey": "ダウンロードして共有フォームを開く"
 }
