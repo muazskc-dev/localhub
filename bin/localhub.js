@@ -26,6 +26,8 @@ Usage (localhub works as an alias of lochub):
   lochub kill <port> [--yes]        Stop the process tree listening on <port>
   lochub scan [<cidr>] [--ports a,b] Find open dev ports on your local network (private ranges only)
   lochub mcp [--port <n>]           MCP server on stdio, for coding agents (Claude Code, Codex, Cursor...)
+  lochub trust                      Make https://<name>.localhost trusted (adds a local certificate authority)
+  lochub untrust                    Remove that certificate authority again
 
 Options:
   --lang <code>  Terminal UI language: en, tr, zh-CN, ja, es, fr, ru, pt-BR (L switches it)
@@ -140,6 +142,28 @@ async function cmdScan(cidr, flags) {
   console.log(`${result.hosts.length} host(s), ${result.ms} ms`);
 }
 
+async function cmdTrust(command) {
+  const certs = await import('../src/certs.js');
+  const running = await isLocalHub(DEFAULT_PORT);
+  if (command === 'untrust') {
+    const { removed } = await certs.untrust();
+    console.log(removed ? 'Removed the LocalHub certificate authority from your trust store and deleted its files.' : 'There is no LocalHub certificate authority to remove.');
+    return;
+  }
+  console.log(`LocalHub creates a certificate authority for this computer and adds it to your trust store,
+so https://<name>.localhost opens without warnings. It can only vouch for names under localhost
+(a name constraint, so never for a real website), and its key stays in ${config.configDir()}.
+Undo it any time with: lochub untrust\n`);
+  if (process.platform === 'win32') console.log('Windows asks you to confirm; choose Yes.\n');
+  if (process.platform === 'darwin') console.log('macOS asks for your password to change the keychain.\n');
+  const result = await certs.trust();
+  if (!result.installed) {
+    console.log(`Created ${result.cert}. On Linux, add it to the trust stores with:\n\n${result.steps.map((s) => `  ${s}`).join('\n')}`);
+    return;
+  }
+  console.log(`Done. ${running ? 'Restart LocalHub to serve HTTPS: addresses switch to https:// then.' : 'Addresses use https:// from the next start.'}`);
+}
+
 function cmdServe(flags) {
   const port = flags.port === undefined ? DEFAULT_PORT : Number(flags.port);
   if (!Number.isInteger(port) || port < 1 || port > 65535) fail('--port must be 1-65535');
@@ -218,6 +242,7 @@ async function main() {
   if (command === 'ports') return cmdPorts(flags);
   if (command === 'kill') return cmdKill(arg, flags);
   if (command === 'scan') return cmdScan(arg, flags);
+  if (command === 'trust' || command === 'untrust') return cmdTrust(command);
   if (command === 'mcp') {
     const { runMcp } = await import('../src/mcp.js');
     return runMcp({ port: flags.port === undefined ? DEFAULT_PORT : Number(flags.port), version });

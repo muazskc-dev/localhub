@@ -7,6 +7,7 @@
 // - script logs may hold secrets, so reading them needs the token too
 
 import http from 'node:http';
+import https from 'node:https';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -19,6 +20,7 @@ import { healthCheck, scanNetwork, localNetworks } from './net.js';
 import { Runner } from './runner.js';
 import { assignHosts, validHost, routeTable, urlFor } from './names.js';
 import { createGateway, hostName, listenLoopback } from './gateway.js';
+import { isTrusted, loadCa, tlsOptions } from './certs.js';
 
 const PUBLIC = path.join(import.meta.dirname, '..', 'public');
 const STATIC = {
@@ -101,7 +103,7 @@ function createServer({ port, version, gateway: publicPorts = false }) {
   const token = crypto.randomBytes(32).toString('hex');
   // localhub.localhost is the panel too (on port 80 it has no port in the Host header).
   const hosts = new Set([`127.0.0.1:${port}`, `localhost:${port}`, `localhub.localhost:${port}`, 'localhub.localhost']);
-  const origins = new Set([...hosts].map((h) => `http://${h}`));
+  const origins = new Set([...hosts].flatMap((h) => [`http://${h}`, `https://${h}`]));
   const state = config.load();
   if (assignHosts(state.projects)) config.save(state);
   const runner = new Runner();
@@ -169,7 +171,7 @@ function createServer({ port, version, gateway: publicPorts = false }) {
     return p;
   }
 
-  const addressOf = (host) => urlFor(host, { http: gatewayPorts.http, panelPort: port });
+  const addressOf = (host) => urlFor(host, { ...gatewayPorts, panelPort: port });
 
   function projectView(p) {
     return { ...p, ...projects.inspect(p.path), id: p.id, path: p.path, url: addressOf(p.host), runs: runner.forProject(p.id) };
@@ -480,14 +482,42 @@ function createServer({ port, version, gateway: publicPorts = false }) {
   const server = http.createServer(onRequest);
   server.on('upgrade', onUpgrade);
   server.requestTimeout = 60000;
-  // Port 80 as well, so addresses need no port. Set LOCALHUB_GATEWAY_PORTS=0 to skip it.
+
+  // HTTPS once `lochub trust` made the certificate authority. The panel port serves both:
+  // a TLS connection starts with byte 0x16, a plain HTTP request with a letter.
+  const ca = loadCa();
+  const tlsOpts = ca && tlsOptions(ca);
+  if (tlsOpts) {
+    const secure = https.createServer(tlsOpts, onRequest);
+    secure.on('upgrade', onUpgrade);
+    const plain = server.listeners('connection');
+    server.removeAllListeners('connection');
+    server.on('connection', (socket) => {
+      socket.on('error', () => socket.destroy());
+      socket.setTimeout(30000, () => socket.destroy()); // connected but silent
+      socket.once('data', (chunk) => {
+        socket.setTimeout(0);
+        socket.pause();
+        socket.unshift(chunk);
+        if (chunk[0] === 0x16) secure.emit('connection', socket);
+        else for (const listener of plain) listener.call(server, socket);
+        process.nextTick(() => socket.resume());
+      });
+    });
+  }
+
+  // Ports 80 and 443 as well, so addresses need no port. LOCALHUB_GATEWAY_PORTS=0 skips them.
   /** @type {http.Server[]} */
-  let extra = [];
-  const gatewayPorts = { http: null };
+  const extra = [];
+  // https: whether addresses use HTTPS (the authority is trusted), and on which port.
+  const gatewayPorts = { http: null, https: null, tls: !!tlsOpts && isTrusted() };
   if (publicPorts && process.env.LOCALHUB_GATEWAY_PORTS !== '0') {
     server.once('listening', async () => {
-      extra = await listenLoopback(80, onRequest, onUpgrade);
-      if (extra.length) gatewayPorts.http = 80;
+      const plainServers = await listenLoopback(80, onRequest, onUpgrade);
+      if (plainServers.length) gatewayPorts.http = 80;
+      const tlsServers = tlsOpts ? await listenLoopback(443, onRequest, onUpgrade, () => https.createServer(tlsOpts)) : [];
+      if (tlsServers.length) gatewayPorts.https = 443;
+      extra.push(...plainServers, ...tlsServers);
     });
   }
   const heartbeat = setInterval(() => { for (const res of clients) res.write(': ping\n\n'); }, 25000);

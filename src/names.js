@@ -35,8 +35,12 @@ export function assignHosts(projects) {
   return changed;
 }
 
-// The address of a project: no port when the gateway has port 80, else the panel's port.
-export const urlFor = (host, { http, panelPort }) => (http === 80 ? `http://${host}.localhost/` : `http://${host}.localhost:${panelPort}/`);
+// The address of a project: HTTPS once the certificate authority is trusted, and no port when
+// the gateway has 80 (or 443) to itself, else the panel's port, which serves both.
+export function urlFor(host, { http = null, https = null, tls = false, panelPort }) {
+  if (tls) return https === 443 ? `https://${host}.localhost/` : `https://${host}.localhost:${panelPort}/`;
+  return http === 80 ? `http://${host}.localhost/` : `http://${host}.localhost:${panelPort}/`;
+}
 
 // The address to reach a port on: IPv4 when the server accepts it, else ::1.
 function loopbackFor(addresses) {
