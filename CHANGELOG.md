@@ -8,6 +8,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Added
 
+- Named addresses: every project answers at `http://<name>.localhost` (port 80 when free, else
+  the panel's port), with hot reload. Names come from `package.json` and can be changed; dev
+  servers started outside LocalHub get one too. `localhub.localhost` opens the panel.
+- HTTPS: `lochub trust` adds a local certificate authority limited to `localhost` names, after
+  which addresses use `https://`; `lochub untrust` removes it.
+- Open on a phone: a QR code for dev servers that listen on the network (panel and `p` in the
+  terminal UI).
+- Crash help: failed scripts appear on the Overview with the error line, the output, a rerun and
+  Copy for AI; optional desktop notifications; the `get_failures` MCP tool.
+- `url` on port objects (`--json`, MCP) and projects.
 - A LocalHub started before an update keeps running the old version, and a new `lochub` attaches
   to it. The terminal UI, `lochub run`, `lochub --web` and `lochub mcp` now say so and how to
   restart it.

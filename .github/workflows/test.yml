@@ -16,6 +16,12 @@ jobs:
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
         node: [22, 24, 26]
+        # macOS runners are scarce and jobs kept being cancelled while waiting: newest Node only.
+        exclude:
+          - os: macos-latest
+            node: 22
+          - os: macos-latest
+            node: 24
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7

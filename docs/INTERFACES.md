@@ -26,6 +26,7 @@ of script logs. Do not parse these.
 | `lochub kill <port> [--yes]` | Stops the process tree (or Docker container) on a port |
 | `lochub scan [<cidr>] [--ports a,b] [--json]` | Open dev ports on the local network; `--json` prints a [scan result](#scan-result) |
 | `lochub mcp` | MCP server on stdio ([tools](#mcp-tools)) |
+| `lochub trust` / `lochub untrust` | Adds or removes the local certificate authority for `https://<name>.localhost` |
 
 Flags: `--port <n>`, `--lang <code>`, `--web`, `--no-open`, `--json`, `--ports`, `--force`, `-y`/`--yes`,
 `-h`/`--help`, `-v`/`--version`. The `localhub` command is an alias of `lochub`.
@@ -100,3 +101,4 @@ empty one. `tui.json` in the same folder holds the terminal UI's language.
 |---|---|
 | `LOCALHUB_CONFIG_DIR` | Config folder |
 | `NO_COLOR`, `CI`, `LOCALHUB_NO_ANIM` | Turn off animations (and colours, for `NO_COLOR`) in the terminal UI |
+| `LOCALHUB_GATEWAY_PORTS=0` | Do not listen on ports 80 and 443; addresses use the panel's port |

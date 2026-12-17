@@ -60,6 +60,51 @@ and projects in the usual code folders (your home folder, `~/dev`, `~/code`, `~/
 Desktop, Documents, Downloads and a few more, two levels deep). The Projects page lists them
 with one button to add them; in the terminal UI, `A` adds them.
 
+### Named addresses
+
+Every project gets an address of its own, whatever port its dev server picks:
+
+```text
+http://storefront.localhost   →  storefront's dev server
+http://api.localhost          →  api's dev server
+http://localhub.localhost     →  this panel
+```
+
+- Browsers send every `*.localhost` name to this computer, so nothing needs setting up: no
+  hosts file, no DNS. The name comes from `package.json` (`@acme/web` becomes `web`) and can be
+  changed on the Projects page.
+- Hot reload works through it (WebSocket upgrades are forwarded).
+- LocalHub uses port 80 when it is free; otherwise the addresses carry the panel's port,
+  `http://storefront.localhost:7709`.
+- A project that is not running answers with a page that says how to start it.
+
+### HTTPS
+
+```sh
+lochub trust
+```
+
+Creates a certificate authority for this computer and adds it to your trust store (Windows asks
+you to confirm, macOS asks for your password; on Linux it prints the commands to run). Then the
+addresses switch to `https://storefront.localhost`. The authority carries a name constraint: it
+can only vouch for names under `localhost`, never for a real website, and its key stays in
+LocalHub's config folder. `lochub untrust` removes it again.
+
+### Open on a phone
+
+For a dev server that listens on your network, the port details show a QR code: scan it and the
+site opens on your phone (on the same Wi-Fi). In the terminal UI, `p` shows it. For a server
+that only listens on this computer, LocalHub tells you how to expose it (for example
+`vite --host`).
+
+### When a script fails
+
+When a script exits with an error, the Overview shows it with the line that says what went
+wrong, the output, a rerun button and **Copy for AI**, which copies the command, the error and
+the last lines of output as a ready-to-paste prompt. Coding agents read the same through the
+`get_failures` MCP tool. Turn on desktop notifications in Settings to hear about it while the
+tab is in the background.
+
 ### Terminal UI
 
 `lochub` in a terminal opens a keyboard-driven dashboard with four tabs:
@@ -148,7 +193,8 @@ When LocalHub exits (Ctrl+C or closing the terminal), it stops every script it s
 
 `lochub mcp` is an [MCP](https://modelcontextprotocol.io) server on stdio, so Claude Code, Codex,
 Cursor and other agents can see what runs on your ports and manage your dev servers. Tools:
-`list_ports`, `stop_port`, `check_port`, `list_projects`, `run_script`, `stop_script`, `get_logs`.
+`list_ports`, `stop_port`, `check_port`, `list_projects`, `run_script`, `stop_script`, `get_logs`,
+`get_failures`.
 They go through the same checks as the panel: system processes and LocalHub itself are never
 stopped, and Docker ports stop their container.
 
@@ -174,9 +220,13 @@ versions.
 
 LocalHub can start scripts and stop processes, so it is locked down to your own browser:
 
-- It listens on `127.0.0.1` only, never on your network interfaces.
-- Requests with any `Host` header other than `127.0.0.1:<port>` / `localhost:<port>` are
-  rejected (protects against DNS rebinding).
+- It listens on loopback only (`127.0.0.1`, `::1`), never on your network interfaces; that
+  includes ports 80 and 443 for the named addresses.
+- The panel answers only to `127.0.0.1:<port>`, `localhost:<port>` and `localhub.localhost`
+  (protects against DNS rebinding). Other `*.localhost` names go to the dev server of the
+  project with that name, and only to it: LocalHub is not an open proxy.
+- The HTTPS certificate authority is created only by `lochub trust`, is limited to names under
+  `localhost` by a name constraint, and is removed by `lochub untrust`.
 - Every state-changing request needs a same-origin `Origin` header and a random per-run
   token that only the panel page can read. No CORS headers are sent.
 - External commands run with argument arrays, never through a shell with user input.
@@ -207,7 +257,7 @@ LocalHub combines two kinds of tools: project runners and port inspectors.
 | Tool | What it does well | Difference to LocalHub |
 |---|---|---|
 | [hotel](https://github.com/typicode/hotel) | Starts registered apps from the browser and gives them local domains | No longer maintained; relies on apps reading `PORT`; does not inspect ports it did not start |
-| [portless](https://github.com/vercel-labs/portless) | Stable named `*.localhost` URLs with HTTPS | A proxy and runner, not a process/port inspector; LocalHub has no named URLs yet |
+| [portless](https://github.com/vercel-labs/portless) | Stable named `*.localhost` URLs with HTTPS | Names only the apps it starts; LocalHub also names dev servers started elsewhere and inspects every port |
 | [PortKiller](https://github.com/productdevbook/port-killer), Port Pilot | Native tray / desktop apps to find and stop the process on a port | No project runner; LocalHub runs in the browser with `npx`, no install |
 | [kill-port](https://www.npmjs.com/package/kill-port) | One command to free a port | No listing, project context, protection or tree-kill reporting |
 | process-compose, mprocs | Powerful multi-process runners in the terminal | Need a config file and a terminal UI; LocalHub reads `package.json` and needs no config |
