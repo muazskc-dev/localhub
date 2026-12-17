@@ -23,6 +23,7 @@ import { createGateway, hostName, listenLoopback } from './gateway.js';
 import { isTrusted, loadCa, tlsOptions } from './certs.js';
 import { qrSvg } from './qr.js';
 import { Failures } from './failures.js';
+import { isAutostart, setAutostart } from './autostart.js';
 import { DEFAULTS, SettingsError, applyPatch, argsFor, envFiles, envFor, globalSettings, portSettings, projectSettings } from './settings.js';
 
 const PUBLIC = path.join(import.meta.dirname, '..', 'public');
@@ -112,7 +113,8 @@ function createServer({ port, version, gateway: publicPorts = false, autoStart =
   const state = config.load();
   if (assignHosts(state.projects)) config.save(state);
   state.portSettings ??= {};
-  const settingsOf = () => ({ ...DEFAULTS, ...state.settings });
+  // startAtLogin is whatever the system has: the entry may have been removed by hand.
+  const settingsOf = () => ({ ...DEFAULTS, ...state.settings, startAtLogin: isAutostart() });
   const runner = new Runner();
   runner.maxLines = settingsOf().logLines;
   const clients = new Set();
@@ -514,10 +516,13 @@ function createServer({ port, version, gateway: publicPorts = false, autoStart =
     'GET /api/settings': () => ({ settings: settingsOf() }),
     'POST /api/settings': async (req) => {
       const patch = validated(globalSettings, await readJson(req));
+      let autostart = null;
+      if (patch.startAtLogin != null) autostart = setAutostart(patch.startAtLogin);
+      delete patch.startAtLogin; // lives in the system, not in config.json
       state.settings = applyPatch({ ...state.settings }, patch);
       runner.maxLines = settingsOf().logLines;
       save();
-      return { settings: settingsOf() };
+      return { settings: settingsOf(), autostart };
     },
     'GET /api/network': () => ({ networks: localNetworks() }),
     'GET /api/system': () => systemView(),

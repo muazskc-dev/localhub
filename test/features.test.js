@@ -356,3 +356,27 @@ test('failures: npm echoing the command is not the error', async () => {
     { stream: 'err', text: 'boom' },
   ]), 'boom');
 });
+
+test('start at sign-in writes the right entry for each system, in a temp home', async () => {
+  const { autostartFile, setAutostart, isAutostart } = await import('../src/autostart.js');
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'localhub-autostart-'));
+  try {
+    const opts = { node: 'C:\\Program Files\\nodejs\\node.exe', script: 'C:\\npm\\lochub\\bin\\localhub.js', home, env: { APPDATA: path.join(home, 'Roaming') } };
+    const win = autostartFile('win32', opts);
+    assert.match(win.path, /Startup[\\/]LocalHub\.vbs$/);
+    assert.match(win.content, /Run """C:\\Program Files\\nodejs\\node\.exe"" ""C:\\npm\\lochub\\bin\\localhub\.js"" --web --no-open", 0, False/);
+    const mac = autostartFile('darwin', { ...opts, node: '/usr/bin/node', script: '/a&b/localhub.js' });
+    assert.match(mac.path, /LaunchAgents[\\/]dev\.localhub\.plist$/);
+    assert.match(mac.content, /<string>\/a&amp;b\/localhub\.js<\/string>/);
+    assert.match(autostartFile('linux', { ...opts, env: {} }).content, /^Exec=".+" ".+" --web --no-open$/m);
+
+    assert.equal(isAutostart(opts), false);
+    assert.equal(setAutostart(true, opts).enabled, true);
+    assert.equal(isAutostart(opts), true);
+    assert.equal(setAutostart(true, { ...opts, script: 'C:\\Users\\x\\AppData\\Local\\npm-cache\\_npx\\1\\localhub.js' }).temporary, true, 'warns about npx');
+    setAutostart(false, opts);
+    assert.equal(isAutostart(opts), false);
+  } finally {
+    fs.rmSync(home, { recursive: true, force: true });
+  }
+});
