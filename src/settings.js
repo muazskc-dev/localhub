@@ -31,7 +31,8 @@ const script = (v, key) => (typeof v === 'string' && SCRIPT_NAME.test(v) ? v : f
 // A path inside the project folder (no absolute paths, no "..").
 function relativeFile(v, key) {
   const p = text(v, key, 200);
-  if (!p || path.isAbsolute(p) || p.split(/[\\/]/).includes('..')) fail(`${key} must be a file inside the project folder, such as .env.local`);
+  // Absolute in either style is refused on every system, so a setting means the same everywhere.
+  if (!p || path.win32.isAbsolute(p) || path.posix.isAbsolute(p) || p.split(/[\\/]/).includes('..')) fail(`${key} must be a file inside the project folder, such as .env.local`);
   return p;
 }
 
