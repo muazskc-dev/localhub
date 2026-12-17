@@ -30,6 +30,10 @@ Usage (localhub works as an alias of lochub):
       [--password [text]] [--expires 15m|1h|8h|1d|never] [--view-only] [--domain host]
   lochub shares [--json]            List what is shared;  lochub unshare <id|all> stops it
   lochub tunnel [token|forget]      Own-domain tunnel: status, save the token (stdin), remove it
+  lochub project [<name|path>]      Show a project's settings; --set key=value changes one (repeatable)
+  lochub settings                   Show LocalHub's settings; --set key=value changes one
+  lochub port <n>                   Show a port's settings; --pin --unpin --protect --unprotect
+      [--note text] [--health /path] [--label text]   (--note= with no text removes it)
   lochub trust                      Make https://<name>.localhost trusted (adds a local certificate authority)
   lochub untrust                    Remove that certificate authority again
 
@@ -229,6 +233,14 @@ async function main() {
         expires: { type: 'string' },
         'view-only': { type: 'boolean' },
         domain: { type: 'string' },
+        set: { type: 'string', multiple: true },
+        pin: { type: 'boolean' },
+        unpin: { type: 'boolean' },
+        protect: { type: 'boolean' },
+        unprotect: { type: 'boolean' },
+        note: { type: 'string' },
+        health: { type: 'string' },
+        label: { type: 'string' },
         help: { type: 'boolean', short: 'h' },
         version: { type: 'boolean', short: 'v' },
       },
@@ -264,6 +276,13 @@ async function main() {
     if (command === 'tunnel') return cli.tunnelCommand({ port, sub: arg });
     const password = flags.password === GENERATE ? true : flags.password;
     process.exit(await cli.shareCommand({ what: arg, port, version, password, expires: flags.expires, viewOnly: flags['view-only'], domain: flags.domain }));
+  }
+  if (['project', 'settings', 'port'].includes(command)) {
+    const port = flags.port === undefined ? DEFAULT_PORT : Number(flags.port);
+    const cli = await import('../src/cli-settings.js');
+    if (command === 'project') return cli.projectCommand({ port, what: arg, sets: flags.set, json: flags.json });
+    if (command === 'settings') return cli.settingsCommand({ port, sets: flags.set, json: flags.json });
+    return cli.portCommand({ port, target: arg, flags });
   }
   if (command === 'mcp') {
     const { runMcp } = await import('../src/mcp.js');

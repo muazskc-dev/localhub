@@ -214,3 +214,48 @@ test('global settings: validated, saved, scan ports and log lines take effect', 
     await a.close();
   }
 });
+
+test('parseSets turns key=value into a settings patch', async () => {
+  const { parseSets } = await import('../src/cli-settings.js');
+  assert.deepEqual(parseSets(['port=3000', 'expose=true', 'envFile=', 'args.dev=--host', 'hiddenScripts=test,lint', 'nodeEnv=production']),
+    { port: 3000, expose: true, envFile: null, args: { dev: '--host' }, hiddenScripts: ['test', 'lint'], nodeEnv: 'production' });
+  assert.throws(() => parseSets(['port']), /key=value/);
+});
+
+test('project, settings and port commands edit config.json when no LocalHub runs', async () => {
+  const { execFile } = await import('node:child_process');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'lh-cli-'));
+  const app = path.join(dir, 'shop');
+  fs.mkdirSync(app);
+  fs.writeFileSync(path.join(app, 'package.json'), JSON.stringify({ name: 'shop', scripts: { dev: 'node x.js', test: 'node t.js' } }));
+  const cfg = path.join(dir, 'config');
+  fs.mkdirSync(cfg);
+  fs.writeFileSync(path.join(cfg, 'config.json'), JSON.stringify({ version: 1, projects: [{ id: 'p1', path: app, name: 'shop', host: 'shop' }], labels: {} }));
+  const cli = (...args) => new Promise((resolve) => execFile(process.execPath, [path.resolve('bin/localhub.js'), ...args, '--port', '1'], { env: { ...process.env, LOCALHUB_CONFIG_DIR: cfg }, timeout: 20000 },
+    (err, stdout, stderr) => resolve({ code: err ? err.code : 0, stdout, stderr })));
+
+  let r = await cli('project', 'shop', '--set', 'port=4321', '--set', 'autoStart=true', '--set', 'hiddenScripts=test', '--json');
+  assert.equal(r.code, 0, r.stderr);
+  assert.deepEqual(JSON.parse(r.stdout), { name: 'shop', path: app, port: 4321, autoStart: true, hiddenScripts: ['test'] });
+  r = await cli('project', 'shop', '--set', 'args.dev=a&&b');
+  assert.equal(r.code, 1, 'unsafe arguments are refused');
+  r = await cli('project', 'nope');
+  assert.match(r.stderr, /no project "nope"/);
+
+  r = await cli('settings', '--set', 'staleHours=6', '--json');
+  assert.equal(r.code, 0, r.stderr);
+  assert.equal(JSON.parse(r.stdout).staleHours, 6);
+  assert.equal((await cli('settings', '--set', 'staleHours=0')).code, 1, 'invalid values are refused');
+
+  r = await cli('port', '5432', '--pin', '--protect', '--note', 'local postgres');
+  assert.equal(r.code, 0, r.stderr);
+  assert.match(r.stdout, /pinned\s+true/);
+  r = await cli('port', '5432', '--unpin', '--unprotect', '--note', '');
+  assert.equal(r.code, 0, r.stderr);
+  const saved = JSON.parse(fs.readFileSync(path.join(cfg, 'config.json'), 'utf8'));
+  assert.equal(saved.projects[0].port, 4321);
+  assert.equal(saved.settings.staleHours, 6);
+  assert.equal(saved.portSettings?.[5432], undefined, 'an empty port entry is removed');
+  assert.equal((await cli('port', 'abc')).code, 1);
+  fs.rmSync(dir, { recursive: true, force: true });
+});
