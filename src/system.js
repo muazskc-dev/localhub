@@ -195,7 +195,8 @@ function powershell(script, { timeout = 10000 } = {}) {
     };
     idle(sh, false);
     const b64 = Buffer.from(script, 'utf8').toString('base64');
-    sh.child.stdin.write(`Invoke-Expression ([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('${b64}'))); Write-Output '${sh.marker}'\n`);
+    // finally: the marker is written even when the script throws, so a failed read ends at once.
+    sh.child.stdin.write(`try { Invoke-Expression ([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('${b64}'))) } finally { Write-Output '${sh.marker}' }\n`);
   }));
   shell.queue = job.catch(() => {});
   return job;
@@ -204,7 +205,10 @@ function powershell(script, { timeout = 10000 } = {}) {
 async function readProcesses() {
   if (IS_WIN) {
     // A broken persistent shell falls back to a fresh PowerShell for this read.
-    const json = await powershell(WIN_PROCS_PS).catch(() => run('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', WIN_PROCS_PS]));
+    // No output means the query failed (there is always a process list).
+    const json = await powershell(WIN_PROCS_PS)
+      .then((out) => (out.trim() ? out : Promise.reject(new Error('no output'))))
+      .catch(() => run('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', WIN_PROCS_PS]));
     return parseWinProcs(json);
   }
   const [argsText, commText] = await Promise.all([

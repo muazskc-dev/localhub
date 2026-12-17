@@ -81,6 +81,7 @@ handshake. Tool names and arguments:
 | `list_projects` | none |
 | `run_script` | `project` (required), `script` (required), `force` |
 | `stop_script` | `project` (required), `script` (required) |
+| `get_failures` | `project` (optional) |
 | `get_logs` | `project` (required), `script` (required), `lines` (1 to 1000, default 100) |
 
 Tool results are text meant for a model to read; their wording is not covered.

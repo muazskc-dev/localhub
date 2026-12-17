@@ -255,6 +255,16 @@ function connectEvents() {
     state.scanProgress = JSON.parse(e.data);
     if (state.page === 'network') updateScanView();
   });
+  events.addEventListener('failure', (e) => {
+    const f = JSON.parse(e.data);
+    state.failures.unshift(f);
+    state.failures.length = Math.min(state.failures.length, 20);
+    toast(t('failures.toast', { script: f.script, project: f.project }), 'error');
+    if (prefs.notify && document.hidden && 'Notification' in window && Notification.permission === 'granted') {
+      new Notification(t('failures.toast', { script: f.script, project: f.project }), { body: f.summary || '', tag: `failure-${f.projectId}-${f.script}` });
+    }
+    if (state.page === 'overview') renderOverview();
+  });
   events.addEventListener('activity', (e) => {
     state.activity.push(JSON.parse(e.data));
     if (state.activity.length > 100) state.activity.shift();
@@ -304,6 +314,7 @@ document.addEventListener('keydown', (e) => {
   renderStatic();
   selectPage(location.hash.slice(1));
   api('GET', '/api/network').then(({ networks }) => { state.networks = networks; if (state.page === 'network') renderNetwork(); }).catch(() => {});
+  api('GET', '/api/failures').then(({ failures }) => { state.failures = failures; if (state.page === 'overview') renderOverview(); }).catch(() => {});
   api('GET', '/api/activity').then(({ activity }) => { state.activity = activity.concat(state.activity.filter((e) => e.t > (activity.at(-1)?.t ?? 0))); if (state.page === 'overview') renderOverview(); }).catch(() => {});
   connectEvents();
   refreshAll();

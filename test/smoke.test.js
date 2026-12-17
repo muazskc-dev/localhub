@@ -452,3 +452,18 @@ test('QR codes only for http links to private addresses', async () => {
     assert.equal((await qr(bad)).status, 400, bad);
   }
 });
+
+test('a failing script is recorded with its error; reading failures needs the token', async () => {
+  fs.writeFileSync(path.join(APP_DIR, 'package.json'), JSON.stringify({ name: 'fixture-app', scripts: { dev: `node "${FIXTURE}" tree`, boom: 'node -e "console.error(\'Error: boom\');process.exit(2)"' } }));
+  const { projects: list } = await getJson('/api/projects');
+  const app = list.find((p) => p.path === APP_DIR);
+  assert.equal((await json(post('/api/run', { id: app.id, script: 'boom' }))).status, 200);
+  const failures = async () => JSON.parse((await request(hubPort, { path: '/api/failures', headers: { 'X-LocalHub-Token': token } })).body).failures;
+  assert.ok(await waitUntil(async () => (await failures()).some((f) => f.script === 'boom')), 'recorded');
+  const f = (await failures()).find((x) => x.script === 'boom');
+  assert.equal(f.exitCode, 2);
+  assert.equal(f.summary, 'Error: boom');
+  assert.equal((await request(hubPort, { path: '/api/failures' })).status, 403);
+  assert.equal((await json(post('/api/failures/clear', {}))).status, 200);
+  assert.deepEqual(await failures(), []);
+});

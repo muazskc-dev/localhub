@@ -435,5 +435,14 @@
   "tui.hint.phone": "スマホ",
   "tui.qrTitle": "読み取ると同じネットワークのスマートフォンで {url} を開けます",
   "tui.qrNotExposed": "このポートにはこのコンピューターからしか接続できません。開発サーバーをネットワークで待ち受けるように起動してください (例: vite --host)。",
-  "tui.qrNoNetwork": "このコンピューターにはスマートフォンから届くプライベートネットワークのアドレスがありません。"
+  "tui.qrNoNetwork": "このコンピューターにはスマートフォンから届くプライベートネットワークのアドレスがありません。",
+  "failures.title": "失敗",
+  "failures.clear": "クリア",
+  "failures.exit": "終了 {code}",
+  "failures.copy": "AI 用にコピー",
+  "failures.copied": "コピーしました: AI アシスタントに貼り付けてください",
+  "failures.toast": "{project} の {script} が失敗しました",
+  "settings.notify": "スクリプトが失敗したら通知する",
+  "settings.notifyHint": "このタブがバックグラウンドのときにデスクトップ通知を表示します。",
+  "tui.failed": "{name} が失敗: {summary} (l で出力を表示)"
 }

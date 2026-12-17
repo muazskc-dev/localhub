@@ -435,5 +435,14 @@
   "tui.hint.phone": "手机",
   "tui.qrTitle": "扫描以在同一网络的手机上打开 {url}",
   "tui.qrNotExposed": "只有这台电脑能访问此端口。请让开发服务器监听网络（例如 vite --host）。",
-  "tui.qrNoNetwork": "这台电脑没有手机可以访问的私有网络地址。"
+  "tui.qrNoNetwork": "这台电脑没有手机可以访问的私有网络地址。",
+  "failures.title": "失败",
+  "failures.clear": "清除",
+  "failures.exit": "退出码 {code}",
+  "failures.copy": "复制给 AI",
+  "failures.copied": "已复制：粘贴到你的 AI 助手中",
+  "failures.toast": "{project} 中的 {script} 失败了",
+  "settings.notify": "脚本失败时通知我",
+  "settings.notifyHint": "此标签页在后台时显示桌面通知。",
+  "tui.failed": "{name} 失败：{summary}（按 l 查看输出）"
 }

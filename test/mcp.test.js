@@ -20,7 +20,9 @@ function fakeApi() {
   const projects = [{ id: 'p1', name: 'shop', path: '/s', pm: 'npm', scripts: { dev: 'vite' }, runs: [] }];
   return {
     calls,
-    get: async (url) => (url === '/api/ports' ? { ports } : url === '/api/projects' ? { projects } : { lines: [{ text: '\x1b[32mready\x1b[0m' }] }),
+    get: async (url) => (url === '/api/ports' ? { ports } : url === '/api/projects' ? { projects }
+      : url === '/api/failures' ? { failures: [{ projectId: 'p1', project: 'shop', path: '/s', script: 'build', command: 'tsc', exitCode: 2, at: 0, summary: 'error TS2304: Cannot find name', lines: ['a', 'error TS2304: Cannot find name'] }] }
+      : { lines: [{ text: '\x1b[32mready\x1b[0m' }] }),
     post: async (url, body) => {
       calls.push([url, body]);
       if (url === '/api/kill') return { tree: [body.pid, 99], forced: false };
@@ -84,4 +86,14 @@ test('stdio session: only JSON on stdout, real data, exits when stdin closes', a
   const byId = Object.fromEntries(msgs.map((m) => [m.id, m]));
   assert.deepEqual(byId[2].result.structuredContent, { projects: [] });
   assert.ok(byId[3].result.structuredContent.ports.some((p) => p.port === port && p.source === 'self'), 'sees its own panel server');
+});
+
+test('get_failures returns recent failures with their output', async () => {
+  const api = fakeApi();
+  const { failures } = await callTool(api, 'get_failures', {});
+  assert.equal(failures.length, 1);
+  assert.equal(failures[0].summary, 'error TS2304: Cannot find name');
+  assert.equal(failures[0].output, 'a\nerror TS2304: Cannot find name');
+  assert.equal((await callTool(api, 'get_failures', { project: 'shop' })).failures.length, 1);
+  await assert.rejects(callTool(api, 'get_failures', { project: 'nope' }), /No project "nope"/);
 });

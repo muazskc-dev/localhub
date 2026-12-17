@@ -320,3 +320,39 @@ test('QR: Reed-Solomon, format bits and layout follow the standard', async () =>
   assert.match(qrSvg('http://10.0.0.2:3000/'), /^<svg [^>]*viewBox="0 0 33 33"/, '21 bytes need version 2: 25 modules + quiet zone');
   assert.equal(qrBlocks('http://10.0.0.2:3000/').length, 15, '25 modules + quiet zone, two rows per line');
 });
+
+test('failures: the error line, nothing for a clean exit or a stop, a prompt for AI', async () => {
+  const { summarize, Failures } = await import('../src/failures.js');
+  const out = (text, stream = 'out') => ({ stream, text });
+  assert.equal(summarize([
+    out('$ npm run dev', 'system'), out('node:events:497', 'err'), out("      throw er; // Unhandled 'error' event", 'err'),
+    out('Error: listen EADDRINUSE: address already in use :::5199', 'err'), out('    at Server.setupListenHandle (node:net:1)', 'err'),
+  ]), 'Error: listen EADDRINUSE: address already in use :::5199');
+  assert.equal(summarize([out('\x1b[31msrc/a.ts(3,1): error TS2304: Cannot find name x\x1b[0m')]), 'src/a.ts(3,1): error TS2304: Cannot find name x');
+  assert.equal(summarize([out('compiling'), out('bye', 'err')]), 'bye', 'falls back to the last line on stderr');
+
+  const list = new Failures();
+  const run = { projectId: 'p', script: 'dev', status: 'exited' };
+  const project = { name: 'shop', path: '/s' };
+  assert.equal(list.add({ ...run, exitCode: 0 }, project, 'vite', []), null);
+  assert.equal(list.add({ ...run, exitCode: 1, stopped: true }, project, 'vite', []), null);
+  assert.equal(list.add({ ...run, status: 'running', exitCode: null }, project, 'vite', []), null);
+  const f = list.add({ ...run, exitCode: 3 }, project, 'vite', Array.from({ length: 80 }, (_, i) => out(i === 79 ? 'Error: boom' : `line ${i}`)));
+  assert.equal(f.summary, 'Error: boom');
+  assert.equal(f.lines.length, 60);
+  assert.match(f.prompt, /Command: `vite`/);
+  assert.match(f.prompt, /Exit code: 3/);
+  assert.match(f.prompt, /```\nline 20\n/);
+  for (let i = 0; i < 25; i++) list.add({ ...run, exitCode: 1 }, project, 'vite', []);
+  assert.equal(list.list.length, 20, 'keeps the last 20');
+});
+
+test('failures: npm echoing the command is not the error', async () => {
+  const { summarize } = await import('../src/failures.js');
+  assert.equal(summarize([
+    { stream: 'out', text: '> app@1.0.0 dev' },
+    { stream: 'out', text: `> node -e "console.error('boom')"` },
+    { stream: 'out', text: 'working' },
+    { stream: 'err', text: 'boom' },
+  ]), 'boom');
+});

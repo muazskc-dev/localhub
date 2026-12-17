@@ -435,5 +435,14 @@
   "tui.hint.phone": "móvil",
   "tui.qrTitle": "Escanéalo para abrir {url} en un móvil de la misma red",
   "tui.qrNotExposed": "Solo este equipo puede acceder a este puerto. Inicia el servidor de desarrollo para que escuche en la red (por ejemplo vite --host).",
-  "tui.qrNoNetwork": "Este equipo no tiene una dirección de red privada a la que pueda llegar un móvil."
+  "tui.qrNoNetwork": "Este equipo no tiene una dirección de red privada a la que pueda llegar un móvil.",
+  "failures.title": "Con errores",
+  "failures.clear": "Borrar",
+  "failures.exit": "salida {code}",
+  "failures.copy": "Copiar para la IA",
+  "failures.copied": "Copiado: pégalo en tu asistente de IA",
+  "failures.toast": "{script} falló en {project}",
+  "settings.notify": "Avisarme cuando falle un script",
+  "settings.notifyHint": "Muestra una notificación de escritorio mientras esta pestaña está en segundo plano.",
+  "tui.failed": "{name} falló: {summary} (l muestra la salida)"
 }

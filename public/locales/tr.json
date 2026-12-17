@@ -435,5 +435,14 @@
   "tui.hint.phone": "telefon",
   "tui.qrTitle": "{url} adresini aynı ağdaki bir telefonda açmak için okut",
   "tui.qrNotExposed": "Bu porta yalnızca bu bilgisayar erişebiliyor. Geliştirme sunucusunu ağdan erişilecek şekilde başlat (örneğin vite --host).",
-  "tui.qrNoNetwork": "Bu bilgisayarın telefonun erişebileceği özel bir ağ adresi yok."
+  "tui.qrNoNetwork": "Bu bilgisayarın telefonun erişebileceği özel bir ağ adresi yok.",
+  "failures.title": "Hata Veren",
+  "failures.clear": "Temizle",
+  "failures.exit": "çıkış {code}",
+  "failures.copy": "Yapay Zekâ İçin Kopyala",
+  "failures.copied": "Kopyalandı: yapay zekâ asistanına yapıştır",
+  "failures.toast": "{project} içinde {script} hata verdi",
+  "settings.notify": "Bir script hata verince bildir",
+  "settings.notifyHint": "Bu sekme arka plandayken masaüstü bildirimi gösterir.",
+  "tui.failed": "{name} hata verdi: {summary} (çıktı için l)"
 }

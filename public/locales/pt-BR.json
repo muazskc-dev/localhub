@@ -435,5 +435,14 @@
   "tui.hint.phone": "celular",
   "tui.qrTitle": "Leia para abrir {url} num celular da mesma rede",
   "tui.qrNotExposed": "Só este computador acessa esta porta. Inicie o servidor de desenvolvimento escutando na rede (por exemplo vite --host).",
-  "tui.qrNoNetwork": "Este computador não tem um endereço de rede privada que um celular alcance."
+  "tui.qrNoNetwork": "Este computador não tem um endereço de rede privada que um celular alcance.",
+  "failures.title": "Com erro",
+  "failures.clear": "Limpar",
+  "failures.exit": "saída {code}",
+  "failures.copy": "Copiar para a IA",
+  "failures.copied": "Copiado: cole no seu assistente de IA",
+  "failures.toast": "{script} falhou em {project}",
+  "settings.notify": "Avisar quando um script falhar",
+  "settings.notifyHint": "Mostra uma notificação na área de trabalho enquanto esta aba está em segundo plano.",
+  "tui.failed": "{name} falhou: {summary} (l mostra a saída)"
 }

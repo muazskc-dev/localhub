@@ -55,6 +55,12 @@ export const TOOLS = [
     annotations: { destructiveHint: true, idempotentHint: true },
   },
   {
+    name: 'get_failures',
+    description: 'Scripts that exited with an error, newest first: project, command, exit code, a one-line summary of the error and the last lines of output. Use it to find out why a dev server or build broke, then fix the code.',
+    inputSchema: { type: 'object', properties: { project: { ...projectArg, description: 'Only this project (name or id); all projects when left out' } } },
+    annotations: { readOnlyHint: true },
+  },
+  {
     name: 'get_logs',
     description: 'Recent output (stdout and stderr) of a script LocalHub started.',
     inputSchema: { type: 'object', properties: { project: projectArg, script: { type: 'string' }, lines: { type: 'integer', minimum: 1, maximum: 1000, description: 'default 100' } }, required: ['project', 'script'] },
@@ -124,6 +130,14 @@ export async function callTool(api, name, args = {}) {
           running: p.runs.filter((r) => r.status === 'running').map((r) => ({ script: r.script, pid: r.pid, port: r.logPort ?? p.lastPort, startedAt: new Date(r.startedAt).toISOString() })),
         })),
       };
+    }
+    case 'get_failures': {
+      const project = args.project === undefined ? null : await findProject(api, args.project);
+      const { failures } = await api.get('/api/failures');
+      const list = failures.filter((f) => !project || f.projectId === project.id);
+      return list.length
+        ? { failures: list.map((f) => ({ project: f.project, path: f.path, script: f.script, command: f.command, exitCode: f.exitCode, at: new Date(f.at).toISOString(), summary: f.summary, output: f.lines.join('\n') })) }
+        : { failures: [], note: 'No script has failed since LocalHub started.' };
     }
     case 'run_script': {
       const project = await findProject(api, args.project);

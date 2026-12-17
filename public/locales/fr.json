@@ -435,5 +435,14 @@
   "tui.hint.phone": "téléphone",
   "tui.qrTitle": "Scannez pour ouvrir {url} sur un téléphone du même réseau",
   "tui.qrNotExposed": "Seul cet ordinateur peut atteindre ce port. Lancez le serveur de développement à l’écoute du réseau (par exemple vite --host).",
-  "tui.qrNoNetwork": "Cet ordinateur n’a pas d’adresse de réseau privé qu’un téléphone pourrait atteindre."
+  "tui.qrNoNetwork": "Cet ordinateur n’a pas d’adresse de réseau privé qu’un téléphone pourrait atteindre.",
+  "failures.title": "En échec",
+  "failures.clear": "Effacer",
+  "failures.exit": "sortie {code}",
+  "failures.copy": "Copier pour l’IA",
+  "failures.copied": "Copié : collez-le dans votre assistant IA",
+  "failures.toast": "{script} a échoué dans {project}",
+  "settings.notify": "M’avertir quand un script échoue",
+  "settings.notifyHint": "Affiche une notification de bureau quand cet onglet est en arrière-plan.",
+  "tui.failed": "{name} a échoué : {summary} (l affiche la sortie)"
 }

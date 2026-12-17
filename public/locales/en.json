@@ -435,5 +435,14 @@
   "tui.hint.phone": "phone",
   "tui.qrTitle": "Scan to open {url} on a phone on the same network",
   "tui.qrNotExposed": "Only this computer can reach this port. Start the dev server so it listens on the network (for example vite --host).",
-  "tui.qrNoNetwork": "This computer has no private network address a phone could reach."
+  "tui.qrNoNetwork": "This computer has no private network address a phone could reach.",
+  "failures.title": "Failed",
+  "failures.clear": "Clear",
+  "failures.exit": "exit {code}",
+  "failures.copy": "Copy for AI",
+  "failures.copied": "Copied: paste it into your AI assistant",
+  "failures.toast": "{script} failed in {project}",
+  "settings.notify": "Notify me when a script fails",
+  "settings.notifyHint": "Shows a desktop notification while this tab is in the background.",
+  "tui.failed": "{name} failed: {summary} (l shows the output)"
 }

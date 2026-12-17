@@ -37,7 +37,10 @@ export function renderSettings() {
       card('settings.behavior',
         setting('settings.refresh', 'settings.refreshHint', refreshSelect),
         setting('settings.confirm', 'settings.confirmHint', toggle('confirm', t('settings.confirm'))),
-        setting('settings.showSystem', 'settings.showSystemHint', toggle('showSystem', t('settings.showSystem'), renderNav))),
+        setting('settings.showSystem', 'settings.showSystemHint', toggle('showSystem', t('settings.showSystem'), renderNav)),
+      setting('settings.notify', 'settings.notifyHint', toggle('notify', t('settings.notify'), () => {
+        if (prefs.notify && 'Notification' in window && Notification.permission === 'default') Notification.requestPermission();
+      }))),
       card('settings.shortcuts', el('dl', { class: 'shortcuts' },
         [['Ctrl', 'K'], ['/'], ['R'], ['1', '–', '5'], ['['], ['Esc']].map((keys, i) => [
           el('dt', {}, keys.map((k) => (k === '–' ? el('span', { text: k }) : el('kbd', { text: k })))),

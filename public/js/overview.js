@@ -1,6 +1,6 @@
 /* global LANGS, i18n, detectLang, loadLang, t, fmtNum, fmtBytes, fmtDuration, fmtRelative, fmtTime */
-import { $, badge, button, dot, el, iconButton, isSystem, keepFocus, pageHead, projectPorts, runningRuns, state, urlFor } from './core.js';
-import { restartScript, stopAllScripts, stopScript } from './projects.js';
+import { $, api, badge, button, copyText, dot, el, iconButton, isSystem, keepFocus, pageHead, projectById, projectPorts, runningRuns, state, toast, urlFor } from './core.js';
+import { restartScript, runScript, stopAllScripts, stopScript } from './projects.js';
 import { killMany } from './ports.js';
 import { openLog } from './dock.js';
 import { selectPage } from '../app.js';
@@ -59,6 +59,7 @@ export function renderOverview() {
       button(t('overview.cleanOrphans', { count: orphans.length }), () => killMany(orphans, 'orphans'), { iconName: 'broom', disabled: !orphans.length }),
       button(t('projects.add'), () => { selectPage('projects'); $('add-path')?.focus(); }, { iconName: 'plus' }),
       button(t('network.scan'), () => selectPage('network'), { iconName: 'wifi' })),
+    failuresCard(),
     el('div', { class: 'split' },
       el('section', { class: 'card', 'aria-labelledby': 'ov-running' },
         el('div', { class: 'card-head' }, el('h3', { class: 'section-title', id: 'ov-running', text: t('overview.runningNow') }), badge(num(runs.length))),
@@ -66,6 +67,34 @@ export function renderOverview() {
       el('section', { class: 'card', 'aria-labelledby': 'ov-activity' },
         el('div', { class: 'card-head' }, el('h3', { class: 'section-title', id: 'ov-activity', text: t('overview.activity') })),
         activityList))));
+}
+
+// Scripts that exited with an error: what broke and three ways forward.
+function failuresCard() {
+  const list = state.failures.slice(0, 5);
+  if (!list.length) return null;
+  return el('section', { class: 'card failures', 'aria-labelledby': 'ov-failed' },
+    el('div', { class: 'card-head' },
+      el('h3', { class: 'section-title', id: 'ov-failed', text: t('failures.title') }), badge(fmtNum(state.failures.length), 'red'),
+      el('span', { class: 'grow' }),
+      button(t('failures.clear'), async () => {
+        await api('POST', '/api/failures/clear').catch(() => {});
+        state.failures = [];
+        renderOverview();
+      }, { variant: 'tertiary' })),
+    el('ul', { class: 'list' }, list.map((f) => {
+      const project = projectById(f.projectId);
+      return el('li', { class: 'failure' },
+        dot('red'),
+        el('div', { class: 'list-main' },
+          el('div', { class: 'list-title' }, el('span', { text: f.project }), el('code', { class: 'muted small', text: f.script }),
+            el('span', { class: 'small muted', text: `${t('failures.exit', { code: String(f.exitCode ?? '?') })} · ${fmtRelative(f.at)}` })),
+          f.summary && el('div', { class: 'failure-summary mono small', text: f.summary, title: f.summary })),
+        el('div', { class: 'row nowrap' },
+          button(t('failures.copy'), async () => { await copyText(f.prompt); toast(t('failures.copied')); }, { iconName: 'copy', size: 'small' }),
+          iconButton('terminal', t('action.outputOf', { script: f.script, project: f.project }), () => openLog(f.projectId, f.script)),
+          project && iconButton('play', t('action.runScript', { script: f.script, project: f.project }), () => runScript(project, f.script))));
+    })));
 }
 
 function activityTone(e) {

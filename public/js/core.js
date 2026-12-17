@@ -15,6 +15,7 @@ export const state = {
   portsError: null,
   system: null,
   activity: [],
+  failures: [], // scripts that exited with an error, newest first
   updatedAt: null,
   connected: true,
   health: new Map(), // port -> health result
@@ -32,7 +33,7 @@ export const state = {
 
 // ---------- preferences (localStorage) ----------
 
-const PREF_DEFAULTS = { refresh: 5, confirm: true, collapsed: false, projectView: 'grid', dockHeight: 320, dockMinimized: false, showSystem: false };
+const PREF_DEFAULTS = { refresh: 5, confirm: true, collapsed: false, projectView: 'grid', dockHeight: 320, dockMinimized: false, showSystem: false, notify: false };
 export const prefs = (() => {
   try {
     return { ...PREF_DEFAULTS, ...JSON.parse(localStorage.getItem('localhub-prefs') || '{}') };

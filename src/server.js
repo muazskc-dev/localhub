@@ -22,6 +22,7 @@ import { assignHosts, validHost, routeTable, urlFor } from './names.js';
 import { createGateway, hostName, listenLoopback } from './gateway.js';
 import { isTrusted, loadCa, tlsOptions } from './certs.js';
 import { qrSvg } from './qr.js';
+import { Failures } from './failures.js';
 
 const PUBLIC = path.join(import.meta.dirname, '..', 'public');
 const STATIC = {
@@ -134,11 +135,17 @@ function createServer({ port, version, gateway: publicPorts = false }) {
       } else res.write(msg);
     }
   }
+  const failures = new Failures();
   runner.on('log', (line) => broadcast('log', line));
   runner.on('run', (run) => {
     broadcast('run', run);
     const project = state.projects.find((p) => p.id === run.projectId);
     record('run', { project: project?.name || null, projectId: run.projectId, script: run.script, status: run.status, exitCode: run.exitCode, stopped: !!run.stopped });
+    if (project && run.status !== 'running') {
+      const command = projects.inspect(project.path).scripts[run.script] ?? run.script;
+      const failure = failures.add(run, { name: project.name, path: project.path }, command, runner.lines(run.projectId, run.script));
+      if (failure) broadcast('failure', failure);
+    }
   });
 
   function record(type, data) {
@@ -348,6 +355,12 @@ function createServer({ port, version, gateway: publicPorts = false }) {
       return { ok: true };
     },
     'GET /api/logs': (req, url) => ({ lines: runner.lines(url.searchParams.get('id'), url.searchParams.get('script')) }),
+    // Scripts that exited with an error, newest first (output included, so the token is needed).
+    'GET /api/failures': () => ({ failures: failures.list }),
+    'POST /api/failures/clear': () => {
+      failures.clear();
+      return { ok: true };
+    },
 
     'GET /api/ports': async () => ({ ports: await portsView() }),
     'GET /api/check': async (req, url) => {
@@ -455,7 +468,7 @@ function createServer({ port, version, gateway: publicPorts = false }) {
     const route = routes[`${req.method} ${url.pathname}`];
     if (!route) throw new HttpError(404, 'Not found');
     if (req.method !== 'GET') checkWrite(req);
-    else if (url.pathname === '/api/logs' && !tokenOk(req.headers['x-localhub-token'])) throw new HttpError(403, 'Missing or invalid token');
+    else if ((url.pathname === '/api/logs' || url.pathname === '/api/failures') && !tokenOk(req.headers['x-localhub-token'])) throw new HttpError(403, 'Missing or invalid token');
     send(res, 200, await route(req, url));
   }
 

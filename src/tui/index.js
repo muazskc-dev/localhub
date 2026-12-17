@@ -69,6 +69,9 @@ export async function runTui({ port, version, lang }) {
       }
     } else if (event === 'run') loaders.projects().catch(fail);
     else if (event === 'scan' && s.scan?.running) s.scan.progress = data;
+    else if (event === 'failure') {
+      s.toast = { text: t('tui.failed', { name: `${data.project}:${data.script}`, summary: data.summary || `exit ${data.exitCode}` }), kind: 'error', at: Date.now() + 6000 };
+    }
   }, abort.signal);
 
   async function loadLogs(run) {
