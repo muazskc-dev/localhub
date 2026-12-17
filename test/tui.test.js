@@ -176,3 +176,65 @@ test('the phone view shows the QR code and the link', async () => {
   assert.ok(screen.some((l) => l.includes('http://192.168.1.5:3000/')));
   assert.ok(screen.filter((l) => l.includes('█')).length >= 10);
 });
+
+test('Shares and Settings tabs, pinned ports first, hidden scripts left out', () => {
+  const s = state();
+  s.ports[2].pinned = true;
+  assert.equal(visiblePorts(s)[0].port, 5432, 'pinned first');
+  s.projects[0].hiddenScripts = ['test'];
+  assert.deepEqual(scriptRows(s).map((r) => r.script), ['dev', 'dev']);
+
+  s.tab = 'shares';
+  s.shares = { cloudflared: true, token: false, shares: [{ id: 's1', name: 'shop', url: 'https://quiet-words.trycloudflare.com/', password: 'pw-abc', expiresAt: T + 3600_000, stats: { requests: 3, recent: [{ t: T, method: 'GET', path: '/', status: 200 }] } }] };
+  let screen = frame(s, 140, 30, T).join('\n');
+  assert.match(screen, /shop\s+https:\/\/quiet-words\.trycloudflare\.com\/\s+pw pw-abc/);
+  assert.match(screen, /3 reqs/);
+  s.shares = { cloudflared: false, installHint: 'winget install --id Cloudflare.cloudflared', shares: [] };
+  assert.match(frame(s, 100, 30, T).join('\n'), /winget install --id Cloudflare\.cloudflared/);
+
+  s.tab = 'settings';
+  s.hub = { startAtLogin: false, gatewayPorts: true, staleHours: 24, logLines: 1000, scanPorts: [3000, 5173] };
+  screen = frame(s, 100, 30, T).join('\n');
+  assert.match(screen, /Use ports 80 and 443 for addresses\s+\[x\] on/);
+  assert.match(screen, /3000, 5173/);
+  for (const tab of ['shares', 'settings']) {
+    s.tab = tab;
+    for (const W of [40, 79, 140]) for (const line of frame(s, W, 24, T)) assert.ok(width(line) <= W, `${tab} ${W}: ${line}`);
+  }
+});
+
+test('forms change values with keys and save them; the palette filters commands', async () => {
+  const { formKey, formValues, paletteKey, paletteMatches } = await import('../src/tui/forms.js');
+  const form = {
+    title: 'Settings for shop', sel: 0, onSave: () => {},
+    fields: [
+      { key: 'autoStart', label: 'Start with LocalHub', type: 'bool', value: false },
+      { key: 'nodeEnv', label: 'NODE_ENV', type: 'choice', value: '', options: [['', 'Not set'], ['development', 'development'], ['production', 'production']] },
+      { key: 'port', label: 'Fixed port', type: 'number', value: '' },
+    ],
+  };
+  formKey(form, ' ', { name: 'space' });
+  formKey(form, undefined, { name: 'down' });
+  formKey(form, undefined, { name: 'right' });
+  formKey(form, undefined, { name: 'right' });
+  formKey(form, undefined, { name: 'down' });
+  assert.deepEqual(formKey(form, undefined, { name: 'return' }), { prompt: form.fields[2] }, 'text fields ask with a prompt');
+  assert.deepEqual(formValues(form), { autoStart: true, nodeEnv: 'production', port: '' });
+  assert.equal(formKey(form, 's', { name: 's' }), 'save');
+  assert.equal(formKey(form, undefined, { name: 'escape' }), 'cancel');
+
+  const s = state();
+  s.form = form;
+  assert.match(frame(s, 80, 24, T).join('\n'), /Start with LocalHub\s+\[x\] on/);
+
+  const ran = [];
+  const p = { query: '', sel: 0, commands: [{ label: 'Run dev in shop', group: 'shop', run: () => ran.push('dev') }, { label: 'Go to Shares', group: 'Go to', run: () => ran.push('shares') }] };
+  for (const ch of 'shar') paletteKey(p, ch, { name: ch });
+  assert.deepEqual(paletteMatches(p).map((c) => c.label), ['Go to Shares']);
+  const r = paletteKey(p, undefined, { name: 'return' });
+  r.run();
+  assert.deepEqual(ran, ['shares']);
+  s.form = null;
+  s.palette = { query: 'dev', sel: 0, commands: p.commands };
+  assert.match(frame(s, 80, 24, T).join('\n'), /: dev/);
+});
