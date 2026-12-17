@@ -23,6 +23,7 @@ import { createGateway, hostName, listenLoopback } from './gateway.js';
 import { isTrusted, loadCa, tlsOptions } from './certs.js';
 import { qrSvg } from './qr.js';
 import { Failures } from './failures.js';
+import { DOMAIN_PORT, ShareError, ShareManager, findCloudflared, forgetToken, hasToken, installHint, newPassword, saveToken, validHostname } from './share.js';
 import { isAutostart, setAutostart } from './autostart.js';
 import { DEFAULTS, SettingsError, applyPatch, argsFor, envFiles, envFor, globalSettings, portSettings, projectSettings } from './settings.js';
 
@@ -144,6 +145,21 @@ function createServer({ port, version, gateway: publicPorts = false, autoStart =
     }
   }
   const failures = new Failures();
+
+  // Shares reach only dev servers: never LocalHub, system processes or ports the user protected.
+  const unshareable = (e) => !!(e.protected || e.userProtected || ['system', 'service', 'self'].includes(e.source));
+  async function resolveShare(target, fresh = false) {
+    await nameRoutes(fresh);
+    if (target.projectId) {
+      const r = [...routeCache.table.values()].find((x) => x.projectId === target.projectId && x.port);
+      const e = r && routeCache.ports.find((x) => x.port === r.port);
+      return r && !(e && unshareable(e)) ? { port: r.port, address: r.address, name: r.name } : null;
+    }
+    const e = routeCache.ports.find((x) => x.port === target.port);
+    if (!e || unshareable(e)) return null;
+    return { port: e.port, address: e.addresses.some((a) => a === '127.0.0.1' || a === '0.0.0.0' || a === '::') ? '127.0.0.1' : '::1', name: e.project?.name || e.name };
+  }
+  const shares = new ShareManager({ resolve: (t) => resolveShare(t), onChange: () => broadcast('shares', { shares: shares.list() }) });
   runner.on('log', (line) => broadcast('log', line));
   runner.on('run', (run) => {
     broadcast('run', run);
@@ -511,6 +527,7 @@ function createServer({ port, version, gateway: publicPorts = false, autoStart =
       if (Object.keys(next).length) state.portSettings[target] = next;
       else delete state.portSettings[target];
       save();
+      routeCache = null; // shares and addresses must see a new protection at once
       return { portSettings: state.portSettings[target] ?? {}, label: state.labels[target] ?? null };
     },
     'GET /api/settings': () => ({ settings: settingsOf() }),
@@ -523,6 +540,64 @@ function createServer({ port, version, gateway: publicPorts = false, autoStart =
       runner.maxLines = settingsOf().logLines;
       save();
       return { settings: settingsOf(), autostart };
+    },
+    // ---------- sharing through Cloudflare Tunnel ----------
+    'GET /api/shares': () => ({
+      shares: shares.list(), cloudflared: !!findCloudflared(), installHint: installHint(), token: hasToken(),
+      hostnames: state.shareHostnames ?? [], domainPort: DOMAIN_PORT,
+    }),
+    'POST /api/shares': async (req) => {
+      const body = await readJson(req);
+      let target;
+      let name;
+      if (body.projectId !== undefined) {
+        const p = getProject(body.projectId);
+        name = p.displayName || p.name;
+        target = { projectId: p.id };
+        if (!(await resolveShare(target, true))) throw new HttpError(409, `${name} is not running: start it first`);
+      } else {
+        const port = toPort(body.port);
+        await nameRoutes(true);
+        const entry = routeCache.ports.find((x) => x.port === port);
+        if (!entry) throw new HttpError(404, `Nothing is listening on port ${port}`);
+        if (unshareable(entry)) throw new HttpError(403, `Port ${port} cannot be shared: ${entry.protected || (entry.userProtected ? 'it is protected in LocalHub' : 'it is not a dev server')}`);
+        name = entry.project?.name || entry.label || entry.name || `:${port}`;
+        target = { port };
+      }
+      const password = body.password === true ? newPassword() : body.password == null || body.password === false ? null : String(body.password);
+      if (password !== null && (password.length < 4 || password.length > 128)) throw new HttpError(400, 'The password must be 4 to 128 characters');
+      try {
+        const share = await shares.start({ kind: body.kind === 'domain' ? 'domain' : 'quick', hostname: body.hostname, target, name, password, viewOnly: body.viewOnly === true, expiresIn: body.expiresIn ?? null });
+        record('share-start', { project: name, url: share.url });
+        return { share };
+      } catch (err) {
+        throw err instanceof ShareError ? new HttpError(400, err.message) : err;
+      }
+    },
+    'POST /api/shares/stop': async (req) => {
+      const { id } = await readJson(req);
+      if (!shares.stop(String(id))) throw new HttpError(404, 'No such share');
+      return { ok: true };
+    },
+    // The own-domain tunnel: the token (write only) and saved hostname -> project pairs.
+    'POST /api/tunnel': async (req) => {
+      const body = await readJson(req);
+      try {
+        if (body.forget === true) forgetToken();
+        else if (body.token !== undefined) saveToken(body.token);
+      } catch (err) {
+        throw err instanceof ShareError ? new HttpError(400, err.message) : err;
+      }
+      if (body.hostnames !== undefined) {
+        if (!Array.isArray(body.hostnames) || body.hostnames.length > 50) throw new HttpError(400, 'hostnames must be a list');
+        state.shareHostnames = body.hostnames.map((h) => {
+          if (!validHostname(h?.hostname)) throw new HttpError(400, `${h?.hostname} is not a domain name`);
+          getProject(h.projectId);
+          return { hostname: String(h.hostname).toLowerCase(), projectId: h.projectId };
+        });
+        save();
+      }
+      return { token: hasToken(), hostnames: state.shareHostnames ?? [] };
     },
     'GET /api/network': () => ({ networks: localNetworks() }),
     'GET /api/system': () => systemView(),
@@ -582,7 +657,7 @@ function createServer({ port, version, gateway: publicPorts = false, autoStart =
     const route = routes[`${req.method} ${url.pathname}`];
     if (!route) throw new HttpError(404, 'Not found');
     if (req.method !== 'GET') checkWrite(req);
-    else if ((url.pathname === '/api/logs' || url.pathname === '/api/failures') && !tokenOk(req.headers['x-localhub-token'])) throw new HttpError(403, 'Missing or invalid token');
+    else if (['/api/logs', '/api/failures', '/api/shares'].includes(url.pathname) && !tokenOk(req.headers['x-localhub-token'])) throw new HttpError(403, 'Missing or invalid token');
     send(res, 200, await route(req, url));
   }
 
@@ -594,7 +669,7 @@ function createServer({ port, version, gateway: publicPorts = false, autoStart =
     const age = routeCache ? Date.now() - routeCache.at : Infinity;
     if (age < (fresh ? 500 : 2000)) return Promise.resolve(routeCache.table);
     routeRead ??= portsView()
-      .then((ports) => (routeCache = { at: Date.now(), table: routeTable(ports, state.projects) }).table)
+      .then((ports) => (routeCache = { at: Date.now(), table: routeTable(ports, state.projects), ports }).table)
       .finally(() => { routeRead = null; });
     return routeRead;
   }
@@ -675,6 +750,7 @@ function createServer({ port, version, gateway: publicPorts = false, autoStart =
   const shutdown = async () => {
     clearInterval(heartbeat);
     for (const res of clients) res.end();
+    shares.stopAll();
     await runner.stopAll();
     await Promise.all([server, ...extra].map((s) => new Promise((r) => s.close(r))));
   };

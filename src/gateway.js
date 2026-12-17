@@ -15,7 +15,7 @@ export function hostName(header) {
 
 const escapeHtml = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
-function page(res, status, title, text) {
+export function page(res, status, title, text) {
   res.writeHead(status, {
     'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff',
     'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'",
@@ -36,14 +36,6 @@ export function createGateway({ routes, panelUrl }) {
     return route;
   }
 
-  function headersFor(req, route) {
-    const headers = { ...req.headers, host: `localhost:${route.port}` };
-    headers['x-forwarded-host'] = req.headers.host;
-    headers['x-forwarded-proto'] = /** @type {any} */ (req.socket).encrypted ? 'https' : 'http';
-    headers['x-forwarded-for'] = req.socket.remoteAddress || '127.0.0.1';
-    return headers;
-  }
-
   async function handleRequest(req, res) {
     const name = hostName(req.headers.host);
     const route = name && await find(name);
@@ -52,16 +44,7 @@ export function createGateway({ routes, panelUrl }) {
     if (!route.port) {
       return page(res, 502, `${route.name} is not running`, `Start it with <code>lochub run</code> in its folder, or from ${panel}. This page works again as soon as its dev server listens.`);
     }
-    const upstream = http.request({ host: route.address, port: route.port, method: req.method, path: req.url, headers: headersFor(req, route) });
-    upstream.on('response', (up) => {
-      res.writeHead(up.statusCode ?? 502, up.statusMessage, up.headers);
-      up.pipe(res);
-    });
-    upstream.on('error', () => {
-      if (!res.headersSent) page(res, 502, `${route.name} did not answer`, `Its dev server on port ${route.port} refused the connection. Is it still starting?`);
-      else res.destroy();
-    });
-    req.pipe(upstream);
+    forward(req, res, route);
   }
 
   // WebSocket (hot reload): forward the upgrade request as is and pipe both directions.
@@ -70,26 +53,60 @@ export function createGateway({ routes, panelUrl }) {
     const name = hostName(req.headers.host);
     const route = name && await find(name).catch(() => null);
     if (!route?.port) return socket.end('HTTP/1.1 502 Bad Gateway\r\nConnection: close\r\nContent-Length: 0\r\n\r\n');
-    const upstream = net.connect(route.port, route.address, () => {
-      let text = `${req.method} ${req.url} HTTP/1.1\r\n`;
-      for (const [k, v] of Object.entries(headersFor(req, route))) for (const one of [v].flat()) text += `${k}: ${one}\r\n`;
-      upstream.write(`${text}\r\n`);
-      if (head?.length) upstream.write(head);
-      upstream.pipe(socket);
-      socket.pipe(upstream);
-    });
-    // HTTP server sockets stay half-open after the browser hangs up, so close both sides
-    // ourselves: a socket left open here would leak on every page reload.
-    upstream.on('error', () => socket.destroy());
-    upstream.on('close', () => socket.end());
-    socket.on('end', () => {
-      upstream.destroy();
-      socket.end();
-    });
-    socket.on('close', () => upstream.destroy());
+    forwardUpgrade(req, socket, head, route);
   }
 
   return { handleRequest, handleUpgrade };
+}
+
+// ---------- forwarding (also used by shares) ----------
+
+/** @param {{ port: number, address: string, name?: string, proto?: string }} route */
+function headersFor(req, route) {
+  const headers = { ...req.headers, host: `localhost:${route.port}` };
+  headers['x-forwarded-host'] = req.headers.host;
+  headers['x-forwarded-proto'] = route.proto ?? (/** @type {any} */ (req.socket).encrypted ? 'https' : 'http');
+  headers['x-forwarded-for'] = route.proto ? '' : req.socket.remoteAddress || '127.0.0.1';
+  if (!headers['x-forwarded-for']) delete headers['x-forwarded-for'];
+  return headers;
+}
+
+/** Forwards one HTTP request to a dev server and pipes the answer back. */
+export function forward(req, res, route) {
+  const upstream = http.request({ host: route.address, port: route.port, method: req.method, path: req.url, headers: headersFor(req, route) });
+  upstream.on('response', (up) => {
+    res.writeHead(up.statusCode ?? 502, up.statusMessage, up.headers);
+    up.pipe(res);
+  });
+  upstream.on('error', () => {
+    if (!res.headersSent) page(res, 502, `${route.name ?? 'The dev server'} did not answer`, `Its dev server on port ${route.port} refused the connection. Is it still starting?`);
+    else res.destroy();
+  });
+  req.pipe(upstream);
+  return upstream;
+}
+
+/** WebSocket (hot reload): forwards the upgrade request as is and pipes both directions. */
+export function forwardUpgrade(req, socket, head, route) {
+  socket.on('error', () => {});
+  const upstream = net.connect(route.port, route.address, () => {
+    let text = `${req.method} ${req.url} HTTP/1.1\r\n`;
+    for (const [k, v] of Object.entries(headersFor(req, route))) for (const one of [v].flat()) text += `${k}: ${one}\r\n`;
+    upstream.write(`${text}\r\n`);
+    if (head?.length) upstream.write(head);
+    upstream.pipe(socket);
+    socket.pipe(upstream);
+  });
+  // HTTP server sockets stay half-open after the browser hangs up, so close both sides
+  // ourselves: a socket left open here would leak on every page reload.
+  upstream.on('error', () => socket.destroy());
+  upstream.on('close', () => socket.end());
+  socket.on('end', () => {
+    upstream.destroy();
+    socket.end();
+  });
+  socket.on('close', () => upstream.destroy());
+  return upstream;
 }
 
 // Listens on `port` on both loopback addresses with the panel's handlers. Resolves with the
