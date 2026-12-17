@@ -1,6 +1,6 @@
 {
   "name": "lochub",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": "Run and manage your local dev projects, scripts and ports from one panel.",
   "license": "MIT",
   "type": "module",
