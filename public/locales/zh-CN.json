@@ -444,5 +444,7 @@
   "failures.toast": "{project} 中的 {script} 失败了",
   "settings.notify": "脚本失败时通知我",
   "settings.notifyHint": "此标签页在后台时显示桌面通知。",
-  "tui.failed": "{name} 失败：{summary}（按 l 查看输出）"
+  "tui.failed": "{name} 失败：{summary}（按 l 查看输出）",
+  "ports.phoneOf": "在手机上打开 {name}",
+  "tui.notRunning": "{name} 没有在运行：请先启动"
 }

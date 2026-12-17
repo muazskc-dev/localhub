@@ -444,5 +444,7 @@
   "failures.toast": "{project} の {script} が失敗しました",
   "settings.notify": "スクリプトが失敗したら通知する",
   "settings.notifyHint": "このタブがバックグラウンドのときにデスクトップ通知を表示します。",
-  "tui.failed": "{name} が失敗: {summary} (l で出力を表示)"
+  "tui.failed": "{name} が失敗: {summary} (l で出力を表示)",
+  "ports.phoneOf": "{name} をスマートフォンで開く",
+  "tui.notRunning": "{name} は実行されていません: 先に起動してください"
 }

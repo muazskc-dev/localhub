@@ -444,5 +444,7 @@
   "failures.toast": "{script} failed in {project}",
   "settings.notify": "Notify me when a script fails",
   "settings.notifyHint": "Shows a desktop notification while this tab is in the background.",
-  "tui.failed": "{name} failed: {summary} (l shows the output)"
+  "tui.failed": "{name} failed: {summary} (l shows the output)",
+  "ports.phoneOf": "Open {name} on a phone",
+  "tui.notRunning": "{name} is not running: start it first"
 }

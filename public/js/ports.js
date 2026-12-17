@@ -121,6 +121,7 @@ function portRow(p) {
   el('td', { class: 'actions' }, el('div', { class: 'row' },
     iconButton('external', t('action.openPort', { port: String(p.port) }), () => window.open(p.url || urlFor(p.port), '_blank', 'noreferrer')),
     iconButton('copy', t('action.copyUrl', { port: String(p.port) }), () => copyText(p.url || urlFor(p.port))),
+    canPhone(p) && iconButton('phone', t('ports.phoneOf', { name: p.project?.name || p.name || `:${p.port}` }), () => openOnPhone(p)),
     p.container ? el('button', { type: 'button', class: 'btn', 'data-size': 'small', on: { click: (e) => { e.stopPropagation(); stopContainer(p); } } }, t('action.stopContainer'))
       : p.protected ? el('span', { class: 'small muted', title: p.protected, text: t('ports.protected') })
       : el('button', { type: 'button', class: 'btn', 'data-size': 'small', 'aria-label': t('action.stopProcessOn', { port: String(p.port) }), on: { click: stop } }, t('action.stop')))));
@@ -173,6 +174,24 @@ async function labelPort(p) {
     toast(err.message, 'error');
   }
   loadPorts();
+}
+
+// Dev servers can be opened on a phone: a project's server, or one whose terminal is gone.
+// Other apps that happen to listen (Spotify, sync clients) get no button.
+export const canPhone = (p) => !isSystem(p) && !p.container && !!(p.run || p.project || p.source === 'orphan');
+
+// The QR code (or how to expose the server) in a dialog, one click from every place a dev
+// server shows up: port rows, project cards, the Overview and the command palette.
+export function openOnPhone(p) {
+  const address = state.networks?.[0]?.address;
+  const link = p.exposed && address ? `http://${address}:${p.port}/` : null;
+  const content = link
+    ? el('div', { class: 'phone-dialog' },
+      el('img', { class: 'qr', src: `/api/qr?text=${encodeURIComponent(link)}`, width: 220, height: 220, alt: link }),
+      el('a', { class: 'mono', href: link, target: '_blank', rel: 'noreferrer', text: link }),
+      el('p', { class: 'small muted', text: t('ports.phoneHint') }))
+    : el('p', { class: 'small', text: p.exposed ? t('tui.qrNoNetwork') : t('ports.phoneNotExposed') });
+  return openDialog({ title: t('ports.phoneOf', { name: p.project?.name || p.name || `:${p.port}` }), content, ok: t('action.close'), info: true });
 }
 
 // A QR code to open a dev server on a phone on the same network.

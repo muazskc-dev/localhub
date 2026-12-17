@@ -260,6 +260,12 @@ export async function runTui({ port, version, lang }) {
         });
       } else if (r && key.name === 'return') toggle(r.project, r.script, r.run);
       else if (r && str === 'o' && r.project.url) openUrl(r.project.url);
+      else if (r && str === 'p') {
+        const own = (s.ports || []).filter((x) => (x.run?.projectId ?? x.project?.id) === r.project.id && ['localhub', 'external', 'orphan'].includes(x.source));
+        const port = own.find((x) => x.port === r.project.lastPort) ?? own.sort((a, b) => a.port - b.port)[0];
+        if (port) showPhone(port).catch(fail);
+        else toast(t('tui.notRunning', { name: r.project.name }), 'info');
+      }
       else if (r && str === 'r') {
         (async () => {
           if (r.run?.status === 'running') await client.post('/api/stop', { id: r.project.id, script: r.script });

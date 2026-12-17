@@ -81,6 +81,7 @@ const ICONS = {
   folder: P('<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>'),
   folderOpen: P('<path d="M3 17V7a2 2 0 0 1 2-2h4l2 2h6a2 2 0 0 1 2 2v1"/><path d="M3 17l2.4-6.4A1 1 0 0 1 6.3 10H21l-2.6 7.4a1 1 0 0 1-.9.6H4a1 1 0 0 1-1-1z"/>'),
   plug: P('<path d="M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4"/>'),
+  phone: P('<rect x="7" y="2.5" width="10" height="19" rx="2"/><path d="M11 18.5h2"/>'),
   wifi: P('<path d="M2 9a15 15 0 0 1 20 0M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0"/><circle cx="12" cy="19" r="1"/>'),
   gear: P('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>'),
   search: P('<circle cx="11" cy="11" r="6"/><path d="m20 20-4.5-4.5"/>'),
@@ -195,11 +196,15 @@ export async function copyText(text) {
 
 // ---------- dialog ----------
 
-export function openDialog({ title, text, ok, variant, input }) {
+// content: extra nodes under the text; info: a single Close-style button, no Cancel.
+export function openDialog({ title, text, ok, variant, input, content, info }) {
   const dialog = $('dialog');
   $('dialog-title').textContent = title;
   $('dialog-text').textContent = text || '';
   $('dialog-text').hidden = !text;
+  $('dialog-extra').replaceChildren(...(content ? [content] : []));
+  $('dialog-extra').hidden = !content;
+  $('dialog-cancel').hidden = !!info;
   $('dialog-field').hidden = !input;
   if (input) {
     $('dialog-label').textContent = input.label;

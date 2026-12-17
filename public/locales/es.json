@@ -444,5 +444,7 @@
   "failures.toast": "{script} falló en {project}",
   "settings.notify": "Avisarme cuando falle un script",
   "settings.notifyHint": "Muestra una notificación de escritorio mientras esta pestaña está en segundo plano.",
-  "tui.failed": "{name} falló: {summary} (l muestra la salida)"
+  "tui.failed": "{name} falló: {summary} (l muestra la salida)",
+  "ports.phoneOf": "Abrir {name} en el móvil",
+  "tui.notRunning": "{name} no está en ejecución: inícialo primero"
 }

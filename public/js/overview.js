@@ -1,6 +1,7 @@
 /* global LANGS, i18n, detectLang, loadLang, t, fmtNum, fmtBytes, fmtDuration, fmtRelative, fmtTime */
 import { $, api, badge, button, copyText, dot, el, iconButton, isSystem, keepFocus, pageHead, projectById, projectPorts, runningRuns, state, toast, urlFor } from './core.js';
-import { restartScript, runScript, stopAllScripts, stopScript } from './projects.js';
+import { mainPort, restartScript, runScript, stopAllScripts, stopScript } from './projects.js';
+import { openOnPhone } from './ports.js';
 import { killMany } from './ports.js';
 import { openLog } from './dock.js';
 import { selectPage } from '../app.js';
@@ -34,6 +35,7 @@ export function renderOverview() {
             pp.map((port, i) => [i ? ', ' : '', el('a', { class: 'port-link', href: urlFor(port), target: '_blank', rel: 'noreferrer', text: `:${port}` })]))),
         el('div', { class: 'row nowrap' },
           iconButton('terminal', t('action.outputOf', { script: r.script, project: p.name }), () => openLog(p.id, r.script)),
+          mainPort(p) && iconButton('phone', t('ports.phoneOf', { name: p.name }), () => openOnPhone(mainPort(p))),
           iconButton('restart', t('action.restartScript', { script: r.script, project: p.name }), () => restartScript(p, r.script)),
           iconButton('stop', t('action.stopScript', { script: r.script, project: p.name }), () => stopScript(p, r.script), { tone: 'danger' })));
     }))
@@ -59,7 +61,7 @@ export function renderOverview() {
       button(t('overview.cleanOrphans', { count: orphans.length }), () => killMany(orphans, 'orphans'), { iconName: 'broom', disabled: !orphans.length }),
       button(t('projects.add'), () => { selectPage('projects'); $('add-path')?.focus(); }, { iconName: 'plus' }),
       button(t('network.scan'), () => selectPage('network'), { iconName: 'wifi' })),
-    failuresCard(),
+    ...[failuresCard()].filter(Boolean), // replaceChildren would print a null as text
     el('div', { class: 'split' },
       el('section', { class: 'card', 'aria-labelledby': 'ov-running' },
         el('div', { class: 'card-head' }, el('h3', { class: 'section-title', id: 'ov-running', text: t('overview.runningNow') }), badge(num(runs.length))),

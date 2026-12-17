@@ -4,6 +4,16 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+
+- Opening a dev server on a phone was hard to find (at the bottom of the port details). A phone
+  button now sits on port rows, project cards and the Overview's running list, and in the
+  command palette; it opens the QR code in a dialog. In the terminal UI, `p` works on the
+  Projects tab too. Only dev servers get the button, not every app that listens.
+- The Overview showed the text "null" when no script had failed.
+
 ## [0.7.0] - 2026-12-17
 
 ### Added

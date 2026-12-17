@@ -444,5 +444,7 @@
   "failures.toast": "{script} a échoué dans {project}",
   "settings.notify": "M’avertir quand un script échoue",
   "settings.notifyHint": "Affiche une notification de bureau quand cet onglet est en arrière-plan.",
-  "tui.failed": "{name} a échoué : {summary} (l affiche la sortie)"
+  "tui.failed": "{name} a échoué : {summary} (l affiche la sortie)",
+  "ports.phoneOf": "Ouvrir {name} sur un téléphone",
+  "tui.notRunning": "{name} n’est pas lancé : lancez-le d’abord"
 }

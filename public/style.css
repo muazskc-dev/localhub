@@ -354,6 +354,8 @@ input[type="checkbox"] { width: 16px; height: 16px; margin: 0; accent-color: var
 .project-host { display: flex; align-items: center; gap: var(--s1); margin-top: var(--s1); }
 .host-link { font-size: 0.8125rem; color: var(--blue-900); text-decoration: none; overflow-wrap: anywhere; }
 .host-link:hover { text-decoration: underline; }
+.phone-dialog { display: grid; justify-items: center; gap: var(--s2); text-align: center; }
+.phone-dialog .qr { border-radius: 8px; image-rendering: pixelated; }
 .phone .qr { display: block; margin: var(--s2) 0; border-radius: 6px; image-rendering: pixelated; }
 .failures { margin-bottom: var(--s4); }
 .failure-summary { color: var(--red-900, inherit); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: 2px; }

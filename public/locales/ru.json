@@ -444,5 +444,7 @@
   "failures.toast": "{script} завершился с ошибкой в {project}",
   "settings.notify": "Сообщать, когда скрипт падает",
   "settings.notifyHint": "Показывает уведомление на рабочем столе, пока эта вкладка в фоне.",
-  "tui.failed": "{name} упал: {summary} (l — вывод)"
+  "tui.failed": "{name} упал: {summary} (l — вывод)",
+  "ports.phoneOf": "Открыть {name} на телефоне",
+  "tui.notRunning": "{name} не запущен: сначала запустите его"
 }

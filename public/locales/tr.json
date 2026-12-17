@@ -444,5 +444,7 @@
   "failures.toast": "{project} içinde {script} hata verdi",
   "settings.notify": "Bir script hata verince bildir",
   "settings.notifyHint": "Bu sekme arka plandayken masaüstü bildirimi gösterir.",
-  "tui.failed": "{name} hata verdi: {summary} (çıktı için l)"
+  "tui.failed": "{name} hata verdi: {summary} (çıktı için l)",
+  "ports.phoneOf": "Telefonda aç: {name}",
+  "tui.notRunning": "{name} çalışmıyor: önce başlat"
 }

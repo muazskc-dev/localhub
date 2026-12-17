@@ -271,7 +271,7 @@ function qrView(s, W) {
 
 const HINTS = {
   ports: [['↑↓', 'move'], ['enter', 'details'], ['k', 'stop'], ['o', 'open'], ['p', 'phone'], ['c', 'check'], ['/', 'search'], ['f', 'filter']],
-  projects: [['↑↓', 'move'], ['enter', 'runStop'], ['o', 'open'], ['r', 'restart'], ['l', 'logs'], ['i', 'install'], ['a', 'add'], ['x', 'remove']],
+  projects: [['↑↓', 'move'], ['enter', 'runStop'], ['o', 'open'], ['p', 'phone'], ['r', 'restart'], ['l', 'logs'], ['i', 'install'], ['a', 'add'], ['x', 'remove']],
   logs: [['←→', 'switch'], ['enter', 'runStop']],
   network: [['s', 'scan'], ['↑↓', 'move'], ['o', 'open']],
 };

@@ -1,6 +1,6 @@
 /* global LANGS, i18n, detectLang, loadLang, t, fmtNum, fmtBytes, fmtDuration, fmtRelative, fmtTime */
 import { $, MAIN_SCRIPTS, api, badge, button, confirmStop, el, emptyState, icon, iconButton, keepFocus, matches, openDialog, pageHead, pageShell, prefs, projectPorts, query, runningRuns, segmented, setPref, state, toast, urlFor } from './core.js';
-import { check } from './ports.js';
+import { check, openOnPhone } from './ports.js';
 import { closeLog, openLog } from './dock.js';
 import { clearSearch, loadProjects, refreshAll, render } from '../app.js';
 
@@ -148,7 +148,8 @@ function projectCard(p) {
           el('span', { class: 'project-path', title: p.path, text: p.path })),
         p.url && el('div', { class: 'project-host' },
           el('a', { class: 'host-link mono', href: p.url, target: '_blank', rel: 'noreferrer', text: p.url.replace(/^https?:\/\/|\/$/g, '') }),
-          iconButton('tag', t('projects.renameHost', { project: p.name }), () => renameHost(p)))),
+          iconButton('tag', t('projects.renameHost', { project: p.name }), () => renameHost(p)),
+          mainPort(p) && iconButton('phone', t('ports.phoneOf', { name: p.name }), () => openOnPhone(mainPort(p))))),
       el('div', { class: 'row nowrap' },
         installRun && iconButton('terminal', t('projects.installOutput'), () => openLog(p.id, 'install')),
         iconButton('folderOpen', t('projects.openFolder'), () => openFolder(p)),
@@ -242,6 +243,12 @@ async function toggleFavorite(p) {
   } catch (err) {
     toast(err.message, 'error');
   }
+}
+
+// The port object of a project's running dev server (the one it used last, else the lowest).
+export function mainPort(project) {
+  const own = (state.ports || []).filter((x) => (x.run?.projectId ?? x.project?.id) === project.id && ['localhub', 'external', 'orphan'].includes(x.source));
+  return own.find((x) => x.port === project.lastPort) ?? own.sort((a, b) => a.port - b.port)[0] ?? null;
 }
 
 async function renameHost(p) {
