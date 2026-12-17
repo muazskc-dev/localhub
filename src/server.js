@@ -17,7 +17,8 @@ import * as config from './config.js';
 import { annotate } from './insights.js';
 import { healthCheck, scanNetwork, localNetworks } from './net.js';
 import { Runner } from './runner.js';
-import { assignHosts, validHost } from './names.js';
+import { assignHosts, validHost, routeTable } from './names.js';
+import { createGateway, hostName, listenLoopback } from './gateway.js';
 
 const PUBLIC = path.join(import.meta.dirname, '..', 'public');
 const STATIC = {
@@ -95,9 +96,11 @@ function toInt(value, min, max, name) {
 
 const toPort = (v) => toInt(v, 1, 65535, 'port');
 
-function createServer({ port, version }) {
+// gateway: also serve name.localhost on port 80 when it is free (the panel port always does).
+function createServer({ port, version, gateway: publicPorts = false }) {
   const token = crypto.randomBytes(32).toString('hex');
-  const hosts = new Set([`127.0.0.1:${port}`, `localhost:${port}`]);
+  // localhub.localhost is the panel too (on port 80 it has no port in the Host header).
+  const hosts = new Set([`127.0.0.1:${port}`, `localhost:${port}`, `localhub.localhost:${port}`, 'localhub.localhost']);
   const origins = new Set([...hosts].map((h) => `http://${h}`));
   const state = config.load();
   if (assignHosts(state.projects)) config.save(state);
@@ -436,14 +439,50 @@ function createServer({ port, version }) {
     send(res, 200, await route(req, url));
   }
 
-  const server = http.createServer((req, res) => {
+  // Route table for name.localhost, read from the ports at most every 2 s (500 ms when a
+  // request asks for fresh data because its project looked stopped).
+  let routeCache = null;
+  let routeRead = null;
+  function nameRoutes(fresh = false) {
+    const age = routeCache ? Date.now() - routeCache.at : Infinity;
+    if (age < (fresh ? 500 : 2000)) return Promise.resolve(routeCache.table);
+    routeRead ??= portsView()
+      .then((ports) => (routeCache = { at: Date.now(), table: routeTable(ports, state.projects) }).table)
+      .finally(() => { routeRead = null; });
+    return routeRead;
+  }
+  const gateway = createGateway({ routes: nameRoutes, panelUrl: () => `http://127.0.0.1:${port}/` });
+  const forProject = (req) => {
+    const name = hostName(req.headers.host);
+    return name !== null && name !== 'localhub';
+  };
+
+  function onRequest(req, res) {
+    if (forProject(req)) return void gateway.handleRequest(req, res).catch(() => res.destroy());
     handle(req, res).catch((err) => {
       const known = err instanceof HttpError;
       if (!known) console.error('[localhub]', err);
       if (!res.headersSent) send(res, known ? err.status : 500, { error: known ? err.message : 'Internal error', ...(known && err.extra) });
     });
-  });
+  }
+  function onUpgrade(req, socket, head) {
+    if (forProject(req)) return void gateway.handleUpgrade(req, socket, head).catch(() => socket.destroy());
+    socket.destroy();
+  }
+
+  const server = http.createServer(onRequest);
+  server.on('upgrade', onUpgrade);
   server.requestTimeout = 60000;
+  // Port 80 as well, so addresses need no port. Set LOCALHUB_GATEWAY_PORTS=0 to skip it.
+  /** @type {http.Server[]} */
+  let extra = [];
+  const gatewayPorts = { http: null };
+  if (publicPorts && process.env.LOCALHUB_GATEWAY_PORTS !== '0') {
+    server.once('listening', async () => {
+      extra = await listenLoopback(80, onRequest, onUpgrade);
+      if (extra.length) gatewayPorts.http = 80;
+    });
+  }
   const heartbeat = setInterval(() => { for (const res of clients) res.write(': ping\n\n'); }, 25000);
   heartbeat.unref();
 
@@ -452,9 +491,9 @@ function createServer({ port, version }) {
     clearInterval(heartbeat);
     for (const res of clients) res.end();
     await runner.stopAll();
-    await new Promise((r) => server.close(r));
+    await Promise.all([server, ...extra].map((s) => new Promise((r) => s.close(r))));
   };
-  return Object.assign(server, { shutdown });
+  return Object.assign(server, { shutdown, gatewayPorts });
 }
 
 function cpuTimes() {

@@ -67,7 +67,7 @@ test('stdio session: only JSON on stdout, real data, exits when stdin closes', a
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'lochub-mcp-'));
   const port = 20000 + Math.floor(Math.random() * 20000);
   const child = spawn(process.execPath, ['bin/localhub.js', 'mcp', '--port', String(port)], {
-    cwd: path.join(import.meta.dirname, '..'), env: { ...process.env, LOCALHUB_CONFIG_DIR: dir },
+    cwd: path.join(import.meta.dirname, '..'), env: { ...process.env, LOCALHUB_CONFIG_DIR: dir, LOCALHUB_GATEWAY_PORTS: '0' },
   });
   let out = '';
   child.stdout.on('data', (d) => { out += d; });

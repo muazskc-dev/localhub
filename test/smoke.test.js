@@ -24,6 +24,7 @@ const APP_DIR = path.join(TMP, 'fixture-app');
 fs.mkdirSync(APP_DIR);
 fs.writeFileSync(path.join(APP_DIR, 'package.json'), JSON.stringify({ name: 'fixture-app', scripts: { dev: `node "${FIXTURE}" tree` } }));
 process.env.LOCALHUB_CONFIG_DIR = CONFIG_DIR;
+process.env.LOCALHUB_GATEWAY_PORTS = '0'; // never take port 80 on the test machine
 
 function freePort() {
   return new Promise((resolve) => {
@@ -416,4 +417,23 @@ test('projects get a .localhost name that can be changed', async () => {
   assert.equal((await json(post('/api/projects/host', { id: app.id, host: 'Bad Name' }))).status, 400);
   assert.equal((await json(post('/api/projects/host', { id: app.id, host: 'fx' }))).project.host, 'fx');
   assert.equal((await json(post('/api/projects/host', { id: app.id, host: 'fixture-app' }))).status, 200);
+});
+
+test('name.localhost on the panel port reaches the running dev server', async () => {
+  const { projects: list } = await getJson('/api/projects');
+  const app = list.find((p) => p.path === APP_DIR);
+  const host = `${app.host}.localhost:${hubPort}`;
+  const stopped = await request(hubPort, { headers: { Host: host } });
+  assert.equal(stopped.status, 502);
+  assert.match(stopped.body, /is not running/);
+  const run = await json(post('/api/run', { id: app.id, script: 'dev' }));
+  assert.equal(run.status, 200, run.error);
+  started.add(run.run.pid);
+  try {
+    assert.ok(await waitUntil(async () => (await request(hubPort, { headers: { Host: host } })).body === 'ok', 15000), 'forwarded to the fixture server');
+    assert.equal((await request(hubPort, { headers: { Host: `nope.localhost:${hubPort}` } })).status, 404);
+    assert.equal((await request(hubPort, { path: '/api/health', headers: { Host: `localhub.localhost:${hubPort}` } })).status, 200, 'localhub.localhost is the panel');
+  } finally {
+    await json(post('/api/stop', { id: app.id, script: 'dev' }));
+  }
 });

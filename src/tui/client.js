@@ -30,7 +30,7 @@ export const oldHubMessage = (other, version, port) =>
 
 // Serves the panel from this process, or returns null when a LocalHub already runs on `port`.
 export async function startOrAttach(port, version) {
-  const server = createServer({ port, version });
+  const server = createServer({ port, version, gateway: true });
   const err = await new Promise((resolve) => {
     server.once('error', resolve);
     server.listen(port, '127.0.0.1', () => resolve(null));
