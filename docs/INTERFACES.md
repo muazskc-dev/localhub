@@ -26,9 +26,17 @@ of script logs. Do not parse these.
 | `lochub kill <port> [--yes]` | Stops the process tree (or Docker container) on a port |
 | `lochub scan [<cidr>] [--ports a,b] [--json]` | Open dev ports on the local network; `--json` prints a [scan result](#scan-result) |
 | `lochub mcp` | MCP server on stdio ([tools](#mcp-tools)) |
+| `lochub share [<project\|port>] [--password [text]] [--expires 15m\|1h\|8h\|1d\|never] [--view-only] [--domain host]` | Shares a running dev server through Cloudflare Tunnel until Ctrl+C; prints its address (and password) |
+| `lochub shares [--json]` / `lochub unshare <id\|all>` | Lists or stops shares |
+| `lochub tunnel [token\|forget]` | Own-domain tunnel status; `token` reads the token from stdin and saves it, `forget` removes it |
+| `lochub project [<name\|path>] [--set key=value]... [--json]` | A project's settings (the one in the current folder when no name is given); `--set` changes one ([keys](#config-file)), an empty value resets it |
+| `lochub settings [--set key=value]... [--json]` | LocalHub's settings |
+| `lochub port <n> [--pin\|--unpin] [--protect\|--unprotect] [--note text] [--health /path] [--label text]` | A port's settings; `--note=` with no text removes the note |
 | `lochub trust` / `lochub untrust` | Adds or removes the local certificate authority for `https://<name>.localhost` |
 
 Flags: `--port <n>`, `--lang <code>`, `--web`, `--no-open`, `--json`, `--ports`, `--force`, `-y`/`--yes`,
+`--password`, `--expires`, `--view-only`, `--domain`, `--set`, `--pin`, `--unpin`, `--protect`, `--unprotect`,
+`--note`, `--health`, `--label`,
 `-h`/`--help`, `-v`/`--version`. The `localhub` command is an alias of `lochub`.
 
 Exit code `0` means success, `1` means an error; the message goes to stderr. `lochub run` exits
@@ -98,7 +106,20 @@ Tool results are text meant for a model to read; their wording is not covered.
 or `$XDG_CONFIG_HOME/localhub`; `LOCALHUB_CONFIG_DIR` overrides it). It has a `version` field.
 A newer LocalHub migrates older files; an older LocalHub keeps fields it does not know. An
 unreadable file is copied to `config.json.unreadable-<time>` before LocalHub starts with an
-empty one. `tui.json` in the same folder holds the terminal UI's language.
+empty one. `tui.json` in the same folder holds the terminal UI's language, and `tunnel-token`
+(readable only by you) the Cloudflare tunnel token.
+
+Settings in `config.json` (all optional; a missing key means the default):
+
+| Where | Keys |
+|---|---|
+| each entry of `projects` | `defaultScript`, `args` (script name to arguments), `pm` (`npm`, `pnpm`, `yarn`, `bun`), `port`, `expose`, `nodeEnv` (`development`, `production`, `test`), `envFile` (a file inside the project), `autoStart`, `restartOnCrash`, `openOnReady`, `notify`, `displayName`, `hiddenScripts` |
+| `portSettings[<port>]` | `note`, `protect`, `healthPath`, `pinned` |
+| `settings` | `gatewayPorts` (default `true`), `staleHours` (1 to 720, default 24), `logLines` (100 to 20000, default 1000), `scanPorts` (1 to 64 ports) |
+| `shareHostnames` | Hostnames used for own-domain shares |
+
+Start at sign-in is not in `config.json`: it is a file in the system's startup folder
+(Windows), a LaunchAgent (macOS) or an autostart entry (Linux).
 
 ## Environment variables
 
@@ -106,4 +127,5 @@ empty one. `tui.json` in the same folder holds the terminal UI's language.
 |---|---|
 | `LOCALHUB_CONFIG_DIR` | Config folder |
 | `NO_COLOR`, `CI`, `LOCALHUB_NO_ANIM` | Turn off animations (and colours, for `NO_COLOR`) in the terminal UI |
+| `LOCALHUB_CLOUDFLARED` | Path of the `cloudflared` program to use for sharing |
 | `LOCALHUB_GATEWAY_PORTS=0` | Do not listen on ports 80 and 443; addresses use the panel's port |

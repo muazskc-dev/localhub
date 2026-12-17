@@ -6,6 +6,26 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Added
+
+- **Sharing through Cloudflare Tunnel:** share a running dev server as a quick
+  `trycloudflare.com` address (no account) or on your own domain with a tunnel token. Each share
+  has an optional password, an expiry, a view-only mode and a list of recent requests (no IP
+  addresses). Shares page in the panel, Shares tab in the terminal UI, `lochub share`,
+  `lochub shares`, `lochub unshare` and `lochub tunnel`, and the `list_shares` MCP tool (agents
+  can list shares but not open them).
+- **Project settings:** default script, arguments per script, package manager, fixed port, open
+  to the network, `NODE_ENV`, the project's env file, start with LocalHub, restart after a
+  crash, open when ready, crash notifications, display name and hidden scripts.
+- **Port settings:** pin, protect, note and health check path. A protected port is left alone by
+  bulk stops, orphan clean-up, `lochub run` and MCP agents, and asks before a manual stop.
+- **LocalHub settings:** ports 80 and 443, when a server counts as stale, output lines kept,
+  ports the network scan tries, and start LocalHub when you sign in.
+- **Terminal UI:** Shares and Settings tabs, a project settings form (`s`), port keys (`*` pin,
+  `!` protect, `n` note, `h` health path), `S` to share, and a command palette (`:` or `Ctrl+K`).
+- **CLI:** `lochub project`, `lochub settings` and `lochub port` read and change settings,
+  through a running LocalHub or directly in `config.json`.
+
 ### Fixed
 
 - Opening a dev server on a phone was hard to find (at the bottom of the port details). A phone

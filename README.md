@@ -105,19 +105,65 @@ the last lines of output as a ready-to-paste prompt. Coding agents read the same
 `get_failures` MCP tool. Turn on desktop notifications in Settings to hear about it while the
 tab is in the background.
 
+### Project and port settings
+
+Every project has a settings dialog (the gear on its card, `s` in the terminal UI, or
+`lochub project`):
+
+- **Running:** the default script (`lochub run` and Enter start it), extra arguments per script
+  (letters, digits and `-_=.:/@,+` only, so nothing can be chained), the package manager.
+- **Port and environment:** a fixed `PORT`, **open to the network** (adds `--host`, needed for the
+  phone QR code), `NODE_ENV`, and an env file of the project (for example `.env.local`). Secrets
+  stay in the project's own env file; LocalHub stores only `PORT`, `NODE_ENV` and the network switch.
+- **Behaviour:** start with LocalHub, restart after a crash (waits 1, 2, 4, 8, 16 s and gives up
+  after 5 tries in 10 minutes; Stop cancels it), open the browser when ready, crash notifications.
+- **Display:** a display name, the address name and scripts to hide.
+
+Each port can be **pinned** to the top, **protected** (stopping it all at once, cleaning up
+orphans, `lochub run` and MCP agents leave it alone; stopping it by hand asks first), and given a
+**note** and a **health check path** (for example `/health`). LocalHub's own settings (ports 80
+and 443, when a server counts as stale, output lines kept, ports the network scan tries, and
+**start LocalHub when I sign in**) are on the Settings page.
+
+### Sharing
+
+Share a running dev server with someone else through [Cloudflare Tunnel](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/):
+
+- **Quick share:** no account; you get a random `https://<words>.trycloudflare.com` address.
+- **Your own domain:** create a tunnel in the Cloudflare dashboard, paste its token once
+  (`lochub tunnel token`, or the Shares page), and share as `demo.example.com`.
+
+Every share goes through a door in LocalHub first: an optional password (a generated one by
+default), an expiry (15 minutes to 1 day, or never), **view only** (visitors can look but not
+send forms or change data) and the last 50 requests (time, method, path and status; no IP
+addresses). Shares end when you stop them or when LocalHub exits. Sharing needs `cloudflared`
+(`winget install --id Cloudflare.cloudflared`, `brew install cloudflared`); LocalHub never
+downloads it. The tunnel token is kept in a file only you can read and is never shown again.
+Coding agents can list shares but cannot open one.
+
+```sh
+lochub share shop --password --expires 1h --view-only   # until Ctrl+C
+lochub shares                                           # what is shared
+lochub unshare all
+```
+
 ### Terminal UI
 
-`lochub` in a terminal opens a keyboard-driven dashboard with four tabs:
+`lochub` in a terminal opens a keyboard-driven dashboard with six tabs:
 
 - **Ports:** every listening port with its process, project, source, uptime and memory; `enter`
   shows the command line and addresses, `k` stops the owner, `o` opens it, `c` runs an HTTP check,
-  `/` searches and `f` filters by source.
+  `/` searches and `f` filters by source; `*` pins, `!` protects, `n` adds a note, `h` sets the
+  health check path, `S` shares, `p` shows the phone QR code.
 - **Projects:** each project's scripts with live status; `enter` runs or stops, `r` restarts,
-  `l` shows the output, `i` installs dependencies, `a` adds a folder.
+  `s` opens the project's settings, `S` shares it, `l` shows the output, `i` installs
+  dependencies, `a` adds a folder.
 - **Logs:** the output of every script LocalHub started, live.
 - **Network:** scans your local network for open dev ports.
+- **Shares:** addresses, passwords, time left and recent requests; `n` new share, `x` stops one.
+- **Settings:** LocalHub's own settings and the tunnel token.
 
-`?` lists every key. Quitting stops the scripts that LocalHub started. If a LocalHub panel is
+`:` or `Ctrl+K` opens a command palette with every action. `?` lists every key. Quitting stops the scripts that LocalHub started. If a LocalHub panel is
 already running on the port, the terminal UI attaches to it instead and leaves its scripts running.
 Animations are off when `NO_COLOR`, `CI` or `LOCALHUB_NO_ANIM` is set.
 
@@ -145,12 +191,13 @@ remembers the choice, and `lochub --lang tr` picks one for a single run.
     are protected).
 - **Network:** scan your local network (private ranges only) for common dev ports on other
   devices.
+- **Shares:** what is shared, with its address, password, time left and requests.
 - **Output panel:** one tab per script, filter with highlighting, follow, copy, resize.
 - **System meters:** CPU, memory and disk of this computer in the sidebar.
 - **Settings:** language, theme (system, light, dark), refresh interval, confirmations,
   compact sidebar.
 
-Keyboard: `Ctrl+K` command palette, `/` search, `r` refresh, `1`–`5` pages, `[` compact
+Keyboard: `Ctrl+K` command palette, `/` search, `r` refresh, `1`–`6` pages, `[` compact
 sidebar, `Esc` close.
 
 | Projects and output | Port details |
@@ -168,6 +215,12 @@ lochub ports [--json]                # list listening TCP ports and their proces
 lochub kill <port> [--yes]           # stop the process tree (or container) on <port>
 lochub scan [<cidr>] [--ports a,b]   # find open dev ports on your local network
 lochub mcp                           # MCP server for coding agents
+lochub share [<project|port>]        # share through Cloudflare Tunnel (see Sharing)
+lochub shares | unshare <id|all>     # list or stop shares
+lochub tunnel [token|forget]         # own-domain tunnel token
+lochub project [<name>] [--set k=v]  # a project's settings, e.g. --set port=3000
+lochub settings [--set k=v]          # LocalHub's settings, e.g. --set staleHours=6
+lochub port <n> [--pin] [--protect] [--note text] [--health /path]
 ```
 
 `--json` output, the MCP tools and the config file are documented in
@@ -194,7 +247,7 @@ When LocalHub exits (Ctrl+C or closing the terminal), it stops every script it s
 `lochub mcp` is an [MCP](https://modelcontextprotocol.io) server on stdio, so Claude Code, Codex,
 Cursor and other agents can see what runs on your ports and manage your dev servers. Tools:
 `list_ports`, `stop_port`, `check_port`, `list_projects`, `run_script`, `stop_script`, `get_logs`,
-`get_failures`.
+`get_failures`, `list_shares`.
 They go through the same checks as the panel: system processes and LocalHub itself are never
 stopped, and Docker ports stop their container.
 
