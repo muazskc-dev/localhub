@@ -727,5 +727,8 @@
   "error.offline": "此地址上没有运行 LocalHub。请用 lochub 重新启动，然后刷新此页面。",
   "settings.agentsReadOnly": "代理只能查看",
   "settings.agentsReadOnlyHint": "编码代理（通过 MCP 的 Claude Code、Codex、Cursor）可以查看端口、项目、日志和失败，但不能启动、停止或释放任何东西。",
-  "tui.setting.agentsReadOnly": "代理只能查看"
+  "tui.setting.agentsReadOnly": "代理只能查看",
+  "tui.hint.back": "返回",
+  "tui.hint.update": "更新",
+  "tui.help.overview": "enter 启动 / 停止主任务 · l 查看输出 · A 全部启动"
 }

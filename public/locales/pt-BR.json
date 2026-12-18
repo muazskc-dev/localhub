@@ -727,5 +727,8 @@
   "error.offline": "O LocalHub não está rodando neste endereço. Inicie-o de novo com lochub e recarregue esta página.",
   "settings.agentsReadOnly": "Agentes só podem olhar",
   "settings.agentsReadOnlyHint": "Agentes de código (Claude Code, Codex, Cursor via MCP) podem ver portas, projetos, logs e falhas, mas não iniciar, parar ou liberar nada.",
-  "tui.setting.agentsReadOnly": "Agentes só podem olhar"
+  "tui.setting.agentsReadOnly": "Agentes só podem olhar",
+  "tui.hint.back": "voltar",
+  "tui.hint.update": "atualizar",
+  "tui.help.overview": "enter iniciar / parar a tarefa principal · l a saída · A iniciar tudo"
 }

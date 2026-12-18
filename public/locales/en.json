@@ -727,5 +727,8 @@
   "error.offline": "LocalHub is not running at this address. Start it again with lochub, then reload this page.",
   "settings.agentsReadOnly": "Agents can only look",
   "settings.agentsReadOnlyHint": "Coding agents (Claude Code, Codex, Cursor through MCP) can list ports, projects, logs and failures, but not start, stop or free anything.",
-  "tui.setting.agentsReadOnly": "Agents can only look"
+  "tui.setting.agentsReadOnly": "Agents can only look",
+  "tui.hint.back": "back",
+  "tui.hint.update": "update",
+  "tui.help.overview": "enter start / stop the main task · l its output · A start all"
 }

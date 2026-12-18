@@ -8,7 +8,7 @@ import { qrBlocks } from '../qr.js';
 import { formKey, formValues, paletteKey } from './forms.js';
 import { relaunch } from '../updates.js';
 import { LANGS, currentLang, detectLang, saveLang, setLang, t } from './i18n.js';
-import { SETTING_ROWS, TABS, SOURCES, initialState, frame, introDone, visiblePorts, scriptRows, allRuns } from './view.js';
+import { SETTING_ROWS, TABS, SOURCES, initialState, frame, introDone, visiblePorts, scriptRows, allRuns, overviewRows } from './view.js';
 
 const MAX_LOG_LINES = 1000;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -102,6 +102,17 @@ export async function runTui({ port, version, lang }) {
 
   // ---------- actions ----------
   const ask = (text, onYes) => { s.confirm = { text, onYes }; };
+
+  // Start All: the project's stack in order; says which step failed.
+  function startTogether(p) {
+    (async () => {
+      toast(t('projects.starting', { project: p.name, steps: (p.startList || []).join(' → ') }), 'info');
+      const { failed } = await client.post('/api/projects/start-together', { id: p.id });
+      if (failed) toast(t('projects.stepFailed', { script: failed.script, reason: failed.reason }), 'error');
+      else toast(t('projects.allStarted', { project: p.name }), 'ok');
+      await loaders.projects();
+    })().catch(fail);
+  }
 
   async function runScript(project, script, force = false) {
     try {
@@ -344,7 +355,7 @@ export async function runTui({ port, version, lang }) {
 
   // Every action of the screen, searchable.
   function paletteCommands() {
-    const cmds = TABS.map((tab) => ({ label: t('palette.goTo', { page: t(`tui.tab.${tab}`) }), group: t('palette.navigation'), run: () => { s.tab = tab; } }));
+    const cmds = TABS.map((tab) => ({ label: t('palette.goTo', { page: t(`nav.${tab}`) }), group: t('palette.navigation'), run: () => { s.tab = tab; } }));
     for (const p of s.projects || []) {
       for (const script of Object.keys(p.scripts || {}).filter((x) => !p.hiddenScripts?.includes(x))) {
         const on = p.runs.some((r) => r.script === script && r.status === 'running');
@@ -441,7 +452,25 @@ export async function runTui({ port, version, lang }) {
       saveLang(next);
       toast(t('tui.language', { name: LANGS[next] }), 'info');
     }
-    else if (s.tab === 'ports') {
+    else if (s.tab === 'overview') {
+      // The Overview's projects: enter starts or stops the main task, l shows its output.
+      const list = overviewRows(s);
+      const p = list[Math.min(s.sel.overview, list.length - 1)];
+      const main = p && (p.runs.find((r) => r.status === 'running')?.script ?? (p.defaultScript && p.scripts[p.defaultScript] ? p.defaultScript : p.main));
+      const run = p && p.runs.find((r) => r.script === main);
+      if (delta) move('overview', delta, list.length);
+      else if (p && main && key.name === 'return') toggle(p, main, run);
+      else if (p && str === 'A') startTogether(p);
+      else if (p && str === 'l') {
+        const runs = allRuns(s);
+        const i = runs.findIndex((x) => x.projectId === p.id && x.script === main);
+        if (i < 0) return toast(t('tui.noOutputFor', { script: main ?? p.name }), 'info');
+        s.sel.logs = i;
+        s.tab = 'logs';
+      }
+    } else if (s.tab === 'updates') {
+      if (delta) s.sel.updates = Math.max(0, s.sel.updates + delta);
+    } else if (s.tab === 'ports') {
       const list = visiblePorts(s);
       const p = list[Math.min(s.sel.ports, list.length - 1)];
       if (delta) move('ports', delta, list.length);
@@ -507,15 +536,7 @@ export async function runTui({ port, version, lang }) {
         s.sel.logs = i;
         s.tab = 'logs';
       } else if (r && str === 'i') runScript(r.project, 'install');
-      else if (r && str === 'A') {
-        (async () => {
-          toast(t('projects.starting', { project: r.project.name, steps: (r.project.startList || []).join(' → ') }), 'info');
-          const { failed } = await client.post('/api/projects/start-together', { id: r.project.id });
-          if (failed) toast(t('projects.stepFailed', { script: failed.script, reason: failed.reason }), 'error');
-          else toast(t('projects.allStarted', { project: r.project.name }), 'ok');
-          await loaders.projects();
-        })().catch(fail);
-      }
+      else if (r && str === 'A') startTogether(r.project);
       else if (r && str === 'x') {
         ask(t('tui.removeConfirm', { name: r.project.name }), async () => {
           await client.post('/api/projects/remove', { id: r.project.id });
@@ -528,6 +549,7 @@ export async function runTui({ port, version, lang }) {
       if (key.name === 'left' || key.name === 'right') move('logs', key.name === 'left' ? -1 : 1, runs.length);
       const run = runs[Math.min(s.sel.logs, runs.length - 1)];
       if (run && key.name === 'return') toggle(run.project, run.script, run);
+      if (key.name === 'escape' || key.name === 'backspace') s.tab = 'projects';
     } else if (s.tab === 'network') {
       const hosts = s.scan?.result?.hosts || [];
       if (delta) move('network', delta, hosts.length);
@@ -549,6 +571,7 @@ export async function runTui({ port, version, lang }) {
     if (s.tab === 'network' && s.networks == null) client.get('/api/network').then((r) => { s.networks = r.networks; }, fail);
     if (s.tab === 'settings' && !s.hub) loaders.hub().catch(fail);
     if (s.tab === 'shares') loaders.shares().catch(fail);
+    if (s.tab === 'updates') loaders.updates().catch(fail);
     draw();
   }
 

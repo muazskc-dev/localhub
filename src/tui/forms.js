@@ -25,7 +25,7 @@ export function formView(form, W, H) {
   const out = ['']; // the title is on the pane's frame
   form.fields.forEach((f, i) => {
     const on = i === form.sel;
-    out.push(`${on ? paint('yellow', ' ▌') : '  '}${paint(on ? 'bold' : 'reset', fit(f.label, labelW))} ${fit(shown(f), Math.max(8, W - labelW - 6))}`);
+    out.push(`${on ? paint('accent', ' ▌') : '  '}${paint(on ? 'bold' : 'reset', fit(f.label, labelW))} ${fit(shown(f), Math.max(8, W - labelW - 6))}`);
     if (on && f.hint) out.push(paint('gray', `    ${fit(f.hint, W - 6)}`));
   });
   out.push('', paint('gray', `  ${tr('tui.form.keys')}`));
@@ -62,11 +62,11 @@ export function paletteMatches(p) {
 export function paletteView(p, W, H) {
   const list = paletteMatches(p);
   const sel = Math.min(p.sel, Math.max(0, list.length - 1));
-  const out = ['', `  ${paint('yellow', ':')} ${p.query}${paint('yellow', '▏')}`, ''];
+  const out = ['', `  ${paint('accent', ':')} ${p.query}${paint('accent', '▏')}`, ''];
   const start = Math.max(0, Math.min(sel - Math.floor((H - 5) / 2), list.length - (H - 5)));
   list.slice(start, start + H - 5).forEach((c, i) => {
     const on = start + i === sel;
-    out.push(`${on ? paint('yellow', ' ▌') : '  '}${paint(on ? 'bold' : 'reset', fit(c.label, Math.max(10, W - 26)))} ${paint('gray', fit(c.group ?? '', 20))}`);
+    out.push(`${on ? paint('accent', ' ▌') : '  '}${paint(on ? 'bold' : 'reset', fit(c.label, Math.max(10, W - 26)))} ${paint('gray', fit(c.group ?? '', 20))}`);
   });
   if (!list.length) out.push(paint('gray', `  ${tr('tui.palette.none')}`));
   out.push('', paint('gray', `  ${tr('tui.palette.keys')}`));

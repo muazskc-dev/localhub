@@ -727,5 +727,8 @@
   "error.offline": "Bu adreste LocalHub çalışmıyor. lochub ile yeniden başlat, sonra bu sayfayı yenile.",
   "settings.agentsReadOnly": "Ajanlar yalnızca baksın",
   "settings.agentsReadOnlyHint": "Kodlama ajanları (MCP ile Claude Code, Codex, Cursor) portları, projeleri, logları ve hataları görebilir ama hiçbir şeyi başlatamaz, durduramaz ya da boşaltamaz.",
-  "tui.setting.agentsReadOnly": "Ajanlar yalnızca baksın"
+  "tui.setting.agentsReadOnly": "Ajanlar yalnızca baksın",
+  "tui.hint.back": "geri",
+  "tui.hint.update": "güncelle",
+  "tui.help.overview": "enter ana görevi başlat / durdur · l çıktısı · A hepsini başlat"
 }

@@ -208,20 +208,24 @@ lochub unshare all
 
 ![The terminal UI: the ports LocalHub started, a port's details, the projects, a project's settings form, live logs, the command palette, the settings tab and switching languages](docs/media/tui.gif)
 
-`lochub` in a terminal opens a keyboard-driven dashboard: a status bar (what runs, CPU and memory,
-the panel's address), framed panes, and for Ports and Projects the details of the selected item
-beside the list. Six tabs:
+`lochub` in a terminal opens the same product as the panel, driven by the keyboard: the logo and
+the panel's address on top with every project as a tab (its state and port), the panel's seven
+pages in its order (`1`–`7`), its words and its blue. Ports and Projects show the selected item's
+details beside the list.
 
+- **Overview:** whether everything is fine, CPU, memory, disk and the dev servers over 10 minutes,
+  and every project with its port, uptime, CPU, memory and state; `enter` starts or stops a
+  project's main task, `l` shows its output, `A` starts all of it.
+- **Projects:** each project's tasks with live status; `enter` runs or stops, `r` restarts,
+  `s` opens the project's settings, `S` shares it, `l` shows the output (`esc` goes back),
+  `i` installs dependencies, `A` starts all, `a` adds a folder.
 - **Ports:** every listening port with its process, project, source, uptime and memory; `enter`
   shows the command line and addresses, `k` stops the owner, `o` opens it, `c` runs an HTTP check,
   `/` searches and `f` filters by source; `*` pins, `!` protects, `n` adds a note, `h` sets the
   health check path, `S` shares, `p` shows the phone QR code.
-- **Projects:** each project's scripts with live status; `enter` runs or stops, `r` restarts,
-  `s` opens the project's settings, `S` shares it, `l` shows the output, `i` installs
-  dependencies, `a` adds a folder.
-- **Logs:** the output of every script LocalHub started, live.
 - **Network:** scans your local network for open dev ports.
 - **Shares:** addresses, passwords, time left and recent requests; `n` new share, `x` stops one.
+- **Updates:** the installed and newest version and the notes of every release; `U` updates.
 - **Settings:** LocalHub's own settings and the tunnel token.
 
 `:` or `Ctrl+K` opens a command palette with every action. `?` lists every key. Quitting stops the scripts that LocalHub started. If a LocalHub panel is

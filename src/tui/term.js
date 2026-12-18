@@ -45,7 +45,18 @@ export function fit(s, n, align = 'left') {
 }
 
 // Colours follow the terminal: none when stdout is not a TTY or NO_COLOR is set.
-export const paint = (format, text) => styleText(format, String(text), { stream: process.stdout });
+// 'accent' is the panel's blue (Geist blue, #52a8ff on dark): exact where the terminal shows 24-bit
+// colour, the nearest of the 16 colours elsewhere.
+const env = process.env;
+const TRUECOLOR = /truecolor|24bit/i.test(env.COLORTERM || '') || !!env.WT_SESSION || ['vscode', 'iTerm.app', 'WezTerm', 'ghostty'].includes(env.TERM_PROGRAM || '');
+export function paint(format, text) {
+  const formats = [format].flat();
+  if (!formats.includes('accent')) return styleText(format, String(text), { stream: process.stdout });
+  const rest = formats.filter((f) => f !== 'accent');
+  const base = rest.length ? styleText(/** @type {any} */ (rest), String(text), { stream: process.stdout }) : String(text);
+  if (styleText('blue', 'x', { stream: process.stdout }) === 'x') return base; // colours are off
+  return TRUECOLOR ? `\x1b[38;2;82;168;255m${base}\x1b[39m` : styleText('blueBright', base, { stream: process.stdout });
+}
 
 // Left and right parts on one line of `n` cells; the right part wins when space is short.
 export function spread(left, right, n) {
@@ -73,9 +84,9 @@ export function bar(fraction, n, t) {
   if (fraction == null) {
     const pos = Math.floor(t / 60) % (n + 6);
     let s = '';
-    for (let i = 0; i < n; i++) s += i >= pos - 6 && i < pos ? paint('yellow', '━') : paint('gray', '━');
+    for (let i = 0; i < n; i++) s += i >= pos - 6 && i < pos ? paint('accent', '━') : paint('gray', '━');
     return s;
   }
   const done = Math.round(Math.min(1, Math.max(0, fraction)) * n);
-  return paint('yellow', '━'.repeat(done)) + paint('gray', '━'.repeat(n - done));
+  return paint('accent', '━'.repeat(done)) + paint('gray', '━'.repeat(n - done));
 }

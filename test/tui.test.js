@@ -36,7 +36,7 @@ test('fit pads, cuts with an ellipsis and counts wide characters as two cells', 
 
 test('every screen fills the terminal and never overflows its width', () => {
   for (const W of [40, 79, 140]) {
-    for (const tab of ['ports', 'projects', 'logs', 'network']) {
+    for (const tab of ['overview', 'ports', 'projects', 'logs', 'network', 'updates']) {
       const s = state();
       s.tab = tab;
       s.detail = true;
@@ -49,16 +49,19 @@ test('every screen fills the terminal and never overflows its width', () => {
 
 test('ports screen shows rows, sources and the selected details', () => {
   const s = state();
+  s.tab = 'ports';
   s.detail = true;
-  const text = frame(s, 100, 20, T).join('\n');
+  const text = frame(s, 120, 20, T).join('\n');
   assert.match(text, /3000 node .* shop .* localhub/);
   assert.match(text, /5173 .* orphan · stale/);
   assert.match(text, /command\s+node dev/);
-  assert.match(text, /1 running │ 3 ports │ 1 orphaned/);
+  assert.match(text, /1\/2 running · cpu 7% · mem 60%/, 'what runs and what the computer does, beside the pages');
+  assert.match(text, /▼ LocalHub v9\.9\.9 +● shop :3000 +○ 文档/, 'the logo, then the projects as tabs, running first');
 });
 
 test('ports screen flags dev servers reachable from the network', () => {
   const s = state();
+  s.tab = 'ports';
   const text = frame(s, 110, 20, T).join('\n');
   assert.match(text, /5173 .* LAN +orphan/, '0.0.0.0 dev server');
   assert.doesNotMatch(text, /5432 .* LAN/, 'services are not flagged');
@@ -103,7 +106,7 @@ test('intro plays until the first ports arrive, then the dashboard shows', () =>
   const s = state();
   s.introAt = T;
   assert.doesNotMatch(frame(s, 80, 20, T + 100).join('\n'), /Ports/);
-  assert.match(frame(s, 80, 20, T + 1000).join('\n'), /1 Ports/);
+  assert.match(frame(s, 80, 20, T + 1000).join('\n'), /1 Overview +2 Projects +3 Ports/, 'the panel\'s pages, in its order');
   s.ports = null;
   assert.match(frame(s, 80, 20, T + 1000).join('\n'), /Reading ports/);
 });
@@ -117,9 +120,11 @@ test('the terminal UI speaks the chosen language and picks one from locale tags'
   assert.equal(match('de-DE'), null);
   try {
     setLang('tr');
-    const screen = frame(state(), 120, 30, T).join('\n');
+    const st = state();
+    st.tab = 'ports';
+    const screen = frame(st, 120, 30, T).join('\n');
     assert.match(screen, /Portlar/);
-    assert.match(screen, /3 port/);
+    assert.match(screen, /Genel Bakış +2 Projeler/);
     assert.match(screen, /KAYNAK/);
     setLang('ru');
     assert.equal(t('tui.portCount', { count: 5 }), '5 портов');

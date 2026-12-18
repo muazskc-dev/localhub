@@ -727,5 +727,8 @@
   "error.offline": "LocalHub ne tourne pas à cette adresse. Relancez-le avec lochub, puis rechargez cette page.",
   "settings.agentsReadOnly": "Les agents ne font que regarder",
   "settings.agentsReadOnlyHint": "Les agents de code (Claude Code, Codex, Cursor via MCP) voient ports, projets, journaux et échecs, mais ne peuvent rien lancer, arrêter ni libérer.",
-  "tui.setting.agentsReadOnly": "Les agents ne font que regarder"
+  "tui.setting.agentsReadOnly": "Les agents ne font que regarder",
+  "tui.hint.back": "retour",
+  "tui.hint.update": "mettre à jour",
+  "tui.help.overview": "entrée lancer / arrêter la tâche principale · l sa sortie · A tout lancer"
 }

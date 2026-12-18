@@ -727,5 +727,8 @@
   "error.offline": "LocalHub не запущен по этому адресу. Запустите его снова командой lochub и обновите страницу.",
   "settings.agentsReadOnly": "Агенты только смотрят",
   "settings.agentsReadOnlyHint": "Агенты для кода (Claude Code, Codex, Cursor через MCP) видят порты, проекты, логи и сбои, но ничего не запускают, не останавливают и не освобождают.",
-  "tui.setting.agentsReadOnly": "Агенты только смотрят"
+  "tui.setting.agentsReadOnly": "Агенты только смотрят",
+  "tui.hint.back": "назад",
+  "tui.hint.update": "обновить",
+  "tui.help.overview": "enter запустить / остановить основную задачу · l её вывод · A запустить всё"
 }

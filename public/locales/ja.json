@@ -727,5 +727,8 @@
   "error.offline": "このアドレスでは LocalHub が動いていません。lochub で起動し直してから、このページを再読み込みしてください。",
   "settings.agentsReadOnly": "エージェントは見るだけ",
   "settings.agentsReadOnlyHint": "コーディングエージェント（MCP 経由の Claude Code、Codex、Cursor）はポート、プロジェクト、ログ、失敗を確認できますが、起動・停止・解放はできません。",
-  "tui.setting.agentsReadOnly": "エージェントは見るだけ"
+  "tui.setting.agentsReadOnly": "エージェントは見るだけ",
+  "tui.hint.back": "戻る",
+  "tui.hint.update": "更新",
+  "tui.help.overview": "enter メインのタスクを起動 / 停止 · l 出力 · A すべて起動"
 }

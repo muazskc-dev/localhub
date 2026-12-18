@@ -40,6 +40,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Changed
 
+- **Terminal UI, the same product as the panel:** the logo, the version and every project as a
+  tab on top; the panel's seven pages in its order and with its names (Overview, Projects, Ports,
+  Network, Shares, Updates, Settings); its blue for focus and selection; and an Overview and an
+  Updates page like the panel's. Output opens from Projects (`l`) instead of a tab of its own.
 - Any folder can be added as a project; one with no known project file runs the commands you
   add to it.
 - `lochub run` and `list_projects` (MCP) know every kind of project; `list_projects` also gives
