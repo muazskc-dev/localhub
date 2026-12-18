@@ -6,6 +6,7 @@ import { connect, otherVersion, startOrAttach } from './client.js';
 import { SCREEN } from './term.js';
 import { qrBlocks } from '../qr.js';
 import { formKey, formValues, paletteKey } from './forms.js';
+import { relaunch } from '../updates.js';
 import { LANGS, currentLang, detectLang, saveLang, setLang, t } from './i18n.js';
 import { SETTING_ROWS, TABS, SOURCES, initialState, frame, introDone, visiblePorts, scriptRows, allRuns } from './view.js';
 
@@ -14,7 +15,9 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 export async function runTui({ port, version, lang }) {
   setLang(detectLang(lang));
-  const server = await startOrAttach(port, version, { autoStart: true });
+  /** @type {(resume: any[]) => void} */
+  let restartInto = () => {};
+  const server = await startOrAttach(port, version, { autoStart: true, updates: true, onRestart: (resume) => restartInto(resume) });
   const client = await connect(port);
   const url = `http://127.0.0.1:${port}/`;
   const out = process.stdout;
@@ -53,8 +56,10 @@ export async function runTui({ port, version, lang }) {
     suggestions: async () => { s.suggestions = (await client.get('/api/discover')).suggestions; },
     shares: async () => { s.shares = await client.get('/api/shares'); },
     hub: async () => { s.hub = (await client.get('/api/settings')).settings; },
+    updates: async () => { s.updates = await client.get('/api/updates'); },
   };
   loaders.shares().catch(() => {});
+  loaders.updates().catch(() => {});
   loaders.suggestions().catch(() => {});
   for (const [name, ms] of [['ports', 2000], ['projects', 3000], ['system', 2000]]) {
     (async () => {
@@ -74,6 +79,11 @@ export async function runTui({ port, version, lang }) {
     } else if (event === 'run') loaders.projects().catch(fail);
     else if (event === 'scan' && s.scan?.running) s.scan.progress = data;
     else if (event === 'shares' && s.shares) s.shares = { ...s.shares, shares: data.shares };
+    else if (event === 'update') {
+      const before = s.updates;
+      s.updates = { ...before, ...data };
+      if (data.installed && data.installed !== before?.installed) toast(t('updates.installedToast', { version: data.installed }), 'ok');
+    } else if (event === 'update-line' && s.updates?.installing) toast(data.line, 'info');
     else if (event === 'cloudflared') {
       const mb = (n) => (n / 1048576).toFixed(1);
       s.toast = { text: `${t('shares.downloading')} ${mb(data.received)}${data.total ? ` / ${mb(data.total)}` : ''} MB`, kind: 'info', at: Date.now() };
@@ -178,6 +188,59 @@ export async function runTui({ port, version, lang }) {
     s.qr = { text: t('tui.qrTitle', { url: link }), lines: qrBlocks(link) };
   }
 
+  // ---------- updates ----------
+  // The server hands over to the new version: give the terminal back, then start it here.
+  restartInto = (resume) => {
+    stopped = true;
+    clearInterval(ticker);
+    abort.abort();
+    restore();
+    process.off('exit', restore);
+    stdin.removeListener('keypress', onKey);
+    if (stdin.isTTY) stdin.setRawMode(false);
+    stdin.pause();
+    relaunch(process.argv.slice(2), resume);
+  };
+
+  async function restartForUpdate() {
+    const r = await client.post('/api/updates/restart');
+    toast(t('updates.restarting'), 'info');
+    // Attached to another LocalHub: it restarts by itself; this terminal has nothing left to show.
+    if (!server) {
+      await sleep(500);
+      quitAttached(t('tui.restartedElsewhere'));
+    }
+    return r;
+  }
+
+  // U: install the new version and start it at once (asking first when scripts run).
+  function updateNow() {
+    const u = s.updates;
+    if (!u) return;
+    if (!u.available && !u.installed) return toast(u.checks === false ? t('updates.checksOff') : t('updates.upToDate'), 'info');
+    if (!u.installed && !u.command) return toast(t(`updates.manual.${['npx', 'git'].includes(u.method) ? u.method : 'unknown'}`), 'info');
+    const running = allRuns(s).filter((r) => r.status === 'running').length;
+    const go = async () => {
+      if (!s.updates.installed) {
+        toast(t('updates.installing', { version: u.latest }), 'info');
+        s.updates = { ...s.updates, ...(await client.post('/api/updates/install')) };
+      }
+      if (!s.updates.canRestart) return toast(t('updates.restartYourself', { version: s.updates.installed }), 'ok');
+      await restartForUpdate();
+    };
+    ask(running ? `${t('tui.updateConfirm', { version: u.installed ?? u.latest })} ${t('updates.confirmText', { count: running })}` : t('tui.updateConfirm', { version: u.installed ?? u.latest }), go);
+  }
+
+  function quitAttached(message) {
+    stopped = true;
+    clearInterval(ticker);
+    abort.abort();
+    restore();
+    process.off('exit', restore);
+    console.log(message);
+    process.exit(0);
+  }
+
   // ---------- settings, shares, palette ----------
   async function setPort(p, patch, message) {
     await client.post('/api/ports/settings', { port: p.port, ...patch });
@@ -270,6 +333,8 @@ export async function runTui({ port, version, lang }) {
     };
     if (k === 'tunnelToken') {
       s.prompt = { label: t('tui.tokenPrompt'), value: '', secret: true, onSubmit: async (v) => { if (v.trim()) { await client.post('/api/tunnel', { token: v.trim() }); toast(t('shares.tokenSaved'), 'ok'); await loaders.shares(); } } };
+    } else if (k === 'autoUpdate' && s.hub.autoUpdate) {
+      ask(t('tui.autoUpdateOffConfirm'), () => save({ autoUpdate: false })); // fixes would then wait for a manual update
     } else if (typeof s.hub[k] === 'boolean') await save({ [k]: !s.hub[k] });
     else {
       const current = Array.isArray(s.hub[k]) ? s.hub[k].join(', ') : String(s.hub[k]);
@@ -368,6 +433,7 @@ export async function runTui({ port, version, lang }) {
     else if (str === 'q') return requestQuit();
     else if (str === '?') s.help = true;
     else if (str === 'w') openUrl(url);
+    else if (str === 'U') updateNow();
     else if (str === 'L') {
       const langs = Object.keys(LANGS);
       const next = langs[(langs.indexOf(currentLang()) + 1) % langs.length];

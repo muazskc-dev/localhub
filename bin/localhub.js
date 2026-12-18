@@ -8,6 +8,7 @@ import { annotate } from '../src/insights.js';
 import { scanNetwork, localNetworks } from '../src/net.js';
 import * as config from '../src/config.js';
 import { createServer } from '../src/server.js';
+import { relaunch } from '../src/updates.js';
 import { isLocalHub, oldHubMessage, otherVersion } from '../src/tui/client.js';
 import { formatBytes, formatUptime, spinner, bar } from '../src/tui/term.js';
 
@@ -35,6 +36,7 @@ Usage (localhub works as an alias of lochub):
   lochub settings                   Show LocalHub's settings; --set key=value changes one
   lochub port <n>                   Show a port's settings; --pin --unpin --protect --unprotect
       [--note text] [--health /path] [--label text]   (--note= with no text removes it)
+  lochub update                     Install the newest LocalHub (LocalHub also updates itself; see Settings)
   lochub trust                      Make https://<name>.localhost trusted (adds a local certificate authority)
   lochub untrust                    Remove that certificate authority again
 
@@ -177,7 +179,8 @@ function cmdServe(flags) {
   const port = flags.port === undefined ? DEFAULT_PORT : Number(flags.port);
   if (!Number.isInteger(port) || port < 1 || port > 65535) fail('--port must be 1-65535');
   const url = `http://127.0.0.1:${port}/`;
-  const server = createServer({ port, version, gateway: true, autoStart: true });
+  // After an update the new version takes over (in this terminal, or in the background).
+  const server = createServer({ port, version, gateway: true, autoStart: true, updates: true, onRestart: (resume) => relaunch(['--web', '--no-open', '--port', String(port)], resume) });
 
   server.on('error', async (/** @type {NodeJS.ErrnoException} */ err) => {
     if (err.code !== 'EADDRINUSE') fail(err.message);
@@ -284,6 +287,10 @@ async function main() {
     if (command === 'project') return cli.projectCommand({ port, what: arg, sets: flags.set, json: flags.json });
     if (command === 'settings') return cli.settingsCommand({ port, sets: flags.set, json: flags.json });
     return cli.portCommand({ port, target: arg, flags });
+  }
+  if (command === 'update') {
+    const { updateCli } = await import('../src/updates.js');
+    return updateCli({ version, port: flags.port === undefined ? DEFAULT_PORT : Number(flags.port), isRunning: isLocalHub });
   }
   if (command === 'mcp') {
     const { runMcp } = await import('../src/mcp.js');

@@ -5,6 +5,7 @@ import { renderProjects } from './js/projects.js';
 import { closeDrawer, renderPorts } from './js/ports.js';
 import { renderNetwork, updateScanView } from './js/network.js';
 import { renderShares } from './js/shares.js';
+import { loadUpdates, renderUpdates, updateWaiting } from './js/updates.js';
 import { renderSettings } from './js/settings.js';
 import { MAX_LOG_LINES, logLine, plain, renderDock } from './js/dock.js';
 import { openPalette, palette } from './js/palette.js';
@@ -44,6 +45,7 @@ export function renderNav() {
   el('span', { class: 'nav-label', text: t(`nav.${p}`) }),
   p === 'projects' && running > 0 && el('span', { class: 'dot', 'data-tone': 'green', title: t('nav.runningCount', { count: running }) }),
   p === 'ports' && orphans > 0 && el('span', { class: 'nav-alert', title: t('nav.orphanCount', { count: orphans }) }),
+  p === 'updates' && updateWaiting() && el('span', { class: 'badge nav-new', 'data-tone': 'blue', text: t('updates.new') }),
   counts[p] != null && el('span', { class: 'nav-count', text: fmtNum(counts[p]) }),
   el('kbd', { class: 'nav-key', 'aria-hidden': 'true', text: String(i + 1) }))));
 }
@@ -184,7 +186,7 @@ export function render() {
   if (state.page === 'settings') {
     // Settings holds open selects; rebuild it only when its text or data is out of date.
     if ($('page-settings').dataset.lang !== `${i18n.lang}|${state.system ? 1 : 0}|${state.hubSettings ? 1 : 0}`) renderSettings();
-  } else ({ overview: renderOverview, projects: renderProjects, ports: renderPorts, network: renderNetwork, shares: renderShares })[state.page]();
+  } else ({ overview: renderOverview, projects: renderProjects, ports: renderPorts, network: renderNetwork, shares: renderShares, updates: renderUpdates })[state.page]();
   if (state.dock.tabs.length) renderDockTabsOnly();
 }
 
@@ -272,6 +274,19 @@ function connectEvents() {
     renderNav();
     if (state.page === 'shares') renderShares();
   });
+  events.addEventListener('update', (e) => {
+    const before = state.updates;
+    state.updates = { ...before, ...JSON.parse(e.data) };
+    // Installed in the background (automatic updates): say so once.
+    if (state.updates.installed && state.updates.installed !== before?.installed) toast(t('updates.installedToast', { version: state.updates.installed }));
+    renderNav();
+    if (state.page === 'updates') renderUpdates();
+  });
+  events.addEventListener('update-line', (e) => {
+    (state.updateLines ??= []).push(JSON.parse(e.data).line);
+    state.updateLines.splice(0, Math.max(0, state.updateLines.length - 30));
+    if (state.page === 'updates') renderUpdates();
+  });
   events.addEventListener('activity', (e) => {
     state.activity.push(JSON.parse(e.data));
     if (state.activity.length > 100) state.activity.shift();
@@ -308,7 +323,7 @@ document.addEventListener('keydown', (e) => {
     toast(t('toast.refreshed'));
   } else if (e.key === '[') {
     toggleCollapsed();
-  } else if (/^[1-6]$/.test(e.key)) {
+  } else if (/^[1-7]$/.test(e.key)) {
     selectPage(PAGES[Number(e.key) - 1], { focus: true });
   }
 });
@@ -324,6 +339,7 @@ document.addEventListener('keydown', (e) => {
   api('GET', '/api/failures').then(({ failures }) => { state.failures = failures; if (state.page === 'overview') renderOverview(); }).catch(() => {});
   api('GET', '/api/activity').then(({ activity }) => { state.activity = activity.concat(state.activity.filter((e) => e.t > (activity.at(-1)?.t ?? 0))); if (state.page === 'overview') renderOverview(); }).catch(() => {});
   connectEvents();
+  loadUpdates().then(() => { renderNav(); if (state.page === 'updates') renderUpdates(); });
   refreshAll();
   schedulePoll();
 })();

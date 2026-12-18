@@ -125,6 +125,21 @@ orphans, `lochub run` and MCP agents leave it alone; stopping it by hand asks fi
 and 443, when a server counts as stale, output lines kept, ports the network scan tries, and
 **start LocalHub when I sign in**) are on the Settings page.
 
+### Updates
+
+LocalHub keeps itself up to date. It asks npm for the newest version when it starts and every 6
+hours, installs a newer one in the background with the package manager you installed it with
+(npm, pnpm, yarn or bun), and runs it from the next start: an update never stops your running
+dev servers without asking. **Update Now** on the Updates page (or `U` in the terminal UI)
+installs and restarts at once, and starts the scripts that were running again. `lochub update`
+does the same from the command line.
+
+The Updates page also has the release notes of every version since the first, and of a new
+version before you install it. Automatic updates are on by default; you can turn them off in
+Settings (LocalHub asks first, since fixes then wait for you). With `npx` or a git checkout
+LocalHub tells you what to run instead. No checks run with `CI`, `NO_UPDATE_NOTIFIER` or
+`LOCALHUB_NO_UPDATE` set.
+
 ### Sharing
 
 Share a running dev server with someone else through [Cloudflare Tunnel](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/):
@@ -226,6 +241,7 @@ lochub tunnel [token|forget]         # own-domain tunnel token
 lochub project [<name>] [--set k=v]  # a project's settings, e.g. --set port=3000
 lochub settings [--set k=v]          # LocalHub's settings, e.g. --set staleHours=6
 lochub port <n> [--pin] [--protect] [--note text] [--health /path]
+lochub update                        # install the newest LocalHub
 ```
 
 `--json` output, the MCP tools and the config file are documented in
@@ -294,6 +310,12 @@ LocalHub can start scripts and stop processes, so it is locked down to your own 
 - The network scan accepts only private IPv4 ranges (10.x, 172.16–31.x, 192.168.x,
   100.64–127.x), at most 1,024 addresses, one scan at a time. Scan only networks you own or
   are allowed to scan.
+- On its own, LocalHub only connects to the npm registry (the update check, no personal data)
+  and to GitHub (release notes of a new version). Sharing connects to Cloudflare, and the first
+  share downloads `cloudflared` from GitHub; both only when you ask for it.
+- Updates come from npm with its integrity checks; LocalHub only moves to npm's `latest`
+  version, never down. Only the panel and the terminal UI can install or restart; MCP agents
+  cannot.
 
 Anyone who can run programs as your user can also use LocalHub; it adds no extra access.
 Please report security problems privately (see [Contributing](#contributing)).

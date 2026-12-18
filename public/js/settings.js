@@ -1,5 +1,5 @@
 /* global LANGS, i18n, detectLang, loadLang, t, fmtNum, fmtBytes, fmtDuration, fmtRelative, fmtTime */
-import { $, api, copyText, el, icon, iconButton, keepFocus, pageHead, prefs, segmented, setPref, state, toast } from './core.js';
+import { $, api, copyText, el, icon, iconButton, keepFocus, openDialog, pageHead, prefs, segmented, setPref, state, toast } from './core.js';
 import { check } from './ports.js';
 import { applyCollapsed, currentTheme, renderNav, schedulePoll, setLang, setTheme } from '../app.js';
 
@@ -22,8 +22,17 @@ function hubCard(setting, card) {
   if (!h) return null;
   const box = (key, label, onChange) => el('label', { class: 'check' }, el('input', { type: 'checkbox', checked: !!h[key], on: { change: (e) => saveHub({ [key]: e.target.checked }) } }), el('span', { class: 'sr-only', text: label }), onChange);
   const number = (key, label, min, max) => el('input', { type: 'number', min, max, value: h[key], class: 'narrow', 'aria-label': label, on: { change: (e) => saveHub({ [key]: Number(e.target.value) }) } });
+  // Turning automatic updates off asks first: fixes would then wait for a manual update.
+  const autoUpdate = el('label', { class: 'check' }, el('input', { type: 'checkbox', checked: !!h.autoUpdate, on: { change: async (e) => {
+    if (!e.target.checked && !(await openDialog({ title: t('settings.autoUpdateOffTitle'), text: t('settings.autoUpdateOffText'), ok: t('settings.autoUpdateOff'), variant: 'error' }))) {
+      e.target.checked = true;
+      return;
+    }
+    saveHub({ autoUpdate: e.target.checked });
+  } } }), el('span', { class: 'sr-only', text: t('settings.autoUpdate') }));
   const scanPorts = el('input', { value: h.scanPorts.join(', '), spellcheck: 'false', 'aria-label': t('settings.scanPorts'), on: { change: (e) => saveHub({ scanPorts: e.target.value.split(/[\s,]+/).filter(Boolean).map(Number) }) } });
   return card('settings.localhub',
+    setting('settings.autoUpdate', 'settings.autoUpdateHint', autoUpdate),
     setting('settings.startAtLogin', 'settings.startAtLoginHint', box('startAtLogin', t('settings.startAtLogin'))),
     setting('settings.gatewayPorts', 'settings.gatewayHint', box('gatewayPorts', t('settings.gatewayPorts'))),
     setting('settings.staleHours', 'settings.staleHint', number('staleHours', t('settings.staleHours'), 1, 720)),

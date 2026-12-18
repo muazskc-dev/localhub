@@ -3,8 +3,8 @@
 export const token = document.querySelector('meta[name="localhub-token"]').content;
 export const $ = (id) => document.getElementById(id);
 
-export const PAGES = ['overview', 'projects', 'ports', 'network', 'shares', 'settings'];
-export const PAGE_ICONS = { overview: 'grid', projects: 'folder', ports: 'plug', network: 'wifi', shares: 'share', settings: 'gear' };
+export const PAGES = ['overview', 'projects', 'ports', 'network', 'shares', 'updates', 'settings'];
+export const PAGE_ICONS = { overview: 'grid', projects: 'folder', ports: 'plug', network: 'wifi', shares: 'share', updates: 'download', settings: 'gear' };
 export const MAIN_SCRIPTS = ['dev', 'start', 'serve', 'preview'];
 
 export const state = {

@@ -114,7 +114,9 @@ function header(s, W) {
     `${paint('green', '●')} ${paint('gray', tr(s.owned ? 'tui.web' : 'tui.attached'))} ${s.url} `,
     sys ? `${paint('gray', 'cpu')} ${sys.cpu ?? '-'}%  ${paint('gray', 'mem')} ${mem}% ` : '',
     // Attached to a LocalHub of another version (started before an update): say so until restarted.
-    s.otherVersion ? `${paint('yellow', `⚠ ${tr('tui.oldHub', { version: s.otherVersion, current: s.version })}`)} ` : '',
+    s.otherVersion ? `${paint('yellow', `⚠ ${tr('tui.oldHub', { version: s.otherVersion, current: s.version })}`)} `
+      : s.updates?.installed ? `${paint('cyan', `↑ ${tr('tui.updateInstalled', { version: s.updates.installed })}`)} `
+        : s.updates?.available ? `${paint('cyan', `↑ ${tr('tui.updateAvailable', { version: s.updates.latest })}`)} ` : '',
   ];
   return left.map((l, i) => spread(l, right[i], W));
 }
@@ -260,7 +262,7 @@ function networkView(s, W, H, t) {
   return out;
 }
 
-const HELP = [['1-6  Tab', 'tabs'], ['↑ ↓', 'move'], [': Ctrl+K', 'palette'], ['ports'], ['* ! n h', 'portKeys'], ['projects'], ['s', 'projectSettings'], ['A', 'suggest'], ['S', 'share'], ['logs'], ['network'], ['shares'], ['settings'], ['L', 'lang'], ['w', 'web'], ['q', 'quit']];
+const HELP = [['1-6  Tab', 'tabs'], ['U', 'update'], ['↑ ↓', 'move'], [': Ctrl+K', 'palette'], ['ports'], ['* ! n h', 'portKeys'], ['projects'], ['s', 'projectSettings'], ['A', 'suggest'], ['S', 'share'], ['logs'], ['network'], ['shares'], ['settings'], ['L', 'lang'], ['w', 'web'], ['q', 'quit']];
 
 function helpView(s, W) {
   const rows = HELP.map(([k, id = k]) => [k === id ? tr(`tui.tab.${k}`) : k, tr(`tui.help.${id}`)]);
@@ -296,7 +298,7 @@ function sharesView(s, W, H, t) {
 }
 
 // LocalHub's own settings (as in the panel's Settings page) and the tunnel token.
-export const SETTING_ROWS = ['startAtLogin', 'gatewayPorts', 'staleHours', 'logLines', 'scanPorts', 'tunnelToken'];
+export const SETTING_ROWS = ['autoUpdate', 'startAtLogin', 'gatewayPorts', 'staleHours', 'logLines', 'scanPorts', 'tunnelToken'];
 function settingsView(s, W) {
   const h = s.hub;
   if (!h) return [paint('gray', `  ${tr('tui.loadingSettings')}`)];

@@ -32,6 +32,7 @@ of script logs. Do not parse these.
 | `lochub project [<name\|path>] [--set key=value]... [--json]` | A project's settings (the one in the current folder when no name is given); `--set` changes one ([keys](#config-file)), an empty value resets it |
 | `lochub settings [--set key=value]... [--json]` | LocalHub's settings |
 | `lochub port <n> [--pin\|--unpin] [--protect\|--unprotect] [--note text] [--health /path] [--label text]` | A port's settings; `--note=` with no text removes the note |
+| `lochub update` | Installs the newest LocalHub from npm with the package manager it was installed with |
 | `lochub trust` / `lochub untrust` | Adds or removes the local certificate authority for `https://<name>.localhost` |
 
 Flags: `--port <n>`, `--lang <code>`, `--web`, `--no-open`, `--json`, `--ports`, `--force`, `-y`/`--yes`,
@@ -116,7 +117,7 @@ Settings in `config.json` (all optional; a missing key means the default):
 |---|---|
 | each entry of `projects` | `defaultScript`, `args` (script name to arguments), `pm` (`npm`, `pnpm`, `yarn`, `bun`), `port`, `expose`, `nodeEnv` (`development`, `production`, `test`), `envFile` (a file inside the project), `autoStart`, `restartOnCrash`, `openOnReady`, `notify`, `displayName`, `hiddenScripts` |
 | `portSettings[<port>]` | `note`, `protect`, `healthPath`, `pinned` |
-| `settings` | `gatewayPorts` (default `true`), `staleHours` (1 to 720, default 24), `logLines` (100 to 20000, default 1000), `scanPorts` (1 to 64 ports) |
+| `settings` | `gatewayPorts` (default `true`), `staleHours` (1 to 720, default 24), `logLines` (100 to 20000, default 1000), `scanPorts` (1 to 64 ports), `autoUpdate` (default `true`) |
 | `shareHostnames` | Hostnames used for own-domain shares |
 
 Start at sign-in is not in `config.json`: it is a file in the system's startup folder
@@ -128,5 +129,6 @@ Start at sign-in is not in `config.json`: it is a file in the system's startup f
 |---|---|
 | `LOCALHUB_CONFIG_DIR` | Config folder |
 | `NO_COLOR`, `CI`, `LOCALHUB_NO_ANIM` | Turn off animations (and colours, for `NO_COLOR`) in the terminal UI |
+| `CI`, `NO_UPDATE_NOTIFIER`, `LOCALHUB_NO_UPDATE` | No update checks |
 | `LOCALHUB_CLOUDFLARED` | Path of the `cloudflared` program to use for sharing |
 | `LOCALHUB_GATEWAY_PORTS=0` | Do not listen on ports 80 and 443; addresses use the panel's port |

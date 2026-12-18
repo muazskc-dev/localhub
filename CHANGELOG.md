@@ -4,6 +4,23 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- **Updates:** LocalHub checks npm for a new version when it starts and every 6 hours, installs
+  it in the background with the package manager it was installed with, and runs it from the next
+  start, so running dev servers never stop for an update. **Update Now** (panel), `U` (terminal
+  UI) and `lochub update` install and restart at once; scripts that were running start again.
+  Automatic updates are on by default and can be turned off in Settings, after a warning.
+- **Release notes inside LocalHub:** a new Updates page lists every version since the first with
+  what was added, changed and fixed, and shows what a new version brings before you install it.
+
+### Changed
+
+- The panel's files are read once when LocalHub starts, so an update installed in the
+  background cannot mix versions in an open panel.
+
 ## [0.8.1] - 2026-12-18
 
 ### Added

@@ -23,6 +23,7 @@ import { createGateway, hostName, listenLoopback } from './gateway.js';
 import { isTrusted, loadCa, tlsOptions } from './certs.js';
 import { qrSvg } from './qr.js';
 import { Failures } from './failures.js';
+import { checksAllowed, createUpdater, localChangelog } from './updates.js';
 import { InstallError, assetName, installCloudflared, localCloudflared, removeCloudflared } from './cloudflared.js';
 import { DOMAIN_PORT, ShareError, ShareManager, findCloudflared, forgetToken, hasToken, installHint, newPassword, saveToken, validHostname } from './share.js';
 import { isAutostart, setAutostart } from './autostart.js';
@@ -41,8 +42,11 @@ const STATIC = {
 };
 const LOCALES = ['en', 'tr', 'zh-CN', 'ja', 'es', 'fr', 'ru', 'pt-BR'];
 for (const l of LOCALES) STATIC[`/locales/${l}.json`] = [`locales/${l}.json`, 'application/json; charset=utf-8'];
-const MODULES = ['core', 'overview', 'projects', 'ports', 'network', 'shares', 'settings', 'dock', 'palette'];
+const MODULES = ['core', 'overview', 'projects', 'ports', 'network', 'shares', 'updates', 'settings', 'dock', 'palette'];
 for (const m of MODULES) STATIC[`/js/${m}.js`] = [`js/${m}.js`, 'text/javascript; charset=utf-8'];
+// Read once at start: an update installed in the background replaces these files on disk, and
+// this LocalHub must keep serving the panel of its own version until it restarts.
+const FILES = new Map(Object.values(STATIC).map(([file]) => [file, fs.readFileSync(path.join(PUBLIC, file))]));
 const MAX_ACTIVITY = 100;
 const MAX_BODY = 16 * 1024;
 const MAX_SSE_BUFFER = 1 << 20;
@@ -107,7 +111,9 @@ const toPort = (v) => toInt(v, 1, 65535, 'port');
 // gateway: also serve name.localhost on port 80 when it is free (the panel port always does).
 // openUrl and restartBaseMs are there for the tests.
 // autoStart: start the projects set to start with LocalHub (the panel and terminal UI do; lochub run and mcp do not).
-function createServer({ port, version, gateway: publicPorts = false, autoStart = false, openUrl = system.openUrl, restartBaseMs = 1000 }) {
+// updates: true checks npm for new versions (the panel and terminal UI; off in CI); tests pass the
+// updater's options instead. onRestart(resume): the owner starts the new version after an update.
+function createServer({ port, version, gateway: publicPorts = false, autoStart = false, openUrl = system.openUrl, restartBaseMs = 1000, updates = false, onRestart = null }) {
   const token = crypto.randomBytes(32).toString('hex');
   // localhub.localhost is the panel too (on port 80 it has no port in the Host header).
   const hosts = new Set([`127.0.0.1:${port}`, `localhost:${port}`, `localhub.localhost:${port}`, 'localhub.localhost']);
@@ -117,6 +123,18 @@ function createServer({ port, version, gateway: publicPorts = false, autoStart =
   state.portSettings ??= {};
   // startAtLogin is whatever the system has: the entry may have been removed by hand.
   const settingsOf = () => ({ ...DEFAULTS, ...state.settings, startAtLogin: isAutostart() });
+  const updater = (updates === true ? checksAllowed() : !!updates)
+    ? createUpdater({ version, ...(typeof updates === 'object' && updates ? updates : {}), onChange: (st) => broadcast('update', st), onLine: (line) => broadcast('update-line', { line }) })
+    : null;
+  // Checks npm; with automatic updates on, installs a newer version in the background. The new
+  // version runs from the next start (or a restart the user asks for), so nothing running stops.
+  async function checkForUpdate() {
+    const st = await updater.check();
+    if (st.available && st.command && !st.installing && settingsOf().autoUpdate) {
+      await updater.installLatest().then((v) => record('update-installed', { version: v }), () => {});
+    }
+    return updater.status();
+  }
   const runner = new Runner();
   runner.maxLines = settingsOf().logLines;
   const clients = new Set();
@@ -532,6 +550,31 @@ function createServer({ port, version, gateway: publicPorts = false, autoStart =
       routeCache = null; // shares and addresses must see a new protection at once
       return { portSettings: state.portSettings[target] ?? {}, label: state.labels[target] ?? null };
     },
+    // ---------- updates ----------
+    'GET /api/updates': () => ({
+      ...(updater ? updater.status() : { current: version, latest: null, checks: false }),
+      autoUpdate: settingsOf().autoUpdate, canRestart: !!onRestart, releases: localChangelog(),
+    }),
+    'POST /api/updates/check': async () => {
+      if (!updater) throw new HttpError(409, 'Update checks are off here (CI, NO_UPDATE_NOTIFIER or LOCALHUB_NO_UPDATE)');
+      return checkForUpdate();
+    },
+    'POST /api/updates/install': async () => {
+      if (!updater) throw new HttpError(409, 'Update checks are off here (CI, NO_UPDATE_NOTIFIER or LOCALHUB_NO_UPDATE)');
+      await updater.installLatest().catch((err) => { throw new HttpError(err.manual ? 409 : 502, err.message); });
+      record('update-installed', { version: updater.status().installed });
+      return updater.status();
+    },
+    // Stops everything and hands over to the new version, which starts the same scripts again.
+    'POST /api/updates/restart': () => {
+      if (!onRestart) throw new HttpError(409, 'Restart LocalHub to use the new version');
+      const resume = runner.running().map((r) => ({ id: r.projectId, script: r.script }));
+      setTimeout(async () => {
+        await shutdown().catch(() => {});
+        onRestart(resume);
+      }, 150);
+      return { ok: true, scripts: resume.length };
+    },
     'GET /api/settings': () => ({ settings: settingsOf() }),
     'POST /api/settings': async (req) => {
       const patch = validated(globalSettings, await readJson(req));
@@ -655,7 +698,7 @@ function createServer({ port, version, gateway: publicPorts = false, autoStart =
     if (req.method === 'GET' && STATIC[url.pathname]) {
       const [file, type] = STATIC[url.pathname];
       /** @type {Buffer | string} */
-      let body = await fs.promises.readFile(path.join(PUBLIC, file));
+      let body = FILES.get(file);
       if (file === 'index.html') body = body.toString('utf8').replace('%%TOKEN%%', token);
       return send(res, 200, body, type);
     }
@@ -714,8 +757,21 @@ function createServer({ port, version, gateway: publicPorts = false, autoStart =
   server.requestTimeout = 60000;
   if (autoStart) {
     server.once('listening', () => {
+      // After an update: the scripts the previous version had running.
+      const resumed = new Set();
+      let resume = [];
+      try {
+        resume = JSON.parse(process.env.LOCALHUB_RESUME || '[]');
+      } catch {}
+      delete process.env.LOCALHUB_RESUME; // not for the scripts' own environment
+      for (const r of Array.isArray(resume) ? resume.slice(0, 100) : []) {
+        const p = state.projects.find((x) => x.id === r?.id);
+        if (!p || typeof r.script !== 'string') continue;
+        resumed.add(p.id);
+        startScript(p, r.script).catch((err) => record('autostart-failed', { project: p.name, projectId: p.id, script: r.script, error: err.message }));
+      }
       for (const p of state.projects) {
-        if (!p.autoStart) continue;
+        if (!p.autoStart || resumed.has(p.id)) continue;
         const scripts = projects.inspect(p.path).scripts;
         const script = p.defaultScript && Object.hasOwn(scripts, p.defaultScript) ? p.defaultScript : projects.mainScript(scripts);
         if (script) startScript(p, script).catch((err) => record('autostart-failed', { project: p.name, projectId: p.id, script, error: err.message }));
@@ -762,10 +818,22 @@ function createServer({ port, version, gateway: publicPorts = false, autoStart =
   }
   const heartbeat = setInterval(() => { for (const res of clients) res.write(': ping\n\n'); }, 25000);
   heartbeat.unref();
+  /** @type {NodeJS.Timeout[]} */
+  const updateTimers = [];
+  if (updater) {
+    server.once('listening', () => {
+      const first = setTimeout(() => checkForUpdate().catch(() => {}), (/** @type {any} */ (updates)?.firstCheckMs) || 5000);
+      const every = setInterval(() => checkForUpdate().catch(() => {}), 6 * 3600 * 1000);
+      first.unref();
+      every.unref();
+      updateTimers.push(first, every);
+    });
+  }
 
   // Stops every script LocalHub started, then closes the server.
   const shutdown = async () => {
     clearInterval(heartbeat);
+    for (const t of updateTimers) clearTimeout(t);
     for (const res of clients) res.end();
     shares.stopAll();
     await runner.stopAll();

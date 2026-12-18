@@ -29,8 +29,13 @@ export const oldHubMessage = (other, version, port) =>
   `LocalHub ${other} is already running on port ${port} and this is ${version}: close it (Ctrl+C in its terminal) and start again to use ${version}.`;
 
 // Serves the panel from this process, or returns null when a LocalHub already runs on `port`.
-export async function startOrAttach(port, version, { autoStart = false } = {}) {
-  const server = createServer({ port, version, gateway: true, autoStart });
+/**
+ * @param {number} port
+ * @param {string} version
+ * @param {{ autoStart?: boolean, updates?: boolean, onRestart?: ((resume: any[]) => void) | null }} [o] updates and onRestart: only the terminal UI
+ */
+export async function startOrAttach(port, version, { autoStart = false, updates = false, onRestart = null } = {}) {
+  const server = createServer({ port, version, gateway: true, autoStart, updates, onRestart });
   const err = await new Promise((resolve) => {
     server.once('error', resolve);
     server.listen(port, '127.0.0.1', () => resolve(null));
