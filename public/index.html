@@ -15,10 +15,8 @@
   <a class="skip-link btn" href="#main" data-i18n="skip">Skip to content</a>
 
   <div class="app" id="app">
-    <!-- Top: brand, the pages as tabs, tools. Left: the projects. Right: the page. -->
-    <header class="appbar">
-      <button class="icon-btn menu-btn" type="button" id="menu"></button>
-      <button class="icon-btn collapse-btn" type="button" id="collapse"></button>
+    <!-- Left: LocalHub and its pages. Top: the projects as tabs, and tools. Below: the page. -->
+    <aside class="sidebar" id="sidebar" aria-label="LocalHub">
       <div class="brand">
         <svg class="logo" viewBox="0 0 32 32" aria-hidden="true">
           <path d="M2 3.876H30L16 28.124Z" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linejoin="round"/>
@@ -27,7 +25,30 @@
         <span class="brand-name">LocalHub</span>
         <span class="brand-version mono" id="version"></span>
       </div>
-      <nav class="tabs" id="nav" aria-label="Main"></nav>
+      <nav class="nav" id="nav" aria-label="Main"></nav>
+      <section class="meters" id="meters" aria-labelledby="meters-title">
+        <h2 class="caps" id="meters-title" data-i18n="system.title">This Computer</h2>
+        <div id="meters-body"></div>
+      </section>
+      <div class="sidebar-foot">
+        <span class="connection" id="connection" role="status"></span>
+        <span class="updated caps" id="updated" aria-live="polite"></span>
+        <div class="row nowrap">
+          <label for="lang-quick" class="sr-only" data-i18n="settings.language">Language</label>
+          <select id="lang-quick" class="select-compact"></select>
+          <button class="icon-btn collapse-btn" type="button" id="collapse"></button>
+        </div>
+      </div>
+    </aside>
+    <div class="scrim" id="scrim" hidden></div>
+
+    <header class="appbar">
+      <button class="icon-btn menu-btn" type="button" id="menu"></button>
+      <nav class="ptabs" id="project-tabs" aria-labelledby="ptabs-title">
+        <h2 class="sr-only" id="ptabs-title" data-i18n="side.title">Projects</h2>
+        <div class="ptabs-list" id="side-list"></div>
+      </nav>
+      <button class="icon-btn" type="button" id="side-add"></button>
       <div class="appbar-tools">
         <div class="search" id="search-box">
           <label for="search" class="sr-only" data-i18n="search.label">Search</label>
@@ -39,29 +60,6 @@
         <button class="icon-btn" type="button" id="theme-toggle"></button>
       </div>
     </header>
-
-    <aside class="sidebar" id="sidebar" aria-labelledby="side-title">
-      <h2 class="sr-only" id="side-title" data-i18n="side.title">Projects</h2>
-      <button class="btn side-add" type="button" id="side-add"></button>
-      <div class="side-search">
-        <label for="side-filter" class="sr-only" data-i18n="side.search">Filter projects</label>
-        <input id="side-filter" type="search" autocomplete="off" spellcheck="false">
-      </div>
-      <div class="side-chips" id="side-chips"></div>
-      <div class="side-list" id="side-list"></div>
-
-      <section class="meters" id="meters" aria-labelledby="meters-title">
-        <h2 class="caps" id="meters-title" data-i18n="system.title">This Computer</h2>
-        <div id="meters-body"></div>
-      </section>
-      <div class="sidebar-foot">
-        <span class="connection" id="connection" role="status"></span>
-        <span class="updated caps" id="updated" aria-live="polite"></span>
-        <label for="lang-quick" class="sr-only" data-i18n="settings.language">Language</label>
-        <select id="lang-quick" class="select-compact"></select>
-      </div>
-    </aside>
-    <div class="scrim" id="scrim" hidden></div>
 
     <div class="workspace">
       <h1 class="sr-only" id="page-title"></h1>

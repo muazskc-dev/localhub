@@ -1,8 +1,8 @@
 /* global LANGS, i18n, detectLang, loadLang, t, fmtNum, fmtBytes, fmtDuration, fmtRelative, fmtTime */
-import { $, el, keepFocus, projectPorts, state } from './core.js';
+import { $, dot, el, keepFocus, projectPorts, state } from './core.js';
 import { mainPort } from './projects.js';
 
-// ---------- the project list on the left ----------
+// ---------- the projects as tabs in the top bar ----------
 
 /** A project's state: running (some script runs), failed (its last run exited with an error), stopped. */
 export function projectState(p) {
@@ -11,38 +11,24 @@ export function projectState(p) {
   return 'stopped';
 }
 
-const CHIPS = ['all', 'running', 'stopped', 'failed'];
-const TAG = { running: 'UP', stopped: 'DOWN', failed: 'ERR' };
+const TONE = { running: 'green', failed: 'red', stopped: null };
 
 let drawn = '';
 export function renderSidebar() {
   const list = state.projects || [];
   const states = new Map(list.map((p) => [p.id, projectState(p)]));
+  const port = (p) => states.get(p.id) === 'running' && (mainPort(p)?.port ?? projectPorts(p.id)[0]);
   // Drawn on every refresh; rebuilt only when what it shows changed, so hover and focus stay put.
-  const key = JSON.stringify([i18n.lang, state.sideFilter, $('side-filter').value, state.focusProject, !!state.projects,
-    list.map((p) => [p.id, p.name, states.get(p.id), states.get(p.id) === 'running' && (mainPort(p)?.port ?? projectPorts(p.id)[0])])]);
+  const key = JSON.stringify([i18n.lang, state.focusProject, !!state.projects, list.map((p) => [p.id, p.name, states.get(p.id), port(p)])]);
   if (key === drawn) return;
   drawn = key;
-  const count = (c) => (c === 'all' ? list.length : [...states.values()].filter((s) => s === c).length);
-  const chip = state.sideFilter ?? 'all';
-  $('side-chips').replaceChildren(...CHIPS.map((c) => el('button', {
-    type: 'button', class: 'chip', 'aria-pressed': String(c === chip), on: { click: () => { state.sideFilter = c; renderSidebar(); } },
-  }, t(`side.filter.${c}`), el('span', { class: 'chip-count', text: fmtNum(count(c)) }))));
-
-  const q = $('side-filter').value.trim().toLowerCase();
-  const shown = list.filter((p) => (chip === 'all' || states.get(p.id) === chip) && (!q || p.name.toLowerCase().includes(q)))
-    .sort((a, b) => (states.get(a.id) === 'running' ? 0 : 1) - (states.get(b.id) === 'running' ? 0 : 1) || a.name.localeCompare(b.name));
-  keepFocus($('side-list'), () => $('side-list').replaceChildren(...(!state.projects ? [el('p', { class: 'side-empty', text: t('status.loading') })]
-    : !shown.length ? [el('p', { class: 'side-empty', text: t(list.length ? 'side.noMatch' : 'side.empty') })]
-      : shown.map((p) => {
-        const s = states.get(p.id);
-        const port = s === 'running' ? (mainPort(p)?.port ?? projectPorts(p.id)[0]) : null;
-        return el('button', {
-          type: 'button', class: 'side-item', 'data-state': s, 'aria-current': state.focusProject === p.id ? 'true' : null,
-          title: p.path, on: { click: () => openProject(p.id) },
-        }, el('span', { class: 'side-tag', text: TAG[s] }), el('span', { class: 'side-name', text: p.name }),
-        el('span', { class: 'side-port', text: port ? `:${port}` : '' }));
-      }))));
+  const shown = [...list].sort((a, b) => Number(states.get(b.id) === 'running') - Number(states.get(a.id) === 'running') || a.name.localeCompare(b.name));
+  keepFocus($('side-list'), () => $('side-list').replaceChildren(...(!state.projects ? []
+    : !shown.length ? [el('span', { class: 'ptabs-empty', text: t('side.empty') })]
+      : shown.map((p) => el('button', {
+        type: 'button', class: 'ptab', 'data-state': states.get(p.id), 'aria-current': state.focusProject === p.id ? 'true' : null,
+        title: `${p.name} · ${t(`side.filter.${states.get(p.id)}`)}\n${p.path}`, on: { click: () => openProject(p.id) },
+      }, dot(TONE[states.get(p.id)]), el('span', { class: 'ptab-name', text: p.name }), port(p) && el('span', { class: 'ptab-port', text: `:${port(p)}` }))))));
 }
 
 let selectPageRef = null;

@@ -38,8 +38,8 @@ export function renderNav() {
   const orphans = ports.filter((p) => p.source === 'orphan').length;
   const counts = { projects: state.projects?.length, ports: state.ports ? ports.length : null, shares: state.shares?.shares?.length || null };
   $('nav').replaceChildren(...PAGES.map((p, i) => el('button', {
-    type: 'button', class: 'tab', 'aria-current': p === state.page ? 'page' : null,
-    title: `${t(`nav.${p}`)} (${i + 1})`,
+    type: 'button', class: 'nav-item', 'aria-current': p === state.page ? 'page' : null,
+    title: prefs.collapsed ? t(`nav.${p}`) : null,
     on: { click: () => selectPage(p, { focus: true }) },
   },
   icon(PAGE_ICONS[p]),
@@ -47,7 +47,8 @@ export function renderNav() {
   p === 'projects' && running > 0 && el('span', { class: 'dot', 'data-tone': 'green', title: t('nav.runningCount', { count: running }) }),
   p === 'ports' && orphans > 0 && el('span', { class: 'nav-alert', title: t('nav.orphanCount', { count: orphans }) }),
   p === 'updates' && updateWaiting() && el('span', { class: 'badge nav-new', 'data-tone': 'blue', text: t('updates.new') }),
-  counts[p] != null && el('span', { class: 'nav-count', text: fmtNum(counts[p]) }))));
+  counts[p] != null && el('span', { class: 'nav-count', text: fmtNum(counts[p]) }),
+  el('kbd', { class: 'nav-key', 'aria-hidden': 'true', text: String(i + 1) }))));
 }
 
 function renderMeters() {
@@ -123,7 +124,7 @@ function renderStatic() {
   $('theme-toggle').replaceChildren(icon(theme === 'auto' ? 'monitor' : theme === 'light' ? 'sun' : 'moon'));
   $('theme-toggle').setAttribute('aria-label', t('theme.toggle', { theme: t(`theme.${theme}`), next: t(`theme.${next}`) }));
   $('theme-toggle').title = $('theme-toggle').getAttribute('aria-label');
-  $('collapse').replaceChildren(icon(prefs.collapsed ? 'chevronRight' : 'chevronLeft'));
+  $('collapse').replaceChildren(icon('chevronLeft'));
   $('collapse').setAttribute('aria-label', t(prefs.collapsed ? 'sidebar.expand' : 'sidebar.collapse'));
   $('collapse').title = $('collapse').getAttribute('aria-label');
   $('collapse').setAttribute('aria-expanded', String(!prefs.collapsed));
@@ -132,8 +133,9 @@ function renderStatic() {
   $('refresh').replaceChildren(icon('refresh'));
   $('refresh').title = `${t('action.refresh')} (R)`;
   $('refresh').setAttribute('aria-label', t('action.refresh'));
-  $('side-add').replaceChildren(icon('plus'), t('projects.add'));
-  $('side-filter').placeholder = t('side.search');
+  $('side-add').replaceChildren(icon('plus'));
+  $('side-add').setAttribute('aria-label', t('projects.add'));
+  $('side-add').title = t('projects.add');
   $('palette-open').replaceChildren(icon('command'), el('span', { class: 'label', text: t('palette.open') }), el('kbd', { text: 'Ctrl K' }));
   $('palette-open').setAttribute('aria-label', `${t('palette.open')} (Ctrl+K)`);
 }
@@ -141,11 +143,10 @@ function renderStatic() {
 $('lang-quick').addEventListener('change', (e) => setLang(e.target.value));
 $('theme-toggle').addEventListener('click', () => setTheme({ auto: 'light', light: 'dark', dark: 'auto' }[currentTheme()]));
 $('collapse').addEventListener('click', toggleCollapsed);
-$('menu').addEventListener('click', () => { $('app').dataset.menu = 'open'; $('scrim').hidden = false; $('side-add').focus(); });
+$('menu').addEventListener('click', () => { $('app').dataset.menu = 'open'; $('scrim').hidden = false; $('nav').querySelector('.nav-item')?.focus(); });
 $('scrim').addEventListener('click', () => { $('app').dataset.menu = 'closed'; $('scrim').hidden = true; });
 $('palette-open').addEventListener('click', openPalette);
 $('refresh').addEventListener('click', refreshAll);
-$('side-filter').addEventListener('input', () => renderSidebar());
 $('side-add').addEventListener('click', () => { selectPage('projects'); $('add-path')?.focus(); });
 bindSelectPage(selectPage);
 $('search').addEventListener('input', render);

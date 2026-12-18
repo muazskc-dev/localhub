@@ -49,7 +49,7 @@ function healthCard() {
       el('h3', { id: 'ov-health', class: 'health-title' }, dot(tone), title),
       el('p', { class: 'small muted', text: t('overview.health.sub', { count: projects.length, ports: ports.length }) })),
     el('div', { class: 'facts' },
-      fact(t('overview.health.running'), state.projects ? `${fmtNum(running)}/${fmtNum(projects.length)}` : '—', () => { state.sideFilter = 'running'; selectPage('projects'); }),
+      fact(t('overview.health.running'), state.projects ? `${fmtNum(running)}/${fmtNum(projects.length)}` : '—', () => { state.projectFilter = 'running'; selectPage('projects'); }),
       fact(t('system.cpu'), s ? pct(s.cpu) : '—', () => {}),
       fact(t('system.memory'), s ? fmtBytes(s.memory.total - s.memory.free) : '—', () => {}),
       fact(t('overview.health.problems'), fmtNum(failing + orphans.length), () => { if (orphans.length && !failing) { state.portFilter = 'orphan'; selectPage('ports'); } })),
