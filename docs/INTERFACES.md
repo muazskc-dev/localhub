@@ -117,7 +117,7 @@ Settings in `config.json` (all optional; a missing key means the default):
 |---|---|
 | each entry of `projects` | `defaultScript`, `args` (script name to arguments), `pm` (`npm`, `pnpm`, `yarn`, `bun`), `port`, `expose`, `nodeEnv` (`development`, `production`, `test`), `envFile` (a file inside the project), `autoStart`, `restartOnCrash`, `openOnReady`, `notify`, `displayName`, `hiddenScripts` |
 | `portSettings[<port>]` | `note`, `protect`, `healthPath`, `pinned` |
-| `settings` | `gatewayPorts` (default `true`), `staleHours` (1 to 720, default 24), `logLines` (100 to 20000, default 1000), `scanPorts` (1 to 64 ports), `autoUpdate` (default `true`) |
+| `settings` | `gatewayPorts` (default `true`), `staleHours` (1 to 720, default 24), `logLines` (100 to 20000, default 1000), `scanPorts` (1 to 64 ports), `autoUpdate` (default `true`), `editor` (`vscode`, `cursor`, `windsurf`; default `vscode`) |
 | `shareHostnames` | Hostnames used for own-domain shares |
 
 Start at sign-in is not in `config.json`: it is a file in the system's startup folder

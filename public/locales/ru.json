@@ -709,5 +709,10 @@
   "settings.editorHint": "Редактор для «Открыть в редакторе».",
   "settings.editor.vscode": "VS Code",
   "settings.editor.cursor": "Cursor",
-  "settings.editor.windsurf": "Windsurf"
+  "settings.editor.windsurf": "Windsurf",
+  "tui.details": "Подробности",
+  "tui.detail.uptime": "работает",
+  "tui.detail.memory": "память",
+  "tui.detail.manager": "менеджер",
+  "tui.detail.script": "скрипт"
 }

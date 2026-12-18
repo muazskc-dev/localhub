@@ -94,31 +94,51 @@ function logoLine(i, dot = 'yellow') {
   return paint('bold', a) + paint(dot, '●') + paint('bold', b);
 }
 
+// One status bar: what runs and what the computer does on the left, where the panel is on the right.
 function header(s, W) {
   const running = allRuns(s).filter((r) => r.status === 'running').length;
   const ports = s.ports || [];
   const orphans = ports.filter((p) => p.source === 'orphan').length;
+  const failing = (s.projects || []).filter((p) => p.runs.some(failed)).length;
   const sys = s.system;
   const mem = sys ? Math.round((1 - sys.memory.free / sys.memory.total) * 100) : null;
-  const summary = [
-    tr('tui.portCount', { count: ports.length }),
+  const sep = paint('gray', ' │ ');
+  const left = ` ${paint(failing ? 'red' : orphans ? 'yellow' : 'green', '●')} ${paint('bold', 'LocalHub')} ${paint('gray', s.version)}` + sep + [
     paint(running ? 'green' : 'gray', tr('tui.runningCount', { count: running })),
+    tr('tui.portCount', { count: ports.length }),
     orphans ? paint('yellow', tr('tui.orphanCount', { count: orphans })) : null,
-  ].filter(Boolean).join(paint('gray', ' · '));
-  const left = [
-    ` ${logoLine(0)}  ${paint('bold', 'LocalHub')} ${paint('gray', s.version)}`,
-    ` ${logoLine(1)}  ${paint('gray', tr('tui.tagline'))}`,
-    ` ${logoLine(2)}  ${summary}`,
-  ];
-  const right = [
-    `${paint('green', '●')} ${paint('gray', tr(s.owned ? 'tui.web' : 'tui.attached'))} ${s.url} `,
-    sys ? `${paint('gray', 'cpu')} ${sys.cpu ?? '-'}%  ${paint('gray', 'mem')} ${mem}% ` : '',
-    // Attached to a LocalHub of another version (started before an update): say so until restarted.
-    s.otherVersion ? `${paint('yellow', `⚠ ${tr('tui.oldHub', { version: s.otherVersion, current: s.version })}`)} `
-      : s.updates?.installed ? `${paint('cyan', `↑ ${tr('tui.updateInstalled', { version: s.updates.installed })}`)} `
-        : s.updates?.available ? `${paint('cyan', `↑ ${tr('tui.updateAvailable', { version: s.updates.latest })}`)} ` : '',
-  ];
-  return left.map((l, i) => spread(l, right[i], W));
+    sys ? `${paint('gray', 'cpu')} ${sys.cpu ?? '-'}%  ${paint('gray', 'mem')} ${mem}%` : null,
+  ].filter(Boolean).join(sep);
+  // Attached to a LocalHub of another version (started before an update): say so until restarted.
+  const right = s.otherVersion ? paint('yellow', `⚠ ${tr('tui.oldHub', { version: s.otherVersion, current: s.version })} `)
+    : s.updates?.installed ? paint('cyan', `↑ ${tr('tui.updateInstalled', { version: s.updates.installed })} `)
+      : s.updates?.available ? paint('cyan', `↑ ${tr('tui.updateAvailable', { version: s.updates.latest })} `)
+        : `${paint('gray', tr(s.owned ? 'tui.web' : 'tui.attached'))} ${s.url} `;
+  // The right side always shows (an old LocalHub or an update matters more): the left side gives way.
+  const room = W - width(right) - 1;
+  return [spread(width(left) > room ? fit(left, Math.max(0, room)) : left, right, W)];
+}
+
+// A pane with a border and a title; lines are fitted to its inside.
+function framed(title, lines, w, h, active) {
+  const c = (x) => paint(active ? 'cyan' : 'gray', x);
+  const label = ` ${fit(title, Math.max(1, w - 6)).trimEnd()} `;
+  const out = [c('┌─') + paint(active ? 'bold' : 'gray', label) + c('─'.repeat(Math.max(0, w - 3 - width(label))) + '┐')];
+  const inner = w - 4;
+  for (let i = 0; i < h - 2; i++) {
+    const l = lines[i] ?? '';
+    const fitted = width(l) > inner ? fit(l, inner) : l + ' '.repeat(inner - width(l));
+    out.push(`${c('│')} ${fitted} ${c('│')}`);
+  }
+  out.push(c(`└${'─'.repeat(w - 2)}┘`));
+  return out;
+}
+
+// Values as block characters, the newest on the right: a chart that fits in a terminal line.
+export function blocks(values, n, max = 0) {
+  const v = values.slice(-n);
+  const top = Math.max(max, ...v, 1);
+  return ' '.repeat(Math.max(0, n - v.length)) + v.map((x) => ' ▁▂▃▄▅▆▇█'[Math.min(8, Math.round((x / top) * 8))]).join('');
 }
 
 function tabs(s, W) {
@@ -132,13 +152,17 @@ function tabs(s, W) {
 
 // ---------- tabs ----------
 
-function portsView(s, W, H, t) {
+function portsView(s, W, H, t, { pane = false } = {}) {
   if (!s.ports) return [paint('gray', ` ${spinner(t)} ${tr('tui.readingPorts')}`)];
   const list = visiblePorts(s);
-  const detailH = s.detail && list.length ? 6 : 0;
-  const flex = Math.max(8, W - 74);
+  // With a details pane beside the list, the details are there, not under the list.
+  const detailH = !pane && s.detail && list.length ? 6 : 0;
+  const wide = W >= 74;
+  // Narrow (a pane): port, process, project, LAN and source; the rest is in the details pane.
+  const flex = Math.max(8, W - (wide ? 74 : 46));
   const col = (k) => tr(`tui.col.${k}`);
-  const head = row([[col('port'), 6, null, 'right'], [col('process'), 16], [col('pid'), 7, null, 'right'], [col('project'), flex], [col('net'), 3], [col('source'), 14], [col('uptime'), 7, null, 'right'], [col('memory'), 8, null, 'right']], W);
+  const cols = (cells) => cells.filter((c, i) => wide || [0, 1, 3, 4, 5].includes(i));
+  const head = row(cols([[col('port'), 6, null, 'right'], [col('process'), 16], [col('pid'), 7, null, 'right'], [col('project'), flex], [col('net'), 3], [col('source'), 14], [col('uptime'), 7, null, 'right'], [col('memory'), 8, null, 'right']]), W);
   const out = [paint('gray', head)];
   if (list.length === 0) {
     out.push(paint('gray', `  ${tr(s.filter || s.source !== 'all' ? 'tui.noMatch' : 'tui.noPorts')}`));
@@ -149,23 +173,76 @@ function portsView(s, W, H, t) {
   view.items.forEach((p, i) => {
     const note = p.label || p.project?.name || (p.container ? `${p.container.name} (${p.container.image})` : '');
     const source = sourceName(p.source) + (p.stale ? ` · ${tr('tui.stale')}` : '') + (p.userProtected ? ' ⚑' : '');
-    out.push(row([
+    out.push(row(cols([
       [`${p.pinned ? '★' : ''}${p.port}`, 6, 'cyan', 'right'], [p.name ?? '-', 16], [p.pid ?? '-', 7, 'gray', 'right'], [note, flex], [onLan(p) ? 'LAN' : '', 3, 'yellow'],
       [source, 14, SOURCE_STYLE[p.source]], [formatUptime(p.uptime), 7, 'gray', 'right'], [formatBytes(p.memory), 8, 'gray', 'right'],
-    ], W, view.start + i === sel));
+    ]), W, view.start + i === sel));
   });
   if (detailH) {
-    const p = list[sel];
     while (out.length < H - detailH) out.push('');
-    const line = (k, v) => ` ${paint('gray', fit(tr(`tui.detail.${k}`), 11))}${fit(v ?? '-', W - 13)}`;
-    out.push(paint('gray', ` ${'╌'.repeat(W - 2)}`),
-      line('command', p.cmd),
-      line('process', `${tr('tui.pidParent', { pid: p.pid ?? '?', ppid: p.ppid ?? '?' })}  ${p.protected ? tr('tui.protected', { reason: p.protected }) : p.userProtected ? tr('tui.userProtected') : ''}${p.note ? `  · ${p.note}` : ''}`),
-      line('address', (p.url ? `${p.url}   ` : '') + p.addresses.map((a) => `${a}:${p.port}`).join('  ') + (onLan(p) ? `   ${tr('tui.reachable')}` : '')),
-      line(p.container ? 'container' : 'project', p.container ? `${p.container.name}  ${p.container.image}  ${p.container.id.slice(0, 12)}` : p.project ? `${p.project.name}  ${p.project.path ?? ''}` : null),
-      line('started', p.run ? tr('tui.byLocalHub', { script: p.run.script }) : sourceName(p.source)));
+    out.push(paint('gray', ` ${'╌'.repeat(W - 2)}`), ...portDetail(list[sel], W));
   }
   return out;
+}
+
+function portDetail(p, W) {
+  const line = (k, v) => ` ${paint('gray', fit(tr(`tui.detail.${k}`), 11))}${fit(v ?? '-', W - 13)}`;
+  return [
+    line('command', p.cmd),
+    line('process', `${tr('tui.pidParent', { pid: p.pid ?? '?', ppid: p.ppid ?? '?' })}  ${p.protected ? tr('tui.protected', { reason: p.protected }) : p.userProtected ? tr('tui.userProtected') : ''}${p.note ? `  · ${p.note}` : ''}`),
+    line('address', (p.url ? `${p.url}   ` : '') + p.addresses.map((a) => `${a}:${p.port}`).join('  ') + (onLan(p) ? `   ${tr('tui.reachable')}` : '')),
+    line(p.container ? 'container' : 'project', p.container ? `${p.container.name}  ${p.container.image}  ${p.container.id.slice(0, 12)}` : p.project ? `${p.project.name}  ${p.project.path ?? ''}` : null),
+    line('started', p.run ? tr('tui.byLocalHub', { script: p.run.script }) : sourceName(p.source)),
+  ];
+}
+
+// The right pane of Ports: everything about the selected port.
+function portSide(s, W) {
+  const list = visiblePorts(s);
+  const p = list[Math.min(s.sel.ports, list.length - 1)];
+  if (!p) return [];
+  const line = (k, v) => ` ${paint('gray', fit(tr(`tui.detail.${k}`), 11))}${fit(v ?? '-', W - 13)}`;
+  return [
+    ` ${paint(['bold', 'cyan'], `:${p.port}`)}  ${paint('bold', p.name ?? '-')}  ${paint(SOURCE_STYLE[p.source] ?? 'white', sourceName(p.source))}`, '',
+    ...portDetail(p, W),
+    line('uptime', formatUptime(p.uptime)), line('memory', formatBytes(p.memory)),
+  ];
+}
+
+// The right pane of Projects: the project of the selected script, with what it uses.
+function projectSide(s, W, H, t) {
+  const rows = scriptRows(s);
+  const r = rows[Math.min(s.sel.projects, rows.length - 1)];
+  if (!r) return [];
+  const p = r.project;
+  const u = p.usage || { cpu: 0, mem: 0, history: [] };
+  const line = (k, v) => ` ${paint('gray', fit(tr(`tui.detail.${k}`), 11))}${fit(v ?? '-', W - 13)}`;
+  const run = r.run;
+  const lines = s.logs.get(run?.key) || [];
+  const out = [
+    ` ${paint('bold', p.name)}  ${[p.framework, p.branch && `⎇ ${p.branch}`].filter(Boolean).map((x) => paint('gray', x)).join('  ')}`, '',
+    line('project', p.path), line('address', p.url), line('manager', p.pm),
+    line('script', `${r.script}  ${run?.status === 'running' ? paint('green', tr('tui.runningCount', { count: 1 })) : failed(run) ? paint('red', tr('tui.exit', { code: run.exitCode })) : ''}`),
+    '',
+    ` ${paint('gray', fit('cpu', 11))}${paint('cyan', blocks(u.history.map((x) => x.cpu), Math.max(8, W - 24), 5))} ${String(u.cpu).padStart(5)}%`,
+    ` ${paint('gray', fit(tr('tui.detail.memory'), 11))}${paint('cyan', blocks(u.history.map((x) => x.mem), Math.max(8, W - 24)))} ${formatBytes(u.mem).padStart(6)}`,
+  ];
+  if (lines.length) out.push('', paint('gray', ` ${tr('tui.tab.logs')}`), ...lines.slice(-(H - out.length - 2)).map((l) => ` ${l.stream === 'err' ? paint('red', fit(l.text, W - 2)) : fit(l.text, W - 2)}`));
+  return out;
+}
+
+// Ports and Projects: a list and, when there is room, its details beside it. The rest: one pane.
+function body(s, W, H, t) {
+  const title = tr(`tui.tab.${s.tab}`);
+  const side = { ports: portSide, projects: projectSide }[s.tab];
+  if (side && W >= 100) {
+    const lw = Math.floor(W * 0.56);
+    const rw = W - lw - 1;
+    const left = framed(title, VIEWS[s.tab](s, lw - 4, H - 2, t, { pane: true }), lw, H, true);
+    const right = framed(tr('tui.details'), side(s, rw - 4, H - 2, t), rw, H, false);
+    return left.map((l, i) => `${l} ${right[i]}`);
+  }
+  return framed(title, VIEWS[s.tab](s, W - 4, H - 2, t), W, H, true);
 }
 
 function projectsView(s, W, H, t) {
@@ -320,12 +397,11 @@ const HINTS = {
 };
 
 function footer(s, W, t) {
-  const rule = paint('gray', '─'.repeat(W));
-  if (s.confirm) return [rule, ` ${paint('yellow', '?')} ${s.confirm.text} ${paint('gray', '[y/N]')}`];
-  if (s.prompt) return [rule, ` ${paint('yellow', s.prompt.label)} ${s.prompt.secret ? '•'.repeat(Math.min(24, s.prompt.value.length)) : s.prompt.value}${paint('yellow', Math.floor(t / 500) % 2 ? '▏' : ' ')}`];
+  if (s.confirm) return [` ${paint('yellow', '?')} ${s.confirm.text} ${paint('gray', '[y/N]')}`];
+  if (s.prompt) return [` ${paint('yellow', s.prompt.label)} ${s.prompt.secret ? '•'.repeat(Math.min(24, s.prompt.value.length)) : s.prompt.value}${paint('yellow', Math.floor(t / 500) % 2 ? '▏' : ' ')}`];
   if (s.toast && t - s.toast.at < 4000) {
     const style = { ok: 'green', error: 'red', info: 'white' }[s.toast.kind];
-    return [rule, ` ${paint(style, s.toast.kind === 'error' ? '✕' : s.toast.kind === 'ok' ? '✓' : '•')} ${fit(s.toast.text, W - 4)}`];
+    return [` ${paint(style, s.toast.kind === 'error' ? '✕' : s.toast.kind === 'ok' ? '✓' : '•')} ${fit(s.toast.text, W - 4)}`];
   }
   const filtered = s.tab === 'ports' && (s.filter || s.source !== 'all');
   const pairs = HINTS[s.tab].map(([k, v]) => (filtered && k === 'f' ? [k, tr('tui.filterOn', { name: s.source === 'all' ? tr('tui.source.all') : sourceName(s.source) }) + (s.filter ? ` "${s.filter}"` : '')] : [k, tr(`tui.hint.${v}`)]));
@@ -338,7 +414,7 @@ function footer(s, W, t) {
     shown.push(p);
     used += w;
   }
-  return [rule, ' ' + [...shown, ...tail].map(([k, v]) => `${paint('bold', k)} ${paint('gray', v)}`).join('  ')];
+  return [' ' + [...shown, ...tail].map(([k, v]) => `${paint('bold', k)} ${paint('gray', v)}`).join('  ')];
 }
 
 // Splash shown while the first data loads: the logo draws itself, the dot lands, the name types out.
@@ -362,8 +438,9 @@ export function frame(s, W, H, t) {
   const top = [...header(s, W), tabs(s, W)];
   const bottom = footer(s, W, t);
   const bodyH = Math.max(1, H - top.length - bottom.length);
-  const body = (s.palette ? paletteView(s.palette, W, bodyH) : s.form ? formView(s.form, W, bodyH) : s.qr ? qrView(s, W) : s.help ? helpView(s, W) : VIEWS[s.tab](s, W, bodyH, t)).slice(0, bodyH);
-  while (body.length < bodyH) body.push('');
+  const overlay = s.palette ? paletteView(s.palette, W - 4, bodyH - 2) : s.form ? formView(s.form, W - 4, bodyH - 2) : s.qr ? qrView(s, W - 4) : s.help ? helpView(s, W - 4) : null;
+  const main = (overlay ? framed(s.form?.title ?? (s.palette ? tr('tui.hint.palette') : s.help ? tr('tui.keys') : ''), overlay, W, bodyH, true) : body(s, W, bodyH, t)).slice(0, bodyH);
+  while (main.length < bodyH) main.push('');
   // On narrow terminals a line that does not fit is cut (and loses its colours) rather than wrapped.
-  return [...top, ...body, ...bottom].map((l) => (width(l) > W ? fit(l, W) : l));
+  return [...top, ...main, ...bottom].map((l) => (width(l) > W ? fit(l, W) : l));
 }

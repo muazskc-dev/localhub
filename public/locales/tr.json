@@ -709,5 +709,10 @@
   "settings.editorHint": "Editörde aç'ın kullandığı editör.",
   "settings.editor.vscode": "VS Code",
   "settings.editor.cursor": "Cursor",
-  "settings.editor.windsurf": "Windsurf"
+  "settings.editor.windsurf": "Windsurf",
+  "tui.details": "Ayrıntılar",
+  "tui.detail.uptime": "çalışma",
+  "tui.detail.memory": "bellek",
+  "tui.detail.manager": "yönetici",
+  "tui.detail.script": "script"
 }

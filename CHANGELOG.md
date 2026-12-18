@@ -4,6 +4,26 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- **CPU and memory per project**, with the last 10 minutes: the process list now reads CPU
+  time, and each project's CPU is that of its whole process tree.
+- **Framework and git branch** on projects, and **Open in the editor** (VS Code, Cursor or
+  Windsurf) through the editor's own link, with no command line.
+
+### Changed
+
+- **Panel:** the pages are tabs across the top; the left side lists the projects with their
+  state and port. The Overview says at once whether everything is fine, shows CPU, memory, disk
+  and the dev servers over 10 minutes, every project in one table, problems, activity and the
+  configuration.
+- **Terminal UI:** a one-line status bar, framed panes, and for Ports and Projects the details
+  beside the list (a project's CPU and memory as small charts, its latest output).
+- **`lochub run`** starts with a framed header: the project, the script, its framework and
+  branch, the folder, its address and the panel.
+
 ## [0.9.0] - 2026-12-18
 
 ### Added

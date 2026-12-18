@@ -709,5 +709,10 @@
   "settings.editorHint": "「エディターで開く」が使うエディター。",
   "settings.editor.vscode": "VS Code",
   "settings.editor.cursor": "Cursor",
-  "settings.editor.windsurf": "Windsurf"
+  "settings.editor.windsurf": "Windsurf",
+  "tui.details": "詳細",
+  "tui.detail.uptime": "稼働時間",
+  "tui.detail.memory": "メモリ",
+  "tui.detail.manager": "マネージャー",
+  "tui.detail.script": "スクリプト"
 }

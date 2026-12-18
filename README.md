@@ -192,7 +192,9 @@ lochub unshare all
 
 ![The terminal UI: the ports LocalHub started, a port's details, the projects, a project's settings form, live logs, the command palette, the settings tab and switching languages](docs/media/tui.gif)
 
-`lochub` in a terminal opens a keyboard-driven dashboard with six tabs:
+`lochub` in a terminal opens a keyboard-driven dashboard: a status bar (what runs, CPU and memory,
+the panel's address), framed panes, and for Ports and Projects the details of the selected item
+beside the list. Six tabs:
 
 - **Ports:** every listening port with its process, project, source, uptime and memory; `enter`
   shows the command line and addresses, `k` stops the owner, `o` opens it, `c` runs an HTTP check,
@@ -216,12 +218,21 @@ remembers the choice, and `lochub --lang tr` picks one for a single run.
 
 ### Web panel
 
-- **Overview:** running scripts, listening ports, orphaned and stale dev servers at a glance,
-  with **Stop All Scripts**, **Clean Up Orphans** and a live activity feed.
+The pages are tabs across the top. On the left are your projects with their state (UP, DOWN,
+ERR) and port, a filter and status chips; clicking one opens it on the Projects page.
+
+- **Overview:** one line that says whether everything is fine (running projects, CPU, memory,
+  problems); CPU, memory, disk and your dev servers with their last 10 minutes; a table of every
+  project with its framework, port, uptime, CPU, memory and a 10-minute chart, busiest first;
+  failed scripts, the activity feed, and how LocalHub is set up (addresses, HTTPS, updates,
+  sharing, editor).
 - **Projects:** paste a project folder, or a folder that holds several projects and choose
   **Find Projects**. LocalHub detects npm, pnpm, yarn or bun and lists every script.
   - **Run / Stop / Restart:** any script, with live output in the output panel.
-  - **Favorites, filters, card or list view**, and **Open folder** in your file manager.
+  - **Favorites, filters, card or list view**, **Open folder** in your file manager, and
+    **Open in the editor** (VS Code, Cursor or Windsurf, chosen in Settings).
+  - **Framework and git branch** on every card (Next.js, Vite, Astro, Express...), read from
+    `package.json` and `.git/HEAD`.
   - **Install needed:** shown when `node_modules` is missing or the lockfile changed.
   - **Port conflict:** if the port a project used last time is taken, LocalHub shows who
     holds it and stops it only if you confirm.
@@ -236,12 +247,12 @@ remembers the choice, and `lochub --lang tr` picks one for a single run.
   devices.
 - **Shares:** what is shared, with its address, password, time left and requests.
 - **Output panel:** one tab per script, filter with highlighting, follow, copy, resize.
-- **System meters:** CPU, memory and disk of this computer in the sidebar.
-- **Settings:** language, theme (system, light, dark), refresh interval, confirmations,
+- **System meters:** CPU, memory and disk of this computer at the bottom of the project list.
+- **Settings:** language, theme (system, light, dark), refresh interval, confirmations, editor,
   compact sidebar.
 
-Keyboard: `Ctrl+K` command palette, `/` search, `r` refresh, `1`–`6` pages, `[` compact
-sidebar, `Esc` close.
+Keyboard: `Ctrl+K` command palette, `/` search, `r` refresh, `1`–`7` pages, `[` hides the
+project list, `Esc` close.
 
 ![The ports each project holds, the details of one, then a dev server left behind by a closed terminal, cleaned up from the Overview](docs/media/ports.gif)
 

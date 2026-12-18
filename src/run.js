@@ -7,6 +7,19 @@ import readline from 'node:readline/promises';
 import { styleText } from 'node:util';
 import { findProjectRoot, inspect } from './projects.js';
 import { connect, oldHubMessage, otherVersion, startOrAttach } from './tui/client.js';
+import { width } from './tui/term.js';
+
+// The header of a run: a box with the project, where it runs and where the panel is.
+function box(title, rows) {
+  const st = (style, text) => styleText(style, text, { stream: process.stderr });
+  const inner = Math.min(Math.max(...rows.map((r) => width(r)), width(title) + 2, 40), Math.max(40, (process.stderr.columns || 80) - 4));
+  const pad = (r) => r + ' '.repeat(Math.max(0, inner - width(r)));
+  return [
+    st('gray', '╭─ ') + st('bold', title) + st('gray', ` ${'─'.repeat(Math.max(0, inner - width(title) - 1))}╮`),
+    ...rows.map((r) => `${st('gray', '│')} ${pad(r)} ${st('gray', '│')}`),
+    st('gray', `╰${'─'.repeat(inner + 2)}╯`),
+  ].join('\n');
+}
 
 const MAIN_SCRIPTS = ['dev', 'start', 'serve', 'preview'];
 const dim = (text) => styleText('gray', text, { stream: process.stderr });
@@ -48,7 +61,15 @@ export async function runCommand({ script, port, version, force = false, yes = f
   const [project] = (await client.post('/api/projects', { path: dir })).projects;
   const name = pickScript(inspect(dir).scripts, script, project.defaultScript); // the project's default script, if set
   const where = path.relative(process.cwd(), dir) || '.';
-  note(`${styleText('bold', `${project.name} · ${name}`, { stream: process.stderr })}  ${dim(`${where}  ·  panel ${client.base}/`)}`);
+  const label = (k) => dim(k.padEnd(8));
+  const view = (await client.get('/api/projects')).projects.find((p) => p.id === project.id) ?? project;
+  const tags = [view.framework, view.branch && `⎇ ${view.branch}`].filter(Boolean).map((x) => `  ${dim(x)}`).join('');
+  process.stderr.write(`${box(`LocalHub ${version}`, [
+    `${styleText('bold', `${view.name}  ${name}`, { stream: process.stderr })}${tags}`,
+    `${label('folder')}${where === '.' ? dir : where}`,
+    view.url && `${label('address')}${styleText('cyan', view.url, { stream: process.stderr })}`,
+    `${label('panel')}${client.base}/`,
+  ].filter(Boolean))}\n`);
 
   // Follow the run's output from the event stream. Lines are numbered per run, so lines missed
   // while reconnecting are fetched once and none is printed twice.

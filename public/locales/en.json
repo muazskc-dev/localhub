@@ -709,5 +709,10 @@
   "settings.editorHint": "The editor that Open in the editor uses.",
   "settings.editor.vscode": "VS Code",
   "settings.editor.cursor": "Cursor",
-  "settings.editor.windsurf": "Windsurf"
+  "settings.editor.windsurf": "Windsurf",
+  "tui.details": "Details",
+  "tui.detail.uptime": "uptime",
+  "tui.detail.memory": "memory",
+  "tui.detail.manager": "manager",
+  "tui.detail.script": "script"
 }

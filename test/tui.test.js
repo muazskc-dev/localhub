@@ -54,7 +54,7 @@ test('ports screen shows rows, sources and the selected details', () => {
   assert.match(text, /3000 node .* shop .* localhub/);
   assert.match(text, /5173 .* orphan · stale/);
   assert.match(text, /command\s+node dev/);
-  assert.match(text, /3 ports · 1 running · 1 orphaned/);
+  assert.match(text, /1 running │ 3 ports │ 1 orphaned/);
 });
 
 test('ports screen flags dev servers reachable from the network', () => {
@@ -96,7 +96,7 @@ test('network screen shows live scan progress with one dot per address', () => {
   const text = frame(s, 80, 20, T).join('\n');
   assert.match(text, /Scanning 10\.0\.0\.0\/24 +1\.5s/);
   assert.match(text, /50% +1 with open ports/);
-  assert.match(text, /^ +••●••····· *$/m, 'checked, found and pending addresses');
+  assert.match(text, /^│ +••●••····· *│$/m, 'checked, found and pending addresses');
 });
 
 test('intro plays until the first ports arrive, then the dashboard shows', () => {
