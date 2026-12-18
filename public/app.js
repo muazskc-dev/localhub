@@ -62,12 +62,12 @@ function renderMeters() {
   if (!s) return $('meters-body').replaceChildren(meter(t('system.cpu'), null, '—'), meter(t('system.memory'), null, '—'), meter(t('system.disk'), null, '—'));
   const mem = s.memory.total - s.memory.free;
   const disk = s.disk && s.disk.total - s.disk.free;
-  $('meters-body').replaceChildren(
+  $('meters-body').replaceChildren(...[ // replaceChildren would print a null as text
     meter(t('system.cpu'), s.cpu, s.cpu == null ? '—' : fmtNum(s.cpu / 100, { style: 'percent' })),
     meter(t('system.memory'), Math.round((mem / s.memory.total) * 100), `${fmtBytes(mem)} / ${fmtBytes(s.memory.total)}`),
     s.disk && meter(t('system.disk'), Math.round((disk / s.disk.total) * 100), `${fmtBytes(disk)} / ${fmtBytes(s.disk.total)}`),
     el('div', { class: 'meter-host mono', title: s.hostname, text: s.hostname }),
-  );
+  ].filter(Boolean));
 }
 
 function renderChrome() {

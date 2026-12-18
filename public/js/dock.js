@@ -94,7 +94,7 @@ export function renderDock() {
   const tab = tabs.find((x) => x.key === active);
   const p = tab && projectById(tab.id);
   const run = p?.runs.find((r) => r.script === tab.script);
-  $('dock-tools').replaceChildren(
+  $('dock-tools').replaceChildren(...[ // replaceChildren would print a false as text
     filterInput,
     run?.status === 'running' && iconButton('restart', t('action.restartScript', { script: tab.script, project: p.name }), () => restartScript(p, tab.script)),
     run?.status === 'running' && iconButton('stop', t('action.stopScript', { script: tab.script, project: p.name }), () => stopScript(p, tab.script), { tone: 'danger' }),
@@ -102,7 +102,8 @@ export function renderDock() {
     iconButton('copy', t('dock.copy'), () => copyText((state.logs.get(active) || []).map((l) => plain(l.text)).join('\n'))),
     iconButton('trash', t('dock.clear'), () => { state.logs.set(active, []); renderDockBody(); }),
     iconButton(prefs.dockMinimized ? 'chevronUp' : 'chevronDown', t(prefs.dockMinimized ? 'dock.expand' : 'dock.minimize'), () => { setPref('dockMinimized', !prefs.dockMinimized); renderDock(); scrollDock(true); }),
-    iconButton('x', t('dock.closeAll'), () => { state.dock.tabs = []; state.logs.clear(); state.dock.active = null; renderDock(); }));
+    iconButton('x', t('dock.closeAll'), () => { state.dock.tabs = []; state.logs.clear(); state.dock.active = null; renderDock(); }),
+  ].filter(Boolean));
   $('dock-body').setAttribute('aria-label', t('dock.title'));
   if (state.dock.shown !== active) renderDockBody();
 }
