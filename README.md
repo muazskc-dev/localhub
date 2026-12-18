@@ -8,8 +8,10 @@ Run `lochub` and it finds the projects on your computer, the ones you have runni
 your code folders, and adds the ones you pick. From then on you start and stop them, open them,
 read their output and see what went wrong from one place, without a terminal per project.
 
-- **Every project, one click:** run any `package.json` script, stop it with every child process,
-  restart it, install what is missing. No config file to write.
+- **Every project, one click:** Node, Python, Go and Rust projects are found and run with the
+  tool each already uses (npm, pnpm, yarn, bun, uv, poetry, go, cargo); anything else runs with
+  a command you add. Stop it with every child process, restart it, install what is missing.
+  No config file to write.
 - **Where it runs:** each project gets an address that does not change, such as
   `http://storefront.localhost`, with HTTPS if you want it, and a QR code to open it on your phone.
 - **What went wrong:** live output for every script, and when one fails, the error in one line
@@ -52,8 +54,8 @@ In a project folder, `lochub run` works like `npm run dev`, but through LocalHub
 
 ```sh
 cd my-app
-lochub run          # runs dev (or start, serve, preview)
-lochub run build    # or any script from package.json
+lochub run          # runs the main task: dev (or start, serve, preview), runserver, go run ., cargo run
+lochub run build    # or any other task of the project
 ```
 
 - The project is added to LocalHub the first time, so the script also shows up in the panel and
@@ -339,7 +341,9 @@ LocalHub can start scripts and stop processes, so it is locked down to your own 
 - Every state-changing request needs a same-origin `Origin` header and a random per-run
   token that only the panel page can read. No CORS headers are sent.
 - External commands run with argument arrays, never through a shell with user input.
-  Script names must exist in `package.json`.
+  A task must be one LocalHub found in the project's files or one the user added in its
+  settings; agents (MCP) can run tasks but never add commands. A command is a program and
+  arguments made only of letters, digits and `- _ = . : / @ , +`, so no `&&`, pipes or quotes.
 - Before stopping a process, LocalHub re-checks that the PID still owns the port. It refuses
   to stop system processes, itself, or the terminal that started it.
 - The network scan accepts only private IPv4 ranges (10.x, 172.16–31.x, 192.168.x,
@@ -375,7 +379,7 @@ LocalHub combines two kinds of tools: project runners and port inspectors.
 | [portless](https://github.com/vercel-labs/portless) | Stable named `*.localhost` URLs with HTTPS | Names only the apps it starts; LocalHub also names dev servers started elsewhere and inspects every port |
 | [PortKiller](https://github.com/productdevbook/port-killer), Port Pilot | Native tray / desktop apps to find and stop the process on a port | No project runner; LocalHub runs in the browser with `npx`, no install |
 | [kill-port](https://www.npmjs.com/package/kill-port) | One command to free a port | No listing, project context, protection or tree-kill reporting |
-| process-compose, mprocs | Powerful multi-process runners in the terminal | Need a config file and a terminal UI; LocalHub reads `package.json` and needs no config |
+| process-compose, mprocs | Powerful multi-process runners in the terminal | Need a config file and a terminal UI; LocalHub reads the project's own files and needs no config |
 
 The comparison is based on each project's public documentation in December 2026. If something
 is out of date, please open an issue.

@@ -4,6 +4,31 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- **Python, Go and Rust projects**, found and run with no setup through the tool each already
+  uses: Django (`manage.py runserver`), FastAPI (`uvicorn`) and Flask through `uv run`,
+  `poetry run`, the project's `.venv` or the system Python; `go run .` and one task per
+  `cmd/<name>`; `cargo run` and one task per binary. Each has test and build tasks and an
+  install (`uv sync`, `poetry install`, `pip install -r requirements.txt`, `go mod download`,
+  `cargo fetch`). A folder with several kinds shows all their tasks.
+- **Your own commands** for anything else (`make dev`, `air`, `deno task dev`): in a project's
+  settings, with `lochub project --set commands.dev="air -c .air.toml"`, or in `config.json`.
+  Agents can run them but not add them.
+
+### Changed
+
+- Any folder can be added as a project; one with no known project file runs the commands you
+  add to it.
+- `lochub run` and `list_projects` (MCP) know every kind of project; `list_projects` also gives
+  each project's kind, framework and main task.
+
+### Fixed
+
+- The `lochub run` header kept its right edge when the folder path is longer than the box.
+
 ## [0.9.1] - 2026-12-18
 
 ### Added

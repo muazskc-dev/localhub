@@ -21,7 +21,7 @@ of script logs. Do not parse these.
 |---|---|
 | `lochub` | Terminal UI (in a terminal) or the web panel |
 | `lochub --web` | Web panel on `http://127.0.0.1:7709/` |
-| `lochub run [<script>] [--force] [--yes]` | Runs a `package.json` script of the project in the current folder (default `dev`, `start`, `serve` or `preview`); the script's output goes to stdout and stderr, LocalHub's own lines to stderr |
+| `lochub run [<task>] [--force] [--yes]` | Runs a task of the project in the current folder: a `package.json` script, a Python, Go or Rust task, or one of the project's own commands (default: the project's default script, else its main task); the script's output goes to stdout and stderr, LocalHub's own lines to stderr |
 | `lochub ports [--json]` | Listening ports; `--json` prints an array of [port objects](#port-object) |
 | `lochub kill <port> [--yes]` | Stops the process tree (or Docker container) on a port |
 | `lochub scan [<cidr>] [--ports a,b] [--json]` | Open dev ports on the local network; `--json` prints a [scan result](#scan-result) |
@@ -115,7 +115,7 @@ Settings in `config.json` (all optional; a missing key means the default):
 
 | Where | Keys |
 |---|---|
-| each entry of `projects` | `defaultScript`, `args` (script name to arguments), `pm` (`npm`, `pnpm`, `yarn`, `bun`), `port`, `expose`, `nodeEnv` (`development`, `production`, `test`), `envFile` (a file inside the project), `autoStart`, `restartOnCrash`, `openOnReady`, `notify`, `displayName`, `hiddenScripts` |
+| each entry of `projects` | `defaultScript`, `args` (script name to arguments), `commands` (name to a command line, such as `"dev": "air -c .air.toml"`), `pm` (`npm`, `pnpm`, `yarn`, `bun`), `port`, `expose`, `nodeEnv` (`development`, `production`, `test`), `envFile` (a file inside the project), `autoStart`, `restartOnCrash`, `openOnReady`, `notify`, `displayName`, `hiddenScripts` |
 | `portSettings[<port>]` | `note`, `protect`, `healthPath`, `pinned` |
 | `settings` | `gatewayPorts` (default `true`), `staleHours` (1 to 720, default 24), `logLines` (100 to 20000, default 1000), `scanPorts` (1 to 64 ports), `autoUpdate` (default `true`), `editor` (`vscode`, `cursor`, `windsurf`; default `vscode`) |
 | `shareHostnames` | Hostnames used for own-domain shares |
