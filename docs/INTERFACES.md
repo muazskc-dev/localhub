@@ -94,12 +94,13 @@ handshake. Tool names and arguments:
 | `stop_port` | `port` (required) |
 | `check_port` | `port` (required) |
 | `list_projects` | none |
-| `run_script` | `project` (required), `script` (required), `force` |
+| `run_script` | `project` (required), `script` (required), `force`, `wait` (default `true`: waits up to 30 s and returns `url`, `port`, `state` and the first `output`, or fails with the reason and the output) |
+| `restart_script` | `project` (required), `script` (required); stops the task if it runs, starts it and waits like `run_script` |
 | `start_project` | `project` (required); starts the project's "Start together" list in order and returns `steps` and `failed` |
 | `stop_script` | `project` (required), `script` (required) |
 | `get_failures` | `project` (optional) |
 | `list_shares` | none |
-| `get_logs` | `project` (required), `script` (required), `lines` (1 to 1000, default 100) |
+| `get_logs` | `project` (required), `script` (required), `lines` (1 to 1000, default 100), `match` (keep only lines containing this text, case-insensitive) |
 
 Tool results are text meant for a model to read; their wording is not covered.
 

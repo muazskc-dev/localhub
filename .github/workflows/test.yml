@@ -30,6 +30,35 @@ jobs:
           node-version: ${{ matrix.node }}
       - run: npm test
 
+  # What a user does: npm install -g from the published package, then run both commands,
+  # in every shell they may use (bash and zsh on macOS and Linux; PowerShell and cmd on Windows).
+  install:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: npm pack
+      - name: npm install -g
+        shell: bash
+        run: npm install -g ./lochub-*.tgz
+      - name: run (bash)
+        shell: bash
+        run: lochub --version && localhub --help > /dev/null && lochub ports > /dev/null
+      - name: run (PowerShell)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: lochub --version; localhub --version
+      - name: run (cmd)
+        if: runner.os == 'Windows'
+        shell: cmd
+        run: lochub --version && localhub --version
+
   typecheck:
     runs-on: ubuntu-latest
     steps:

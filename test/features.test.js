@@ -387,3 +387,17 @@ test('every panel module parses (a syntax error would blank the whole panel)', a
   const files = ['app.js', 'i18n.js', 'theme.js', ...fs.readdirSync(path.join(pub, 'js')).map((f) => `js/${f}`)];
   for (const f of files) execFileSync(process.execPath, ['--check', path.join(pub, f)], { stdio: 'pipe' });
 });
+
+test('install: the commands start on macOS and Linux (LF line endings, a node shebang) and old Node gets a clear message', () => {
+  const root = path.join(import.meta.dirname, '..');
+  const bin = fs.readFileSync(path.join(root, 'bin', 'localhub.js'), 'utf8');
+  assert.ok(bin.startsWith('#!/usr/bin/env node\n'), 'a CRLF shebang fails with "env: node\\r: No such file"');
+  assert.match(bin, /major < 22/);
+  const files = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? files(path.join(dir, e.name)) : [path.join(dir, e.name)]));
+  for (const f of ['bin', 'src', 'public'].flatMap((d) => files(path.join(root, d))).filter((f) => /\.(js|json|css|html|svg)$/.test(f))) {
+    assert.ok(!fs.readFileSync(f, 'utf8').includes('\r\n'), `${path.relative(root, f)} has CRLF line endings`);
+  }
+  const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
+  assert.deepEqual(Object.keys(pkg.dependencies ?? {}), [], 'no runtime dependencies');
+  assert.ok(!pkg.scripts?.install && !pkg.scripts?.postinstall && !pkg.scripts?.preinstall, 'nothing runs while installing');
+});

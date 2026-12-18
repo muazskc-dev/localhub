@@ -112,3 +112,44 @@ test('"Agents can only look" turns off every tool that changes something', async
   }
   assert.deepEqual(api.calls, [], 'nothing was sent');
 });
+
+test('run_script waits and reports the URL and first output; restart_script stops first; get_logs filters', async () => {
+  const calls = [];
+  const runs = [{ script: 'dev', status: 'running' }];
+  const api = {
+    get: async (url) => (url === '/api/settings' ? { settings: { agentsReadOnly: false } }
+      : url === '/api/projects' ? { projects: [{ id: 'p1', name: 'shop', path: '/s', scripts: { dev: 'vite' }, runs }] }
+      : { lines: [{ text: 'VITE ready' }, { text: '\x1b[32m➜ Local: http://localhost:5173/\x1b[0m' }, { text: 'error in src/a.ts' }] }),
+    post: async (url, body) => {
+      calls.push([url, body]);
+      if (url === '/api/run') return { run: { pid: 5, status: 'running', script: body.script }, ready: body.script !== 'bad', reason: body.script === 'bad' ? 'it exited with code 1' : null, port: 5173, url: 'http://shop.localhost/' };
+      return {};
+    },
+  };
+  const ok = await callTool(api, 'run_script', { project: 'shop', script: 'dev' });
+  assert.equal(ok.url, 'http://shop.localhost/');
+  assert.equal(ok.state, 'running');
+  assert.match(ok.output, /Local: http:\/\/localhost:5173/);
+  assert.equal(calls[0][1].wait, true);
+  await assert.rejects(callTool(api, 'run_script', { project: 'shop', script: 'bad' }), /did not start: it exited with code 1[\s\S]*VITE ready/);
+
+  calls.length = 0;
+  await callTool(api, 'restart_script', { project: 'shop', script: 'dev' });
+  assert.deepEqual(calls.map(([u]) => u), ['/api/stop', '/api/run']);
+
+  const logs = await callTool(api, 'get_logs', { project: 'shop', script: 'dev', match: 'ERROR' });
+  assert.deepEqual([logs.output, logs.matched], ['error in src/a.ts', 1]);
+});
+
+test('a tool call connects again once when LocalHub restarted (new token)', async () => {
+  let connects = 0;
+  const stale = { get: async () => { throw Object.assign(new Error('Missing or invalid token'), { status: 403 }); }, post: async () => ({}) };
+  const getApi = async (fresh) => {
+    connects++;
+    return fresh ? fakeApi() : stale;
+  };
+  const res = await handle({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'list_ports', arguments: {} } }, { version: 'x', getApi });
+  assert.equal(res.result.isError, undefined, res.result.content?.[0]?.text);
+  assert.equal(res.result.structuredContent.ports.length, 3);
+  assert.equal(connects, 2);
+});

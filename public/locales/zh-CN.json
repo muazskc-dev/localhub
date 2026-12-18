@@ -119,7 +119,7 @@
   "projects.lastPort": "上次使用的端口",
   "projects.installOutput": "安装输出",
   "projects.installNeeded": "需要安装：{reason}。",
-  "projects.scanNone": "在 {root} 中（向下两层）没有找到 package.json。",
+  "projects.scanNone": "在 {root} 中（两层以内）没有找到项目：没有 package.json、pyproject.toml、go.mod、Cargo.toml 或 compose.yaml。",
   "projects.scanFound": { "other": "找到 {count} 个项目" },
   "projects.scanAdded": "{path}（已添加）",
   "projects.addSelected": "添加所选项",

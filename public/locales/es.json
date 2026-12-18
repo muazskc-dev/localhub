@@ -119,7 +119,7 @@
   "projects.lastPort": "Puerto usado la última vez",
   "projects.installOutput": "Salida de la instalación",
   "projects.installNeeded": "Hace falta instalar: {reason}.",
-  "projects.scanNone": "No se encontró ningún package.json en {root} (hasta dos niveles).",
+  "projects.scanNone": "No se encontró ningún proyecto en {root} (hasta dos niveles): ni package.json, pyproject.toml, go.mod, Cargo.toml ni compose.yaml.",
   "projects.scanFound": { "one": "{count} proyecto encontrado", "other": "{count} proyectos encontrados" },
   "projects.scanAdded": "{path} (ya añadido)",
   "projects.addSelected": "Añadir seleccionados",

@@ -320,8 +320,8 @@ function createServer({ port, version, gateway: publicPorts = false, autoStart =
     return { steps, failed: null };
   }
 
-  async function waitReady(p, run) {
-    for (let i = 0; i < 10; i++) {
+  async function waitReady(p, run, seconds = 10) {
+    for (let i = 0; i < seconds; i++) {
       await new Promise((r) => setTimeout(r, 1000));
       const now = runner.forProject(p.id).find((r) => r.id === run.id);
       if (!now) return 'it was removed';
@@ -528,9 +528,18 @@ function createServer({ port, version, gateway: publicPorts = false, autoStart =
 
     // Starts a script. If the project's last known port is held by a process LocalHub did not
     // start, answers 409 with the owner; repeat with force:true to stop that owner first.
+    // wait: true answers once the script is ready (see waitReady), with its address, or says why not.
     'POST /api/run': async (req) => {
-      const { id, script, force } = await readJson(req);
-      return { run: await startScript(getProject(id), script, { force: force === true }) };
+      const { id, script, force, wait } = await readJson(req);
+      const p = getProject(id);
+      const run = await startScript(p, script, { force: force === true });
+      if (wait !== true) return { run };
+      const reason = await waitReady(p, run, 30);
+      const now = runner.forProject(p.id).find((r) => r.id === run.id) ?? run;
+      const own = (await portsView().catch(() => [])).filter((x) => x.run?.projectId === p.id && x.run.script === script);
+      const port = now.logPort ?? own.map((x) => x.port).sort((a, b) => a - b)[0] ?? null;
+      const url = own.find((x) => x.port === port)?.url ?? (port ? `http://localhost:${port}/` : null);
+      return { run: now, ready: !reason, reason, port, url };
     },
     'POST /api/projects/start-together': async (req) => {
       const p = getProject((await readJson(req)).id);

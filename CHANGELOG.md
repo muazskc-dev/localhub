@@ -34,6 +34,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - **"Agents can only look"** (Settings): coding agents can list ports, projects, logs and
   failures through MCP, but every tool that starts, stops or frees something refuses.
 
+- **MCP:** `run_script` waits until the task is ready and returns its address, port and first
+  output (or why it did not start, with the output), so an agent rarely needs `get_logs` after;
+  `restart_script`; `get_logs` can keep only the lines that contain some text.
+
 ### Changed
 
 - Any folder can be added as a project; one with no known project file runs the commands you
@@ -49,6 +53,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - On a narrow screen a project's address was broken into one letter per line; a card's actions
   now go under its name.
 - A request body over the limit gets a 413 answer instead of a cut connection.
+- On a Node.js older than 22, `lochub` says which version it needs and how to get it, instead of
+  failing with an error from inside.
+- The MCP server connects again by itself when LocalHub restarted (after an update), instead of
+  failing every call until the coding agent was restarted.
+- Turkish uses one form of address everywhere, and a folder with no project says which project
+  files LocalHub looks for.
 - A wrong `--port` (such as `--port 70000`) is an error for every command, never the default port.
 - `lochub run` could stay open for up to two minutes after its script ended when it had started
   LocalHub itself: closing waited for connections that were still open.

@@ -45,7 +45,7 @@ export const TOOLS = [
   {
     name: 'run_script',
     description: 'Start a task of a registered project (a package.json script, a Python, Go or Rust command, or one the user defined). If the port the project used last time is held by another process, fails unless force is true, which stops that process first.',
-    inputSchema: { type: 'object', properties: { project: projectArg, script: { type: 'string', description: 'Task name from list_projects, or "install"' }, force: { type: 'boolean' } }, required: ['project', 'script'] },
+    inputSchema: { type: 'object', properties: { project: projectArg, script: { type: 'string', description: 'Task name from list_projects, or "install"' }, force: { type: 'boolean' }, wait: { type: 'boolean', description: 'Wait (up to 30 s) until it listens, prints an address, finishes or fails, then return its URL and first output. Default true.' } }, required: ['project', 'script'] },
     annotations: { destructiveHint: false },
   },
   {
@@ -53,6 +53,12 @@ export const TOOLS = [
     description: 'Start a project\'s whole stack in order (its "Start together" list: Compose services, then its main task, or the order the user set), waiting for each step to be ready. Says which step failed, if one did.',
     inputSchema: { type: 'object', properties: { project: projectArg }, required: ['project'] },
     annotations: { destructiveHint: false },
+  },
+  {
+    name: 'restart_script',
+    description: 'Stop a task of a registered project if it runs, start it again and wait until it is ready; returns its URL and first output, or why it failed.',
+    inputSchema: { type: 'object', properties: { project: projectArg, script: { type: 'string' } }, required: ['project', 'script'] },
+    annotations: { destructiveHint: true },
   },
   {
     name: 'stop_script',
@@ -74,8 +80,8 @@ export const TOOLS = [
   },
   {
     name: 'get_logs',
-    description: 'Recent output (stdout and stderr) of a script LocalHub started.',
-    inputSchema: { type: 'object', properties: { project: projectArg, script: { type: 'string' }, lines: { type: 'integer', minimum: 1, maximum: 1000, description: 'default 100' } }, required: ['project', 'script'] },
+    description: 'Recent output (stdout and stderr) of a script LocalHub started, optionally only the lines containing some text (an error, a URL, a file name).',
+    inputSchema: { type: 'object', properties: { project: projectArg, script: { type: 'string' }, lines: { type: 'integer', minimum: 1, maximum: 1000, description: 'default 100' }, match: { type: 'string', description: 'Keep only lines containing this text (case-insensitive)' } }, required: ['project', 'script'] },
     annotations: { readOnlyHint: true },
   },
 ];
@@ -99,6 +105,25 @@ async function findProject(api, ref) {
   if (hits.length === 1) return hits[0];
   if (hits.length > 1) throw new ToolError(`Several projects are named "${ref}"; use one of these ids: ${hits.map((p) => p.id).join(', ')}`);
   throw new ToolError(`No project "${ref}". Registered: ${projects.map((p) => p.name).join(', ') || 'none (add one in the LocalHub panel)'}`);
+}
+
+// Starts a task and, with wait, reports how it went: its URL once it is ready, or why it is not,
+// with the first lines of output either way, so the agent rarely needs a get_logs call after.
+async function startAndReport(api, project, script, { force = false, wait = true } = {}) {
+  let res;
+  try {
+    res = await api.post('/api/run', { id: project.id, script, force, wait });
+  } catch (err) {
+    const c = err.body?.conflict;
+    if (c) throw new ToolError(`${err.message}. Call again with force: true to stop ${c.name || 'it'} (PID ${c.pid}) first.`);
+    throw err;
+  }
+  const started = { project: project.name, script, pid: res.run.pid };
+  if (!wait) return { started, note: 'Use get_logs to see its output and the URL it prints.' };
+  const { lines } = await api.get(`/api/logs?id=${encodeURIComponent(project.id)}&script=${encodeURIComponent(script)}`);
+  const output = lines.slice(-30).map((l) => strip(l.text)).join('\n');
+  if (!res.ready) throw new ToolError(`${script} in ${project.name} did not start: ${res.reason}.\n${output}`);
+  return { started, state: res.run.status === 'running' ? 'running' : `finished (exit code ${res.run.exitCode})`, url: res.url, port: res.port, output };
 }
 
 // Runs one tool against the LocalHub HTTP API. Returns plain data; throws ToolError for user errors.
@@ -162,16 +187,12 @@ export async function callTool(api, name, args = {}) {
         ? { failures: list.map((f) => ({ project: f.project, path: f.path, script: f.script, command: f.command, exitCode: f.exitCode, at: new Date(f.at).toISOString(), summary: f.summary, output: f.lines.join('\n') })) }
         : { failures: [], note: 'No script has failed since LocalHub started.' };
     }
-    case 'run_script': {
+    case 'run_script':
+      return startAndReport(api, await findProject(api, args.project), args.script, { force: args.force === true, wait: args.wait !== false });
+    case 'restart_script': {
       const project = await findProject(api, args.project);
-      try {
-        const { run } = await api.post('/api/run', { id: project.id, script: args.script, force: args.force === true });
-        return { started: { project: project.name, script: run.script, pid: run.pid }, note: 'Use get_logs to see its output and the URL it prints.' };
-      } catch (err) {
-        const c = err.body?.conflict;
-        if (c) throw new ToolError(`${err.message}. Call again with force: true to stop ${c.name || 'it'} (PID ${c.pid}) first.`);
-        throw err;
-      }
+      if (project.runs.some((r) => r.script === args.script && r.status === 'running')) await api.post('/api/stop', { id: project.id, script: args.script });
+      return startAndReport(api, project, args.script, { wait: true });
     }
     case 'start_project': {
       const project = await findProject(api, args.project);
@@ -187,7 +208,9 @@ export async function callTool(api, name, args = {}) {
       const n = Math.min(1000, Math.max(1, Number(args.lines) || 100));
       const { lines } = await api.get(`/api/logs?id=${encodeURIComponent(project.id)}&script=${encodeURIComponent(args.script)}`);
       if (lines.length === 0) return { output: '', note: `${args.script} has no output; it has not run since LocalHub started` };
-      return { output: lines.slice(-n).map((l) => strip(l.text)).join('\n') };
+      const needle = typeof args.match === 'string' && args.match ? args.match.toLowerCase() : null;
+      const text = lines.map((l) => strip(l.text)).filter((l) => !needle || l.toLowerCase().includes(needle));
+      return { output: text.slice(-n).join('\n'), ...(needle && { matched: text.length }) };
     }
     default:
       return undefined;
@@ -221,7 +244,15 @@ export async function handle(msg, { version, getApi }) {
     case 'tools/call': {
       if (!TOOLS.some((t) => t.name === params.name)) return rpcError(id, -32602, `Unknown tool: ${params.name}`);
       try {
-        const data = await callTool(await getApi(), params.name, params.arguments ?? {});
+        let data;
+        try {
+          data = await callTool(await getApi(), params.name, params.arguments ?? {});
+        } catch (err) {
+          // LocalHub restarted (after an update, say): its token changed or the old connection is
+          // gone. Connect again once and repeat the call; a tool error is not retried.
+          if (err instanceof ToolError || !(err.status === 403 || err.name === 'TypeError' || err.cause)) throw err;
+          data = await callTool(await getApi(true), params.name, params.arguments ?? {});
+        }
         return ok({ content: [{ type: 'text', text: JSON.stringify(data, null, 2) }], structuredContent: data });
       } catch (err) {
         // Tool failures are results the model can read and act on, not protocol errors.
@@ -239,7 +270,11 @@ export async function runMcp({ port, version }) {
   let server = null;
   let apiPromise = null;
   // The panel server starts on the first tool call, so a client can list tools even if the port is busy.
-  const getApi = () => (apiPromise ??= (async () => {
+  const getApi = (fresh = false) => {
+    if (fresh) apiPromise = null;
+    return getApiOnce();
+  };
+  const getApiOnce = () => (apiPromise ??= (async () => {
     server = await startOrAttach(port, version);
     const other = server ? null : await otherVersion(port, version);
     if (other) console.error(`[lochub] ${oldHubMessage(other, version, port)}`);

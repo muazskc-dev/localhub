@@ -119,7 +119,7 @@
   "projects.lastPort": "Порт, использованный в прошлый раз",
   "projects.installOutput": "Вывод установки",
   "projects.installNeeded": "Нужна установка: {reason}.",
-  "projects.scanNone": "В {root} (на два уровня вглубь) не найден package.json.",
+  "projects.scanNone": "В {root} (на два уровня вглубь) проектов не найдено: нет package.json, pyproject.toml, go.mod, Cargo.toml или compose.yaml.",
   "projects.scanFound": { "one": "Найден {count} проект", "few": "Найдено {count} проекта", "many": "Найдено {count} проектов", "other": "Найдено {count} проекта" },
   "projects.scanAdded": "{path} (уже добавлен)",
   "projects.addSelected": "Добавить выбранные",

@@ -47,7 +47,7 @@ export async function startOrAttach(port, version, { autoStart = false, updates 
 
 export async function connect(port) {
   const base = `http://127.0.0.1:${port}`;
-  const page = await (await fetch(`${base}/`)).text();
+  const page = await (await fetch(`${base}/`, { signal: AbortSignal.timeout(10000) })).text();
   const token = TOKEN.exec(page)?.[1];
   if (!token) throw new Error(`no LocalHub panel answered on port ${port}`);
 

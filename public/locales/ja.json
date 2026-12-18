@@ -119,7 +119,7 @@
   "projects.lastPort": "前回使ったポート",
   "projects.installOutput": "インストールの出力",
   "projects.installNeeded": "インストールが必要です: {reason}。",
-  "projects.scanNone": "{root} に package.json が見つかりません (2 階層まで)。",
+  "projects.scanNone": "{root} 内（2 階層まで）にプロジェクトが見つかりません: package.json、pyproject.toml、go.mod、Cargo.toml、compose.yaml がありません。",
   "projects.scanFound": { "other": "{count} 個のプロジェクトが見つかりました" },
   "projects.scanAdded": "{path} (追加済み)",
   "projects.addSelected": "選択したものを追加",

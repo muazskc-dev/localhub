@@ -123,6 +123,14 @@ test('server: Start together runs steps in order, stops at a failing one, and St
 
     assert.deepEqual(await call('/api/projects/stop-all', { id: p.id }), { stopped: ['api'] });
 
+    // wait: the answer comes once the server listens, with its port and address.
+    const waited = await call('/api/run', { id: p.id, script: 'api', wait: true });
+    assert.equal(waited.ready, true, waited.reason);
+    assert.ok(waited.port > 0, JSON.stringify(waited));
+    assert.match(waited.url, /^http:\/\/together\.localhost/, "the named address");
+    assert.equal((await call('/api/run', { id: p.id, script: 'bad', wait: true })).reason, 'it exited with code 3');
+    await call('/api/projects/stop-all', { id: p.id });
+
     // An oversized body gets a 413 answer, not a cut connection.
     const big = await fetch(`http://127.0.0.1:${port}/api/settings`, { method: 'POST', body: JSON.stringify({ x: 'a'.repeat(200_000) }), headers: { origin: `http://127.0.0.1:${port}`, 'content-type': 'application/json', 'x-localhub-token': token } });
     assert.equal(big.status, 413);

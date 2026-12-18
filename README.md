@@ -45,9 +45,20 @@ npm install -g lochub
 lochub
 ```
 
-On Windows PowerShell, if `lochub` fails with "running scripts is disabled on this system",
-run `lochub.cmd` instead, or allow local scripts once with
-`Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`.
+It needs [Node.js](https://nodejs.org) 22 or newer (`node --version` to check) and nothing else:
+no other package is downloaded and nothing runs while it installs. The same command works in
+Terminal on macOS, any Linux shell, PowerShell and Command Prompt.
+
+### If the install or the first run fails
+
+| You see | Why | Fix |
+|---|---|---|
+| `running scripts is disabled on this system` (PowerShell) | PowerShell blocks the `lochub.ps1` that npm made | Run `lochub.cmd` instead, or allow local scripts once: `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` |
+| `EACCES: permission denied` (macOS, Linux) | Node was installed for the whole system, so global packages need admin rights | Install Node with [nvm](https://github.com/nvm-sh/nvm) (no `sudo` needed), or `npm config set prefix ~/.npm-global` and add `~/.npm-global/bin` to your `PATH` |
+| `lochub: command not found` / `is not recognized` | npm's global folder is not on your `PATH` | `npm prefix -g` shows the folder; add it (its `bin` subfolder on macOS and Linux) to `PATH`, then open a new terminal. `npx lochub` works meanwhile |
+| `LocalHub needs Node.js 22 or newer` | An older Node | Install the current LTS from [nodejs.org](https://nodejs.org) or `nvm install --lts` |
+| `ETARGET` / `No matching version` right after a release | npm is still publishing the new version | Wait a few minutes, or add `--prefer-online` |
+| `npm install g- lochub` fails with `404 g-` | A typo: the flag is `-g` | `npm install -g lochub` |
 
 ## Usage
 
