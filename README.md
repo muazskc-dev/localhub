@@ -1,18 +1,29 @@
 # LocalHub
 
-**Run your local projects, follow their output, and see which process holds which port, from one panel.**
+**All your local projects in one panel.**
 
 ![LocalHub overview in dark mode: running scripts, listening ports, orphaned and stale counts, the scripts running now and recent activity](docs/screenshots/overview-dark.png)
 
-LocalHub is a small local web panel and CLI for developers who juggle several dev servers.
-It starts any `package.json` script, streams its output, shows the port it really opened,
-and stops it together with every child process. It also lists every listening TCP port on
-your machine, tells you which project it belongs to, and flags orphaned dev servers that
-keep a port busy after their terminal is gone.
+Run `lochub` and it finds the projects on your computer, the ones you have running and the ones in
+your code folders, and adds the ones you pick. From then on you start and stop them, open them,
+read their output and see what went wrong from one place, without a terminal per project.
 
-- Zero runtime dependencies. Node.js 22 or newer.
-- Runs only on `127.0.0.1`. Works offline.
-- Interface in English, Türkçe, 简体中文, 日本語, Español, Français, Русский and Português (Brasil).
+- **Every project, one click:** run any `package.json` script, stop it with every child process,
+  restart it, install what is missing. No config file to write.
+- **Where it runs:** each project gets an address that does not change, such as
+  `http://storefront.localhost`, with HTTPS if you want it, and a QR code to open it on your phone.
+- **What went wrong:** live output for every script, and when one fails, the error in one line
+  with a button that copies it for your AI assistant.
+- **No more "port in use":** every listening port with the project it belongs to; dev servers
+  left behind by closed terminals are found and stopped in one go.
+- **Show it to someone:** share a running project over a link through Cloudflare Tunnel, with a
+  password and a time limit.
+- **Your AI assistant sees it too:** Claude Code, Codex, Cursor and other agents can list,
+  start and stop your dev servers and read their logs over MCP.
+
+A web panel and a terminal UI, in eight languages (English, Türkçe, 简体中文, 日本語, Español,
+Français, Русский, Português). Zero runtime dependencies, Node.js 22 or newer, listens only on
+`127.0.0.1`, and keeps itself up to date.
 
 ## Install and run
 
