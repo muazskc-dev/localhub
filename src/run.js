@@ -172,6 +172,7 @@ export async function runCommand({ script, port, version, force = false, yes = f
     note(dim(`freed port ${busyPort}; starting ${name} again`));
   }
 
+  run = null; // ends the address announcer's polling
   abort.abort();
   if (server) await server.shutdown().catch(() => {});
   // Like a shell: the script's own exit code, 130 when it was stopped with Ctrl+C.

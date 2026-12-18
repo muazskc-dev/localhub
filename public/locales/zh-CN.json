@@ -724,5 +724,8 @@
   "ps.together": "一起启动",
   "ps.togetherHint": "按顺序启动的任务，用逗号分隔；每个任务在前一个就绪后启动。留空：先启动 Compose 服务，再启动主任务。",
   "tui.hint.together": "全部启动",
-  "error.offline": "此地址上没有运行 LocalHub。请用 lochub 重新启动，然后刷新此页面。"
+  "error.offline": "此地址上没有运行 LocalHub。请用 lochub 重新启动，然后刷新此页面。",
+  "settings.agentsReadOnly": "代理只能查看",
+  "settings.agentsReadOnlyHint": "编码代理（通过 MCP 的 Claude Code、Codex、Cursor）可以查看端口、项目、日志和失败，但不能启动、停止或释放任何东西。",
+  "tui.setting.agentsReadOnly": "代理只能查看"
 }

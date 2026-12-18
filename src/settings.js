@@ -10,7 +10,7 @@ const fail = (message) => {
   throw new SettingsError(message);
 };
 
-export const DEFAULTS = Object.freeze({ gatewayPorts: true, staleHours: 24, logLines: 1000, scanPorts: DEV_PORTS, startAtLogin: false, autoUpdate: true, editor: 'vscode' });
+export const DEFAULTS = Object.freeze({ gatewayPorts: true, staleHours: 24, logLines: 1000, scanPorts: DEV_PORTS, startAtLogin: false, autoUpdate: true, editor: 'vscode', agentsReadOnly: false });
 
 // Windows runs scripts through a shell, so arguments are limited to characters that mean
 // nothing to it: no spaces inside one, no quotes, &, |, <, >, ^ or %.
@@ -88,6 +88,7 @@ const GLOBAL = {
   startAtLogin: (v) => bool(v, 'startAtLogin'),
   autoUpdate: (v) => bool(v, 'autoUpdate'),
   editor: (v) => oneOf(v, 'editor', ['vscode', 'cursor', 'windsurf']),
+  agentsReadOnly: (v) => bool(v, 'agentsReadOnly'),
 };
 
 // A patch: only the keys given; null means "back to the default" (the key is removed).

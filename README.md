@@ -16,13 +16,15 @@ read their output and see what went wrong from one place, without a terminal per
 - **Where it runs:** each project gets an address that does not change, such as
   `http://storefront.localhost`, with HTTPS if you want it, and a QR code to open it on your phone.
 - **What went wrong:** live output for every script, and when one fails, the error in one line
-  with a button that copies it for your AI assistant.
+  with a button that copies it for your AI assistant; a `file:line` in the output opens that line
+  in your editor.
 - **No more "port in use":** every listening port with the project it belongs to; dev servers
   left behind by closed terminals are found and stopped in one go.
 - **Show it to someone:** share a running project over a link through Cloudflare Tunnel, with a
   password and a time limit.
 - **Your AI assistant sees it too:** Claude Code, Codex, Cursor and other agents can list,
-  start and stop your dev servers and read their logs over MCP.
+  start and stop your dev servers and read their logs over MCP. One setting ("Agents can only
+  look") lets them read but not change anything.
 
 A web panel and a terminal UI, in eight languages (English, Türkçe, 简体中文, 日本語, Español,
 Français, Русский, Português). Zero runtime dependencies, Node.js 22 or newer, listens only on

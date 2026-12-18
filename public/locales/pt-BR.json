@@ -724,5 +724,8 @@
   "ps.together": "Iniciar juntos",
   "ps.togetherHint": "Tarefas iniciadas uma após a outra, separadas por vírgulas; cada uma começa quando a anterior está pronta. Vazio: os serviços do Compose e depois a tarefa principal.",
   "tui.hint.together": "iniciar tudo",
-  "error.offline": "O LocalHub não está rodando neste endereço. Inicie-o de novo com lochub e recarregue esta página."
+  "error.offline": "O LocalHub não está rodando neste endereço. Inicie-o de novo com lochub e recarregue esta página.",
+  "settings.agentsReadOnly": "Agentes só podem olhar",
+  "settings.agentsReadOnlyHint": "Agentes de código (Claude Code, Codex, Cursor via MCP) podem ver portas, projetos, logs e falhas, mas não iniciar, parar ou liberar nada.",
+  "tui.setting.agentsReadOnly": "Agentes só podem olhar"
 }

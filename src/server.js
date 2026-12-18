@@ -620,12 +620,25 @@ function createServer({ port, version, gateway: publicPorts = false, autoStart =
     },
 
     // Opens the project folder in the editor through its URL scheme: no command line with the path in it.
+    // Opens the project folder in the editor, or one of its files at a line (from a log line).
     'POST /api/projects/editor': async (req) => {
-      const p = getProject((await readJson(req)).id);
+      const body = await readJson(req);
+      const p = getProject(body.id);
       const scheme = { vscode: 'vscode', cursor: 'cursor', windsurf: 'windsurf' }[settingsOf().editor] ?? 'vscode';
+      let target = p.path;
+      let at = '';
+      if (body.file !== undefined) {
+        if (typeof body.file !== 'string' || !body.file || body.file.length > 1000) throw new HttpError(400, 'file must be a path');
+        target = path.resolve(p.path, body.file);
+        const rel = path.relative(p.path, target);
+        // Only files of this project: a log line could name anything.
+        if (rel.startsWith('..') || path.isAbsolute(rel) || !fs.existsSync(target) || !fs.statSync(target).isFile()) throw new HttpError(404, `${body.file} is not a file in ${p.name || 'this project'}`);
+        const num = (v) => (Number.isInteger(v) && v >= 1 && v <= 10_000_000 ? v : 1);
+        at = `:${num(body.line)}:${num(body.col)}`;
+      }
       // Every folder name encoded (a # or ? in a name would end the path); a drive letter stays as is.
-      const file = p.path.split(/[\\/]/).map((seg) => (/^[A-Za-z]:$/.test(seg) ? seg : encodeURIComponent(seg))).join('/');
-      openUrl(`${scheme}://file/${file.startsWith('/') ? file.slice(1) : file}`);
+      const file = target.split(/[\\/]/).map((seg) => (/^[A-Za-z]:$/.test(seg) ? seg : encodeURIComponent(seg))).join('/');
+      openUrl(`${scheme}://file/${file.startsWith('/') ? file.slice(1) : file}${at}`);
       return { ok: true, editor: settingsOf().editor };
     },
     'POST /api/projects/settings': async (req) => {
@@ -943,7 +956,12 @@ function createServer({ port, version, gateway: publicPorts = false, autoStart =
     for (const res of clients) res.end();
     shares.stopAll();
     await runner.stopAll();
-    await Promise.all([server, ...extra].map((s) => new Promise((r) => s.close(r))));
+    // close() waits for every open connection; a client still polling (or a keep-alive socket
+    // busy with a slow request) would hold it forever, so they are cut once nothing is left to answer.
+    await Promise.all([server, ...extra].map((s) => new Promise((r) => {
+      s.close(r);
+      s.closeAllConnections?.();
+    })));
   };
   return Object.assign(server, { shutdown, gatewayPorts });
 }

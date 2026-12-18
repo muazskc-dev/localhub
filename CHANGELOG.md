@@ -29,6 +29,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - **Monorepos:** the packages of npm, yarn, bun and pnpm workspaces, Go workspaces (`go.work`)
   and Cargo workspaces are suggested as projects of their own when they have something to start.
 
+- **Open the error in the editor:** a `file:line` (or tsc's `file(line,col)`) in a script's output
+  is a link that opens that line in VS Code, Cursor or Windsurf; only files of the project open.
+- **"Agents can only look"** (Settings): coding agents can list ports, projects, logs and
+  failures through MCP, but every tool that starts, stops or frees something refuses.
+
 ### Changed
 
 - Any folder can be added as a project; one with no known project file runs the commands you
@@ -45,6 +50,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   now go under its name.
 - A request body over the limit gets a 413 answer instead of a cut connection.
 - A wrong `--port` (such as `--port 70000`) is an error for every command, never the default port.
+- `lochub run` could stay open for up to two minutes after its script ended when it had started
+  LocalHub itself: closing waited for connections that were still open.
 
 ## [0.9.1] - 2026-12-18
 

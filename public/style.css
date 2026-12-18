@@ -553,6 +553,8 @@ th[aria-sort="descending"] .sort svg { transform: rotate(180deg); }
 }
 .dock-body:focus-visible { outline-offset: -2px; }
 .log-err { color: var(--red-900); }
+.file-ref { color: inherit; text-decoration: underline dotted; text-underline-offset: 2px; }
+.file-ref:hover, .file-ref:focus-visible { color: var(--blue-900); text-decoration-style: solid; }
 .log-system { color: var(--text-2); }
 .ansi-red { color: var(--red-900); }
 .ansi-green { color: var(--green-900); }

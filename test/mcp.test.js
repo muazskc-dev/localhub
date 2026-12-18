@@ -9,7 +9,7 @@ import { handle, callTool, TOOLS } from '../src/mcp.js';
 
 const META = { 'io.modelcontextprotocol/protocolVersion': '2026-07-28' };
 
-function fakeApi() {
+function fakeApi({ readOnly = false } = {}) {
   const calls = [];
   const ports = [
     { port: 3000, pid: 10, name: 'node', source: 'localhub', exposed: false, addresses: ['127.0.0.1'], project: { name: 'shop', path: '/s' }, run: { script: 'dev' } },
@@ -22,6 +22,7 @@ function fakeApi() {
     calls,
     get: async (url) => (url === '/api/ports' ? { ports } : url === '/api/projects' ? { projects }
       : url === '/api/shares' ? { shares: [{ name: 'shop', url: 'https://a.trycloudflare.com/', kind: 'quick', target: { projectId: 'p1' }, password: 'secret', viewOnly: true, expiresAt: null, stats: { requests: 3 } }] }
+      : url === '/api/settings' ? { settings: { agentsReadOnly: readOnly } }
       : url === '/api/failures' ? { failures: [{ projectId: 'p1', project: 'shop', path: '/s', script: 'build', command: 'tsc', exitCode: 2, at: 0, summary: 'error TS2304: Cannot find name', lines: ['a', 'error TS2304: Cannot find name'] }] }
       : { lines: [{ text: '\x1b[32mready\x1b[0m' }] }),
     post: async (url, body) => {
@@ -102,4 +103,12 @@ test('get_failures returns recent failures with their output', async () => {
 test('list_shares shows shares without their passwords', async () => {
   const { shares } = await callTool(fakeApi(), 'list_shares', {});
   assert.deepEqual(shares, [{ name: 'shop', url: 'https://a.trycloudflare.com/', kind: 'quick', target: { projectId: 'p1' }, password: true, viewOnly: true, expiresAt: null, requests: 3 }]);
+});
+test('"Agents can only look" turns off every tool that changes something', async () => {
+  const api = fakeApi({ readOnly: true });
+  assert.equal((await callTool(api, 'list_ports', {})).ports.length, 3, 'looking still works');
+  for (const [name, args] of [['stop_port', { port: 5173 }], ['run_script', { project: 'shop', script: 'dev' }], ['stop_script', { project: 'shop', script: 'dev' }], ['start_project', { project: 'shop' }]]) {
+    await assert.rejects(callTool(api, name, args), /"Agents can only look" is on/, name);
+  }
+  assert.deepEqual(api.calls, [], 'nothing was sent');
 });

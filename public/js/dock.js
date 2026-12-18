@@ -1,5 +1,5 @@
 /* global LANGS, i18n, detectLang, loadLang, t, fmtNum, fmtBytes, fmtDuration, fmtRelative, fmtTime */
-import { $, api, button, copyText, dot, el, icon, iconButton, matches, prefs, projectById, runKey, setPref, state } from './core.js';
+import { $, api, button, copyText, dot, el, icon, iconButton, matches, prefs, projectById, runKey, setPref, state, toast } from './core.js';
 import { restartScript, stopScript } from './projects.js';
 
 // ---------- output dock ----------
@@ -7,11 +7,26 @@ import { restartScript, stopScript } from './projects.js';
 const ANSI_CLASS = { 1: 'ansi-bold', 31: 'ansi-red', 91: 'ansi-red', 32: 'ansi-green', 92: 'ansi-green', 33: 'ansi-yellow', 93: 'ansi-yellow', 34: 'ansi-blue', 94: 'ansi-blue', 36: 'ansi-blue', 96: 'ansi-blue', 90: 'ansi-gray', 2: 'ansi-gray' };
 export const MAX_LOG_LINES = 1000;
 
+// "src/app.ts:12:5", "C:\\app\\main.py:40" or "src/x.ts(4,5)" in a line of output: a source file and its line.
+// Not inside a longer word or a URL ("localhost:3000/app.js:1" is no file).
+export const FILE_REF = /(?<![\w:/\\.@+-])((?:[A-Za-z]:)?[\w.\/\\@+-]+\.(?:[cm]?[jt]sx?|vue|svelte|astro|py|go|rs|rb|php|css|scss|less|html|json|ya?ml|toml|md|mdx|prisma|sql))(?::(\d+)(?::(\d+))?|\((\d+),(\d+)\))/g; // file:12:5, or tsc's file(12,5)
+
 export function logLine(line, filter) {
   const div = el('div', { class: `log-${line.stream}` });
   let classes = [];
+  const span = (text) => (classes.length ? el('span', { class: classes.join(' '), text }) : text);
   const addText = (text) => {
-    if (!filter) return div.append(classes.length ? el('span', { class: classes.join(' '), text }) : text);
+    if (!filter) {
+      // File references open the editor at that line (see the dock's click handler).
+      let at = 0;
+      for (const m of text.matchAll(FILE_REF)) {
+        if (m.index > at) div.append(span(text.slice(at, m.index)));
+        div.append(el('a', { class: `file-ref ${classes.join(' ')}`, href: '#', text: m[0], 'data-file': m[1], 'data-line': m[2] ?? m[4], 'data-col': m[3] ?? m[5] ?? '1' }));
+        at = m.index + m[0].length;
+      }
+      if (at < text.length) div.append(span(text.slice(at)));
+      return;
+    }
     // Highlight matches of the filter text (case-insensitive) with <mark>.
     const lower = text.toLowerCase();
     let i = 0;
@@ -108,7 +123,26 @@ export function renderDock() {
   if (state.dock.shown !== active) renderDockBody();
 }
 
+// One listener for every file reference in the output: opens it in the editor chosen in Settings.
+let fileClicks = false;
+function bindFileRefs() {
+  if (fileClicks) return;
+  fileClicks = true;
+  $('dock-body').addEventListener('click', async (e) => {
+    const a = /** @type {HTMLElement} */ (e.target).closest('.file-ref');
+    const tab = state.dock.tabs.find((x) => x.key === state.dock.active);
+    if (!a || !tab) return;
+    e.preventDefault();
+    try {
+      await api('POST', '/api/projects/editor', { id: tab.id, file: a.dataset.file, line: Number(a.dataset.line), col: Number(a.dataset.col) });
+    } catch (err) {
+      toast(err.message, 'error');
+    }
+  });
+}
+
 function renderDockBody() {
+  bindFileRefs();
   state.dock.shown = state.dock.active;
   const filter = state.dock.filter.trim().toLowerCase();
   const lines = (state.logs.get(state.dock.active) || []).filter((l) => !filter || plain(l.text).toLowerCase().includes(filter));

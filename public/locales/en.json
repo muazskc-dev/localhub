@@ -724,5 +724,8 @@
   "ps.together": "Start together",
   "ps.togetherHint": "Tasks to start one after another, separated by commas; each starts once the one before is ready. Empty: the Compose services, then the main task.",
   "tui.hint.together": "start all",
-  "error.offline": "LocalHub is not running at this address. Start it again with lochub, then reload this page."
+  "error.offline": "LocalHub is not running at this address. Start it again with lochub, then reload this page.",
+  "settings.agentsReadOnly": "Agents can only look",
+  "settings.agentsReadOnlyHint": "Coding agents (Claude Code, Codex, Cursor through MCP) can list ports, projects, logs and failures, but not start, stop or free anything.",
+  "tui.setting.agentsReadOnly": "Agents can only look"
 }

@@ -103,6 +103,11 @@ async function findProject(api, ref) {
 
 // Runs one tool against the LocalHub HTTP API. Returns plain data; throws ToolError for user errors.
 export async function callTool(api, name, args = {}) {
+  // "Agents can only look": every tool that changes something refuses while the setting is on.
+  const tool = TOOLS.find((t) => t.name === name);
+  if (!tool?.annotations.readOnlyHint && (await api.get('/api/settings')).settings.agentsReadOnly) {
+    throw new ToolError(`${name} is turned off: in LocalHub's settings, "Agents can only look" is on. Ask the user to run it, or to turn that setting off.`);
+  }
   const port = args.port;
   if ((port !== undefined || ['stop_port', 'check_port'].includes(name)) && !(Number.isInteger(port) && port >= 1 && port <= 65535)) {
     throw new ToolError('port must be an integer from 1 to 65535');

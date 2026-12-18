@@ -91,6 +91,14 @@ test('server: projects carry usage and labels, the system its history, and the e
     await call('POST', '/api/settings', { editor: 'cursor' });
     await call('POST', '/api/projects/editor', { id: projects[0].id });
     assert.match(opened[1], /^cursor:\/\/file\//);
+    // A file of the project at a line; nothing outside the project folder.
+    fs.mkdirSync(path.join(app, 'src'));
+    fs.writeFileSync(path.join(app, 'src', 'page.tsx'), '');
+    await call('POST', '/api/projects/editor', { id: projects[0].id, file: 'src/page.tsx', line: 12, col: 5 });
+    assert.match(opened[2], /^cursor:\/\/file\/.*\/my%20app%232\/src\/page\.tsx:12:5$/);
+    assert.match((await call('POST', '/api/projects/editor', { id: projects[0].id, file: '../outside.js', line: 1 })).error, /not a file/);
+    assert.match((await call('POST', '/api/projects/editor', { id: projects[0].id, file: 'src/missing.ts', line: 1 })).error, /not a file/);
+    assert.equal(opened.length, 3);
   } finally {
     await server.shutdown();
     fs.rmSync(dir, { recursive: true, force: true });

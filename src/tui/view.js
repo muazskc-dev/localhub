@@ -375,7 +375,7 @@ function sharesView(s, W, H, t) {
 }
 
 // LocalHub's own settings (as in the panel's Settings page) and the tunnel token.
-export const SETTING_ROWS = ['autoUpdate', 'startAtLogin', 'gatewayPorts', 'staleHours', 'logLines', 'scanPorts', 'tunnelToken'];
+export const SETTING_ROWS = ['autoUpdate', 'agentsReadOnly', 'startAtLogin', 'gatewayPorts', 'staleHours', 'logLines', 'scanPorts', 'tunnelToken'];
 function settingsView(s, W) {
   const h = s.hub;
   if (!h) return [paint('gray', `  ${tr('tui.loadingSettings')}`)];

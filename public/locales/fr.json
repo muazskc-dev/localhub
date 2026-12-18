@@ -724,5 +724,8 @@
   "ps.together": "Lancer ensemble",
   "ps.togetherHint": "Tâches lancées l'une après l'autre, séparées par des virgules ; chacune démarre quand la précédente est prête. Vide : les services Compose, puis la tâche principale.",
   "tui.hint.together": "tout lancer",
-  "error.offline": "LocalHub ne tourne pas à cette adresse. Relancez-le avec lochub, puis rechargez cette page."
+  "error.offline": "LocalHub ne tourne pas à cette adresse. Relancez-le avec lochub, puis rechargez cette page.",
+  "settings.agentsReadOnly": "Les agents ne font que regarder",
+  "settings.agentsReadOnlyHint": "Les agents de code (Claude Code, Codex, Cursor via MCP) voient ports, projets, journaux et échecs, mais ne peuvent rien lancer, arrêter ni libérer.",
+  "tui.setting.agentsReadOnly": "Les agents ne font que regarder"
 }

@@ -36,6 +36,7 @@ function hubCard(setting, card) {
   return card('settings.localhub',
     setting('settings.autoUpdate', 'settings.autoUpdateHint', autoUpdate),
     setting('settings.editor', 'settings.editorHint', editor),
+    setting('settings.agentsReadOnly', 'settings.agentsReadOnlyHint', box('agentsReadOnly', t('settings.agentsReadOnly'))),
     setting('settings.startAtLogin', 'settings.startAtLoginHint', box('startAtLogin', t('settings.startAtLogin'))),
     setting('settings.gatewayPorts', 'settings.gatewayHint', box('gatewayPorts', t('settings.gatewayPorts'))),
     setting('settings.staleHours', 'settings.staleHint', number('staleHours', t('settings.staleHours'), 1, 720)),
