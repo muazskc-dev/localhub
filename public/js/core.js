@@ -49,10 +49,13 @@ export function setPref(key, value) {
 // ---------- helpers ----------
 
 export async function api(method, url, body) {
+  // fetch only rejects when nothing answers: LocalHub was stopped, not the request refused.
   const res = await fetch(url, {
     method,
     headers: body ? { 'Content-Type': 'application/json', 'X-LocalHub-Token': token } : { 'X-LocalHub-Token': token },
     body: body ? JSON.stringify(body) : undefined,
+  }).catch(() => {
+    throw Object.assign(new Error(t('error.offline')), { status: 0, data: {} });
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw Object.assign(new Error(data.error || t('error.request', { status: res.status })), { status: res.status, data });

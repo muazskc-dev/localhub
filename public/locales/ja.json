@@ -723,5 +723,6 @@
   "projects.composeError": "Docker Compose のサービスを読み取れませんでした: {reason}。",
   "ps.together": "まとめて起動",
   "ps.togetherHint": "順番に起動するタスクをカンマ区切りで指定します。前のタスクの準備ができてから次を起動します。空欄の場合は Compose のサービス、次にメインのタスクです。",
-  "tui.hint.together": "すべて起動"
+  "tui.hint.together": "すべて起動",
+  "error.offline": "このアドレスでは LocalHub が動いていません。lochub で起動し直してから、このページを再読み込みしてください。"
 }

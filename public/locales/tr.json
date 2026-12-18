@@ -723,5 +723,6 @@
   "projects.composeError": "Docker Compose servisleri okunamadı: {reason}.",
   "ps.together": "Birlikte başlat",
   "ps.togetherHint": "Sırayla başlatılacak görevler, virgülle ayrılmış; her biri bir öncekinin hazır olmasını bekler. Boşsa: önce Compose servisleri, sonra ana görev.",
-  "tui.hint.together": "hepsini başlat"
+  "tui.hint.together": "hepsini başlat",
+  "error.offline": "Bu adreste LocalHub çalışmıyor. lochub ile yeniden başlat, sonra bu sayfayı yenile."
 }

@@ -723,5 +723,6 @@
   "projects.composeError": "无法读取 Docker Compose 服务：{reason}。",
   "ps.together": "一起启动",
   "ps.togetherHint": "按顺序启动的任务，用逗号分隔；每个任务在前一个就绪后启动。留空：先启动 Compose 服务，再启动主任务。",
-  "tui.hint.together": "全部启动"
+  "tui.hint.together": "全部启动",
+  "error.offline": "此地址上没有运行 LocalHub。请用 lochub 重新启动，然后刷新此页面。"
 }

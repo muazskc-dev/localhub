@@ -39,6 +39,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 ### Fixed
 
 - The `lochub run` header kept its right edge when the folder path is longer than the box.
+- When the LocalHub behind an open panel has been stopped, actions such as a network scan now
+  say so and how to start it again, instead of "Failed to fetch".
 
 ## [0.9.1] - 2026-12-18
 

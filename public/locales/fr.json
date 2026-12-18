@@ -723,5 +723,6 @@
   "projects.composeError": "Impossible de lire les services Docker Compose : {reason}.",
   "ps.together": "Lancer ensemble",
   "ps.togetherHint": "Tâches lancées l'une après l'autre, séparées par des virgules ; chacune démarre quand la précédente est prête. Vide : les services Compose, puis la tâche principale.",
-  "tui.hint.together": "tout lancer"
+  "tui.hint.together": "tout lancer",
+  "error.offline": "LocalHub ne tourne pas à cette adresse. Relancez-le avec lochub, puis rechargez cette page."
 }

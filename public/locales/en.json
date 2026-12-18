@@ -723,5 +723,6 @@
   "projects.composeError": "Docker Compose services could not be read: {reason}.",
   "ps.together": "Start together",
   "ps.togetherHint": "Tasks to start one after another, separated by commas; each starts once the one before is ready. Empty: the Compose services, then the main task.",
-  "tui.hint.together": "start all"
+  "tui.hint.together": "start all",
+  "error.offline": "LocalHub is not running at this address. Start it again with lochub, then reload this page."
 }
