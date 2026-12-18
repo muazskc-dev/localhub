@@ -10,8 +10,9 @@ read their output and see what went wrong from one place, without a terminal per
 
 - **Every project, one click:** Node, Python, Go and Rust projects are found and run with the
   tool each already uses (npm, pnpm, yarn, bun, uv, poetry, go, cargo); anything else runs with
-  a command you add. Stop it with every child process, restart it, install what is missing.
-  No config file to write.
+  a command you add. Docker Compose services run as tasks of their project, and **Start All**
+  brings a whole stack up in order (database, API, then the web app). Stop it with every child
+  process, restart it, install what is missing. No config file to write.
 - **Where it runs:** each project gets an address that does not change, such as
   `http://storefront.localhost`, with HTTPS if you want it, and a QR code to open it on your phone.
 - **What went wrong:** live output for every script, and when one fails, the error in one line

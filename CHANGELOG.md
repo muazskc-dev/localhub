@@ -17,6 +17,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - **Your own commands** for anything else (`make dev`, `air`, `deno task dev`): in a project's
   settings, with `lochub project --set commands.dev="air -c .air.toml"`, or in `config.json`.
   Agents can run them but not add them.
+- **Docker Compose:** a project's services are tasks of their own (`docker compose up <service>`),
+  with their output, crash card and restart; stopping one also stops its container. Ports a
+  service publishes belong to its project. Services are read through `docker compose config`;
+  without Docker the project says so.
+- **Start All:** one button (and `A` in the terminal UI, `start_project` in MCP) starts a
+  project's stack in order, each step once the one before is ready (its port is seen, its output
+  prints an address, it ends with code 0, or it still runs after 10 s), and says which step
+  failed. The order is the Compose services (dependencies first) and then the main task, or the
+  one set in the project's settings ("Start together"). Stop All stops them in reverse.
+- **Monorepos:** the packages of npm, yarn, bun and pnpm workspaces, Go workspaces (`go.work`)
+  and Cargo workspaces are suggested as projects of their own when they have something to start.
 
 ### Changed
 

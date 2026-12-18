@@ -58,6 +58,7 @@ One entry per listening TCP port and process in `lochub ports --json`.
 | `exposed` | boolean | Bound to an address other devices on the network can reach |
 | `url` | string \| null | The project's named address, such as `http://storefront.localhost/`; null for ports that are not a project's dev server, and from `lochub ports --json` when no LocalHub panel is running |
 | `source` | string | `localhub`, `self`, `external`, `orphan`, `docker`, `service` or `system` |
+| `service` | string \| null | The Docker Compose service a container port belongs to |
 | `stale` | boolean | A dev server running longer than the stale setting (24 hours by default) |
 | `protected` | string \| null | Why LocalHub refuses to stop this process, or null |
 | `uptime` | number \| null | Seconds since the process started |
@@ -94,6 +95,7 @@ handshake. Tool names and arguments:
 | `check_port` | `port` (required) |
 | `list_projects` | none |
 | `run_script` | `project` (required), `script` (required), `force` |
+| `start_project` | `project` (required); starts the project's "Start together" list in order and returns `steps` and `failed` |
 | `stop_script` | `project` (required), `script` (required) |
 | `get_failures` | `project` (optional) |
 | `list_shares` | none |
@@ -115,7 +117,7 @@ Settings in `config.json` (all optional; a missing key means the default):
 
 | Where | Keys |
 |---|---|
-| each entry of `projects` | `defaultScript`, `args` (script name to arguments), `commands` (name to a command line, such as `"dev": "air -c .air.toml"`), `pm` (`npm`, `pnpm`, `yarn`, `bun`), `port`, `expose`, `nodeEnv` (`development`, `production`, `test`), `envFile` (a file inside the project), `autoStart`, `restartOnCrash`, `openOnReady`, `notify`, `displayName`, `hiddenScripts` |
+| each entry of `projects` | `defaultScript`, `args` (script name to arguments), `commands` (name to a command line, such as `"dev": "air -c .air.toml"`), `startTogether` (task names in start order), `pm` (`npm`, `pnpm`, `yarn`, `bun`), `port`, `expose`, `nodeEnv` (`development`, `production`, `test`), `envFile` (a file inside the project), `autoStart`, `restartOnCrash`, `openOnReady`, `notify`, `displayName`, `hiddenScripts` |
 | `portSettings[<port>]` | `note`, `protect`, `healthPath`, `pinned` |
 | `settings` | `gatewayPorts` (default `true`), `staleHours` (1 to 720, default 24), `logLines` (100 to 20000, default 1000), `scanPorts` (1 to 64 ports), `autoUpdate` (default `true`), `editor` (`vscode`, `cursor`, `windsurf`; default `vscode`) |
 | `shareHostnames` | Hostnames used for own-domain shares |
