@@ -24,6 +24,7 @@ import { isTrusted, loadCa, tlsOptions } from './certs.js';
 import { qrSvg } from './qr.js';
 import { Failures } from './failures.js';
 import { checksAllowed, createUpdater, localChangelog } from './updates.js';
+import { createUsage } from './usage.js';
 import { InstallError, assetName, installCloudflared, localCloudflared, removeCloudflared } from './cloudflared.js';
 import { DOMAIN_PORT, ShareError, ShareManager, findCloudflared, forgetToken, hasToken, installHint, newPassword, saveToken, validHostname } from './share.js';
 import { isAutostart, setAutostart } from './autostart.js';
@@ -123,6 +124,19 @@ function createServer({ port, version, gateway: publicPorts = false, autoStart =
   state.portSettings ??= {};
   // startAtLogin is whatever the system has: the entry may have been removed by hand.
   const settingsOf = () => ({ ...DEFAULTS, ...state.settings, startAtLogin: isAutostart() });
+  const usage = createUsage();
+  // The computer's CPU and memory every 5 s, for the 10-minute charts.
+  /** @type {{ t: number, cpu: number | null, mem: number }[]} */
+  const machine = [];
+  let machineCpu = cpuTimes();
+  function sampleMachine() {
+    const now = cpuTimes();
+    const total = now.total - machineCpu.total;
+    const idle = now.idle - machineCpu.idle;
+    machineCpu = now;
+    machine.push({ t: Date.now(), cpu: total > 0 ? Math.round((1 - idle / total) * 1000) / 10 : null, mem: os.totalmem() - os.freemem() });
+    while (machine.length && Date.now() - machine[0].t > 10 * 60_000) machine.shift();
+  }
   const updater = (updates === true ? checksAllowed() : !!updates)
     ? createUpdater({ version, ...(typeof updates === 'object' && updates ? updates : {}), onChange: (st) => broadcast('update', st), onLine: (line) => broadcast('update-line', { line }) })
     : null;
@@ -254,6 +268,7 @@ function createServer({ port, version, gateway: publicPorts = false, autoStart =
       cpu, cores: os.cpus().length, memory: { total: os.totalmem(), free: os.freemem() }, disk,
       hostname: os.hostname(), platform: process.platform, arch: process.arch, node: process.version,
       version, pid: process.pid, configDir: config.configDir(),
+      history: machine, dev: usage.dev(),
     };
   }
 
@@ -270,6 +285,7 @@ function createServer({ port, version, gateway: publicPorts = false, autoStart =
     return {
       ...p, ...info, id: p.id, path: p.path, name: p.displayName || info.name, packageName: info.name,
       pm: p.pm || info.pm, pmOverride: p.pm ?? null, pmDetected: info.pm, envFiles: envFiles(p.path), url: addressOf(p.host), runs: runner.forProject(p.id),
+      usage: usage.of(p.id),
     };
   }
 
@@ -320,6 +336,12 @@ function createServer({ port, version, gateway: publicPorts = false, autoStart =
     // Ask Docker only when one of its processes holds a port: `docker ps` is slow without Docker.
     const containers = raw.some((p) => system.isDockerProcess(p.name)) ? await system.readContainers() : [];
     const ports = annotate(raw, { procs: snap.procs, runs: runner.running(), projects: named, labels: state.labels, containers, portSettings: state.portSettings, staleSeconds: settingsOf().staleHours * 3600 });
+    // CPU and memory of every project's processes (its scripts and the dev servers it owns).
+    const groups = new Map();
+    const add = (id, pid) => { if (id && pid) groups.set(id, [...(groups.get(id) || []), pid]); };
+    for (const r of runner.running()) add(r.projectId, r.pid);
+    for (const p of ports) if (['localhub', 'external', 'orphan'].includes(p.source)) add(p.run?.projectId ?? p.project?.id, p.pid);
+    usage.sample(snap.procs, groups);
     const hostOf = new Map(state.projects.map((p) => [p.id, p.host]));
     for (const p of ports) {
       const id = p.run?.projectId ?? p.project?.id;
@@ -525,6 +547,15 @@ function createServer({ port, version, gateway: publicPorts = false, autoStart =
       return { labels: state.labels };
     },
 
+    // Opens the project folder in the editor through its URL scheme: no command line with the path in it.
+    'POST /api/projects/editor': async (req) => {
+      const p = getProject((await readJson(req)).id);
+      const scheme = { vscode: 'vscode', cursor: 'cursor', windsurf: 'windsurf' }[settingsOf().editor] ?? 'vscode';
+      // Every folder name encoded (a # or ? in a name would end the path); a drive letter stays as is.
+      const file = p.path.split(/[\\/]/).map((seg) => (/^[A-Za-z]:$/.test(seg) ? seg : encodeURIComponent(seg))).join('/');
+      openUrl(`${scheme}://file/${file.startsWith('/') ? file.slice(1) : file}`);
+      return { ok: true, editor: settingsOf().editor };
+    },
     'POST /api/projects/settings': async (req) => {
       const { id, ...rest } = await readJson(req);
       const p = getProject(id);
@@ -818,6 +849,8 @@ function createServer({ port, version, gateway: publicPorts = false, autoStart =
   }
   const heartbeat = setInterval(() => { for (const res of clients) res.write(': ping\n\n'); }, 25000);
   heartbeat.unref();
+  const machineTimer = setInterval(sampleMachine, 5000);
+  machineTimer.unref();
   /** @type {NodeJS.Timeout[]} */
   const updateTimers = [];
   if (updater) {
@@ -833,6 +866,7 @@ function createServer({ port, version, gateway: publicPorts = false, autoStart =
   // Stops every script LocalHub started, then closes the server.
   const shutdown = async () => {
     clearInterval(heartbeat);
+    clearInterval(machineTimer);
     for (const t of updateTimers) clearTimeout(t);
     for (const res of clients) res.end();
     shares.stopAll();

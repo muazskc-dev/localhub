@@ -83,7 +83,15 @@ function parseEtime(s) {
   return ((Number(d) * 24 + Number(h)) * 60 + Number(min)) * 60 + Number(sec);
 }
 
-// `ps -A -o pid=,ppid=,rss=,etime=,args=` and `ps -A -o pid=,comm=` (comm may contain spaces, so it is last).
+// Cumulative CPU time from `ps -o time`: [[dd-]hh:]mm:ss, with a fraction on macOS. Seconds.
+function parseCpuTime(s) {
+  const m = /^(?:(\d+)-)?(?:(\d+):)?(\d+):(\d+(?:\.\d+)?)$/.exec(String(s).trim());
+  if (!m) return null;
+  const [, d = 0, h = 0, min, sec] = m;
+  return ((Number(d) * 24 + Number(h)) * 60 + Number(min)) * 60 + Number(sec);
+}
+
+// `ps -A -o pid=,ppid=,rss=,etime=,time=,args=` and `ps -A -o pid=,comm=` (comm may contain spaces, so it is last).
 function parsePs(argsText, commText) {
   const names = new Map();
   for (const line of commText.split(/\r?\n/)) {
@@ -92,16 +100,17 @@ function parsePs(argsText, commText) {
   }
   const procs = new Map();
   for (const line of argsText.split(/\r?\n/)) {
-    const m = /^\s*(\d+)\s+(\d+)\s+(\d+)\s+(\S+)\s?(.*)$/.exec(line);
+    const m = /^\s*(\d+)\s+(\d+)\s+(\d+)\s+(\S+)\s+(\S+)\s?(.*)$/.exec(line);
     if (!m) continue;
     const pid = Number(m[1]);
     procs.set(pid, {
       pid,
       ppid: Number(m[2]),
-      name: names.get(pid) || path.basename(m[5].split(' ')[0] || ''),
-      cmd: m[5] || null,
+      name: names.get(pid) || path.basename(m[6].split(' ')[0] || ''),
+      cmd: m[6] || null,
       uptime: parseEtime(m[4]),
       memory: Number(m[3]) * 1024,
+      cpu: parseCpuTime(m[5]),
     });
   }
   return procs;
@@ -111,7 +120,7 @@ function parseWinProcs(json) {
   const procs = new Map();
   const list = JSON.parse(json || '[]');
   for (const p of Array.isArray(list) ? list : [list]) {
-    procs.set(p.pid, { pid: p.pid, ppid: p.ppid, name: p.name, cmd: p.cmd || null, uptime: p.up ?? null, memory: p.mem ?? null });
+    procs.set(p.pid, { pid: p.pid, ppid: p.ppid, name: p.name, cmd: p.cmd || null, uptime: p.up ?? null, memory: p.mem ?? null, cpu: p.cpu ?? null });
   }
   return procs;
 }
@@ -122,9 +131,10 @@ function parseWinProcs(json) {
 const WIN_PROCS_PS = [
   '[Console]::OutputEncoding=[Text.Encoding]::UTF8',
   '$now=Get-Date',
-  '@(Get-CimInstance Win32_Process -Property ProcessId,ParentProcessId,Name,CommandLine,CreationDate,WorkingSetSize | ForEach-Object {',
+  '@(Get-CimInstance Win32_Process -Property ProcessId,ParentProcessId,Name,CommandLine,CreationDate,WorkingSetSize,KernelModeTime,UserModeTime | ForEach-Object {',
   '@{pid=[int]$_.ProcessId;ppid=[int]$_.ParentProcessId;name=$_.Name;cmd=$_.CommandLine;',
-  'up=$(if($_.CreationDate){[int64]($now-$_.CreationDate).TotalSeconds}else{$null});mem=[int64]$_.WorkingSetSize}',
+  'up=$(if($_.CreationDate){[int64]($now-$_.CreationDate).TotalSeconds}else{$null});mem=[int64]$_.WorkingSetSize;',
+  'cpu=[math]::Round(([double]$_.KernelModeTime+[double]$_.UserModeTime)/1e7,2)}', // seconds of CPU so far
   '}) | ConvertTo-Json -Compress',
 ].join('\n');
 
@@ -212,7 +222,7 @@ async function readProcesses() {
     return parseWinProcs(json);
   }
   const [argsText, commText] = await Promise.all([
-    run('ps', ['-A', '-o', 'pid=,ppid=,rss=,etime=,args=']),
+    run('ps', ['-A', '-o', 'pid=,ppid=,rss=,etime=,time=,args=']),
     run('ps', ['-A', '-o', 'pid=,comm=']),
   ]);
   return parsePs(argsText, commText);
@@ -473,5 +483,5 @@ async function killTree(pid, { graceMs = 3000 } = {}) {
 export {
   listPorts, killTree, snapshot, protectionReason, selfChain, isAlive, openPath, openUrl,
   isDockerProcess, parseDockerPs, readContainers, stopContainer,
-  parseNetstat, parseSs, parseLsof, parsePs, parseEtime, parseWinProcs, descendants,
+  parseNetstat, parseSs, parseLsof, parsePs, parseEtime, parseCpuTime, parseWinProcs, descendants,
 };

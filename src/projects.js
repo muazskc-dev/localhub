@@ -59,9 +59,34 @@ function installState(dir, pkg) {
   return null;
 }
 
+// The framework a project uses, from its dependencies; the more specific ones first.
+const FRAMEWORKS = [
+  ['next', 'Next.js'], ['nuxt', 'Nuxt'], ['@sveltejs/kit', 'SvelteKit'], ['astro', 'Astro'], ['@remix-run/dev', 'Remix'],
+  ['@react-router/dev', 'React Router'], ['gatsby', 'Gatsby'], ['@angular/core', 'Angular'], ['expo', 'Expo'], ['electron', 'Electron'],
+  ['@nestjs/core', 'NestJS'], ['storybook', 'Storybook'], ['@storybook/react', 'Storybook'], ['react-scripts', 'Create React App'],
+  ['vite', 'Vite'], ['fastify', 'Fastify'], ['hono', 'Hono'], ['koa', 'Koa'], ['express', 'Express'], ['webpack', 'webpack'],
+];
+function framework(pkg) {
+  const deps = { ...pkg?.dependencies, ...pkg?.devDependencies };
+  return FRAMEWORKS.find(([dep]) => Object.hasOwn(deps, dep))?.[1] ?? null;
+}
+
+// The checked-out branch from .git/HEAD (a worktree's .git is a file pointing to its git folder),
+// or the short commit when HEAD is detached. No git command is run.
+function gitBranch(dir) {
+  try {
+    let gitDir = path.join(dir, '.git');
+    if (fs.statSync(gitDir).isFile()) gitDir = path.resolve(dir, /^gitdir:\s*(.+)$/m.exec(fs.readFileSync(gitDir, 'utf8'))[1].trim());
+    const head = fs.readFileSync(path.join(gitDir, 'HEAD'), 'utf8').trim();
+    return /^ref: refs\/heads\/(.+)$/.exec(head)?.[1] ?? (/^[0-9a-f]{7,}$/.test(head) ? head.slice(0, 7) : null);
+  } catch {
+    return null;
+  }
+}
+
 function inspect(dir) {
   const pkg = readPackage(dir);
-  if (!pkg) return { exists: fs.existsSync(dir), name: path.basename(dir), pm: null, scripts: {}, needsInstall: null };
+  if (!pkg) return { exists: fs.existsSync(dir), name: path.basename(dir), pm: null, scripts: {}, needsInstall: null, framework: null, branch: gitBranch(dir) };
   const scripts = {};
   for (const [k, v] of Object.entries(pkg.scripts || {})) if (SCRIPT_NAME.test(k) && typeof v === 'string') scripts[k] = v;
   return {
@@ -70,6 +95,8 @@ function inspect(dir) {
     pm: packageManager(dir, pkg),
     scripts,
     needsInstall: installState(dir, pkg),
+    framework: framework(pkg),
+    branch: gitBranch(dir),
   };
 }
 
@@ -162,4 +189,4 @@ function discover({ exclude = [], home = os.homedir(), limit = 100 } = {}) {
 // The script a project is usually started with.
 const mainScript = (scripts) => ['dev', 'start', 'serve', 'preview'].find((s) => Object.hasOwn(scripts, s)) ?? null;
 
-export { inspect, scanRoot, normalizePath, findProjectRoot, readPackage, discover, samePath, mainScript, SCRIPT_NAME };
+export { framework, gitBranch, inspect, scanRoot, normalizePath, findProjectRoot, readPackage, discover, samePath, mainScript, SCRIPT_NAME };
