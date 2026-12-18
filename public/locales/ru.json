@@ -713,5 +713,15 @@
   "projects.runCommand": "Запустить {command}",
   "projects.noTasks": "Пока нечего запускать. Добавьте команду в настройках проекта.",
   "ps.commands": "Команды",
-  "ps.commandsHint": "По одной на строку: имя, двоеточие, затем команда, например dev: air -c .air.toml. Только буквы, цифры и - _ = . : / @ , +; без && и |."
+  "ps.commandsHint": "По одной на строку: имя, двоеточие, затем команда, например dev: air -c .air.toml. Только буквы, цифры и - _ = . : / @ , +; без && и |.",
+  "projects.startTogether": "Запустить всё",
+  "projects.stopAll": "Остановить всё",
+  "projects.starting": "Запуск {project}: {steps}",
+  "projects.stepFailed": "{script} не запустился: {reason}. Следующие шаги не запускались.",
+  "projects.allStarted": "В {project} всё работает.",
+  "projects.allStopped": "{project} остановлен.",
+  "projects.composeError": "Не удалось прочитать сервисы Docker Compose: {reason}.",
+  "ps.together": "Запускать вместе",
+  "ps.togetherHint": "Задачи, которые запускаются одна за другой, через запятую; каждая стартует, когда предыдущая готова. Пусто: сервисы Compose, затем основная задача.",
+  "tui.hint.together": "запустить всё"
 }

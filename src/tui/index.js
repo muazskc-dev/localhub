@@ -507,6 +507,15 @@ export async function runTui({ port, version, lang }) {
         s.sel.logs = i;
         s.tab = 'logs';
       } else if (r && str === 'i') runScript(r.project, 'install');
+      else if (r && str === 'A') {
+        (async () => {
+          toast(t('projects.starting', { project: r.project.name, steps: (r.project.startList || []).join(' → ') }), 'info');
+          const { failed } = await client.post('/api/projects/start-together', { id: r.project.id });
+          if (failed) toast(t('projects.stepFailed', { script: failed.script, reason: failed.reason }), 'error');
+          else toast(t('projects.allStarted', { project: r.project.name }), 'ok');
+          await loaders.projects();
+        })().catch(fail);
+      }
       else if (r && str === 'x') {
         ask(t('tui.removeConfirm', { name: r.project.name }), async () => {
           await client.post('/api/projects/remove', { id: r.project.id });

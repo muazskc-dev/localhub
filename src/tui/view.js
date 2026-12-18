@@ -389,7 +389,7 @@ function settingsView(s, W) {
 
 const HINTS = {
   ports: [['↑↓', 'move'], ['enter', 'details'], ['k', 'stop'], ['o', 'open'], ['S', 'share'], ['p', 'phone'], ['*', 'pin'], ['!', 'protect'], ['c', 'check'], ['/', 'search'], ['f', 'filter']],
-  projects: [['↑↓', 'move'], ['enter', 'runStop'], ['s', 'settings'], ['S', 'share'], ['o', 'open'], ['p', 'phone'], ['r', 'restart'], ['l', 'logs'], ['i', 'install'], ['a', 'add'], ['x', 'remove']],
+  projects: [['↑↓', 'move'], ['enter', 'runStop'], ['s', 'settings'], ['S', 'share'], ['o', 'open'], ['p', 'phone'], ['r', 'restart'], ['l', 'logs'], ['i', 'install'], ['A', 'together'], ['a', 'add'], ['x', 'remove']],
   logs: [['←→', 'switch'], ['enter', 'runStop']],
   network: [['s', 'scan'], ['↑↓', 'move'], ['o', 'open']],
   shares: [['n', 'newShare'], ['x', 'stopShare'], ['o', 'open'], ['↑↓', 'move']],

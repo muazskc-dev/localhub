@@ -178,11 +178,15 @@ function projectCard(p) {
           mainPort(p) && iconButton('phone', t('ports.phoneOf', { name: p.name }), () => openOnPhone(mainPort(p))),
           running && iconButton('share', t('shares.shareOf', { name: p.name }), () => openShareDialog({ projectId: p.id })))),
       el('div', { class: 'row nowrap' },
+        p.startList?.length > 1 && (running
+          ? button(t('projects.stopAll'), () => stopTogether(p), { iconName: 'stop' })
+          : button(t('projects.startTogether'), () => startTogether(p), { iconName: 'play', title: p.startList.join(' → ') })),
         installRun && iconButton('terminal', t('projects.installOutput'), () => openLog(p.id, 'install')),
         iconButton('gear', t('ps.title', { project: p.name }), () => openProjectSettings(p)),
         iconButton('code', t('projects.openEditor', { project: p.name }), () => openInEditor(p)),
         iconButton('folderOpen', t('projects.openFolder'), () => openFolder(p)),
         iconButton('trash', t('projects.remove', { project: p.name }), () => removeProject(p), { tone: 'danger' }))),
+    p.composeError && el('div', { class: 'note' }, el('span', { text: t('projects.composeError', { reason: p.composeError }) })),
     p.needsInstall && el('div', { class: 'note' },
       el('span', { text: t('projects.installNeeded', { reason: p.needsInstall }) }),
       installRun?.status === 'running' ? badge(t('status.installing'), 'amber')
@@ -193,7 +197,7 @@ function projectCard(p) {
 }
 
 // Ecosystems shown as a badge; Node projects show their package manager instead.
-const KINDS = { python: 'Python', go: 'Go', rust: 'Rust' };
+const KINDS = { python: 'Python', go: 'Go', rust: 'Rust', compose: 'Compose' };
 
 function projectTable(list) {
   return el('div', { class: 'table-wrap' }, el('table', {},
@@ -236,6 +240,29 @@ export async function runScript(p, script, force = false) {
       });
       if (ok) return runScript(p, script, true);
     } else toast(t('toast.startFailed', { script, error: err.message }), 'error');
+  }
+  refreshAll();
+}
+
+// Starts the project's "Start together" list in order; says which step failed, if one did.
+async function startTogether(p) {
+  toast(t('projects.starting', { project: p.name, steps: p.startList.join(' → ') }));
+  try {
+    const { failed } = await api('POST', '/api/projects/start-together', { id: p.id });
+    if (failed) toast(t('projects.stepFailed', { script: failed.script, reason: failed.reason }), 'error');
+    else toast(t('projects.allStarted', { project: p.name }));
+  } catch (err) {
+    toast(err.message, 'error');
+  }
+  refreshAll();
+}
+
+async function stopTogether(p) {
+  try {
+    await api('POST', '/api/projects/stop-all', { id: p.id });
+    toast(t('projects.allStopped', { project: p.name }));
+  } catch (err) {
+    toast(err.message, 'error');
   }
   refreshAll();
 }
@@ -295,6 +322,7 @@ const select = (value, options) => el('select', {}, options.map(([v, text]) => e
 // Every setting of a project in one dialog; saved together.
 export async function openProjectSettings(p) {
   const names = Object.keys(p.scripts);
+  const together = el('input', { value: (p.startTogether || []).join(', '), placeholder: (p.startList || []).join(', '), spellcheck: 'false' });
   const commands = el('textarea', { rows: 3, spellcheck: 'false', placeholder: 'dev: air -c .air.toml',
     value: Object.entries(p.commands || {}).map(([k, v]) => `${k}: ${v}`).join('\n') });
   const defaultScript = select(p.defaultScript, [['', t('ps.auto')], ...names.map((n) => [n, n])]);
@@ -320,6 +348,7 @@ export async function openProjectSettings(p) {
     field(t('ps.defaultScript'), defaultScript, t('ps.defaultHint')),
     p.kinds?.includes('node') && field(t('ps.pm'), pm),
     field(t('ps.commands'), commands, t('ps.commandsHint')),
+    field(t('ps.together'), together, t('ps.togetherHint')),
     names.length > 0 && el('div', { class: 'form-field' }, el('span', { class: 'form-label', text: t('ps.scripts') }),
       el('table', { class: 'script-settings' },
         el('thead', {}, el('tr', {}, el('th', { text: t('ps.script') }), el('th', { text: t('ps.args') }), el('th', { text: t('ps.show') }))),
@@ -340,6 +369,7 @@ export async function openProjectSettings(p) {
   // "name: command" lines; a command that is gone is sent empty, which removes it.
   const lines = Object.fromEntries(commands.value.split('\n').map((l) => /^\s*([^:\s]+)\s*:\s*(.+?)\s*$/.exec(l)).filter(Boolean).map((m) => [m[1], m[2]]));
   const settings = {
+    startTogether: together.value.split(/[\s,]+/).filter(Boolean),
     commands: { ...Object.fromEntries(Object.keys(p.commands || {}).map((k) => [k, ''])), ...lines },
     id: p.id,
     defaultScript: defaultScript.value || null,

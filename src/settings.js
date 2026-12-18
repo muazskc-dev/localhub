@@ -65,6 +65,8 @@ const PROJECT = {
     }
     return out;
   },
+  // "Start together": tasks started one after another, each once the one before is ready.
+  startTogether: (v) => (Array.isArray(v) && v.length <= 20 ? [...new Set(v.map((s) => script(s, 'startTogether')))] : fail('startTogether must list up to 20 task names')),
   hiddenScripts: (v) => (Array.isArray(v) && v.length <= 200 ? [...new Set(v.map((s) => script(s, 'hiddenScripts')))] : fail('hiddenScripts must be a list of script names')),
 };
 

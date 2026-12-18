@@ -713,5 +713,15 @@
   "projects.runCommand": "{command} を実行",
   "projects.noTasks": "まだ実行できるものがありません。プロジェクトの設定でコマンドを追加してください。",
   "ps.commands": "コマンド",
-  "ps.commandsHint": "1 行に 1 つ：名前、コロン、コマンドの順に書きます（例: dev: air -c .air.toml）。使えるのは英数字と - _ = . : / @ , + だけで、&& や | は使えません。"
+  "ps.commandsHint": "1 行に 1 つ：名前、コロン、コマンドの順に書きます（例: dev: air -c .air.toml）。使えるのは英数字と - _ = . : / @ , + だけで、&& や | は使えません。",
+  "projects.startTogether": "すべて起動",
+  "projects.stopAll": "すべて停止",
+  "projects.starting": "{project} を起動中: {steps}",
+  "projects.stepFailed": "{script} が起動しませんでした: {reason}。以降のステップは起動していません。",
+  "projects.allStarted": "{project} のすべてが実行中です。",
+  "projects.allStopped": "{project} を停止しました。",
+  "projects.composeError": "Docker Compose のサービスを読み取れませんでした: {reason}。",
+  "ps.together": "まとめて起動",
+  "ps.togetherHint": "順番に起動するタスクをカンマ区切りで指定します。前のタスクの準備ができてから次を起動します。空欄の場合は Compose のサービス、次にメインのタスクです。",
+  "tui.hint.together": "すべて起動"
 }

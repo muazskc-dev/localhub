@@ -713,5 +713,15 @@
   "projects.runCommand": "Ejecutar {command}",
   "projects.noTasks": "Todavía no hay nada que ejecutar. Añade un comando en los ajustes de este proyecto.",
   "ps.commands": "Comandos",
-  "ps.commandsHint": "Uno por línea: un nombre, dos puntos y el comando, por ejemplo dev: air -c .air.toml. Solo letras, dígitos y - _ = . : / @ , +; sin && ni |."
+  "ps.commandsHint": "Uno por línea: un nombre, dos puntos y el comando, por ejemplo dev: air -c .air.toml. Solo letras, dígitos y - _ = . : / @ , +; sin && ni |.",
+  "projects.startTogether": "Iniciar todo",
+  "projects.stopAll": "Detener todo",
+  "projects.starting": "Iniciando {project}: {steps}",
+  "projects.stepFailed": "{script} no se inició: {reason}. Los pasos siguientes no se iniciaron.",
+  "projects.allStarted": "Todo en {project} está en marcha.",
+  "projects.allStopped": "{project} detenido.",
+  "projects.composeError": "No se pudieron leer los servicios de Docker Compose: {reason}.",
+  "ps.together": "Iniciar juntos",
+  "ps.togetherHint": "Tareas que se inician una tras otra, separadas por comas; cada una empieza cuando la anterior está lista. Vacío: los servicios de Compose y luego la tarea principal.",
+  "tui.hint.together": "iniciar todo"
 }

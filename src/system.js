@@ -267,7 +267,12 @@ function parseDockerPs(text) {
     try {
       const c = JSON.parse(line);
       const ports = [...new Set([...String(c.Ports || '').matchAll(/:(\d+)->\d+\/tcp/g)].map((m) => Number(m[1])))];
-      out.push({ id: String(c.ID), name: String(c.Names || '').split(',')[0], image: String(c.Image || ''), ports });
+      // Compose writes its project folder and service name into the container's labels.
+      const label = (k) => new RegExp(`(?:^|,)${k.replace(/\./g, '\\.')}=([^,]*)`).exec(String(c.Labels || ''))?.[1] || null;
+      out.push({
+        id: String(c.ID), name: String(c.Names || '').split(',')[0], image: String(c.Image || ''), ports,
+        composeDir: label('com.docker.compose.project.working_dir'), service: label('com.docker.compose.service'),
+      });
     } catch {
       // not JSON (older docker or an error line): skip
     }

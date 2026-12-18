@@ -132,6 +132,9 @@ function inspect(dir) {
     install: first?.install ?? null,
     needsInstall: parts.map((p) => p.needsInstall).find(Boolean) ?? null,
     framework: parts.map((p) => p.framework).find(Boolean) ?? null,
+    // Compose services as task names, in start order; why they could not be read, if so.
+    services: Object.keys(tasks).filter((k) => tasks[k].kind === 'compose'),
+    composeError: parts.find((p) => p.kind === 'compose')?.composeError ?? null,
     branch: gitBranch(dir),
   };
 }
@@ -154,13 +157,51 @@ const isProject = (dir) => MARKERS.some((f) => fs.existsSync(path.join(dir, f)))
 // Never projects, and large: app data, caches, installed packages.
 const SKIP_DIRS = new Set(['node_modules', 'venv', '__pycache__', 'AppData', 'Application Data', 'Local Settings', 'Library', 'vendor', 'target', 'dist', 'build']);
 
-// Folders under `root` (root itself, children and grandchildren) that hold a project.
+// Workspace packages of a monorepo root that can be started on their own: npm/yarn/bun
+// "workspaces", pnpm-workspace.yaml, go.work and Cargo [workspace] members. Patterns are a
+// folder or a folder followed by /* (or /**, read as one level).
+function workspacePackages(dir) {
+  const read = (f) => {
+    try {
+      return fs.readFileSync(path.join(dir, f), 'utf8');
+    } catch {
+      return '';
+    }
+  };
+  const pkg = readPackage(dir);
+  const patterns = [
+    ...(Array.isArray(pkg?.workspaces) ? pkg.workspaces : pkg?.workspaces?.packages ?? []),
+    ...[...(/^packages:\s*\n((?:\s*-.*\n?)+)/m.exec(read('pnpm-workspace.yaml'))?.[1] ?? '').matchAll(/-\s*["']?([^"'\n#]+?)["']?\s*(?:#.*)?$/gm)].map((m) => m[1]),
+    ...[...read('go.work').matchAll(/^\s*(?:use\s+)?(\.{1,2}\/[^\s)]*)/gm)].map((m) => m[1]),
+    ...[...(/^\[workspace\][\s\S]*?members\s*=\s*\[([^\]]*)\]/m.exec(read('Cargo.toml'))?.[1] ?? '').matchAll(/"([^"]+)"/g)].map((m) => m[1]),
+  ].filter((x) => typeof x === 'string' && !x.startsWith('!'));
+  const found = [];
+  for (const pattern of patterns.slice(0, 50)) {
+    const clean = pattern.replace(/\/\*\*?$/, '');
+    const base = path.resolve(dir, clean);
+    if (path.relative(dir, base).startsWith('..')) continue;
+    let dirs = [base];
+    if (clean !== pattern) {
+      try {
+        dirs = fs.readdirSync(base, { withFileTypes: true }).filter((e) => e.isDirectory() && !e.name.startsWith('.') && !SKIP_DIRS.has(e.name)).map((e) => path.join(base, e.name));
+      } catch {
+        dirs = [];
+      }
+    }
+    for (const d of dirs) if (found.length < 100 && !found.includes(d) && d !== dir && isProject(d) && inspect(d).main) found.push(d);
+  }
+  return found;
+}
+
+// Folders under `root` (root itself, children and grandchildren) that hold a project, and the
+// packages of the monorepos among them.
 function scanRoot(root, limit = 300) {
   const found = [];
   const visit = (dir, depth) => {
     if (found.length >= limit) return;
     if (isProject(dir)) {
       found.push(dir);
+      for (const w of workspacePackages(dir)) if (found.length < limit && !found.includes(w)) found.push(w);
       if (depth > 0) return; // do not descend into a project
     }
     if (depth >= 2) return;
@@ -240,4 +281,4 @@ function discover({ exclude = [], home = os.homedir(), limit = 100 } = {}) {
 // The script a project is usually started with.
 const mainScript = (scripts) => ['dev', 'start', 'serve', 'preview'].find((s) => Object.hasOwn(scripts, s)) ?? null;
 
-export { framework, gitBranch, inspect, withCommands, scanRoot, normalizePath, findProjectRoot, readPackage, discover, samePath, mainScript, SCRIPT_NAME };
+export { framework, gitBranch, inspect, withCommands, workspacePackages, scanRoot, normalizePath, findProjectRoot, readPackage, discover, samePath, mainScript, SCRIPT_NAME };

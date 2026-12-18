@@ -2,7 +2,7 @@
 // keeps their output, and stops their whole process tree. A task is a program and its
 // arguments, never a shell string.
 
-import { spawn } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
 import { EventEmitter } from 'node:events';
 import { killTree } from './system.js';
 import { SCRIPT_NAME } from './projects.js';
@@ -44,8 +44,8 @@ class Runner extends EventEmitter {
       stdio: ['ignore', 'pipe', 'pipe'],
     });
     const run = {
-      key, id: ++this.seq, projectId: project.id, script, pid: child.pid, status: 'running',
-      startedAt: Date.now(), exitCode: null, lines: [], lineCount: 0, logPort: null, child,
+      key, id: ++this.seq, projectId: project.id, script, service: task.service ?? null, stopCommand: task.stop ?? null, pid: child.pid, status: 'running',
+      cwd: project.path, startedAt: Date.now(), exitCode: null, lines: [], lineCount: 0, logPort: null, child,
     };
     this.runs.set(key, run);
     this.log(run, 'system', `$ ${[program, ...args].join(' ')}`);
@@ -92,11 +92,15 @@ class Runner extends EventEmitter {
     if (!run || run.status !== 'running') throw new Error(`"${script}" is not running`);
     run.stopped = true; // a forced stop exits with code 1; it is not a failure
     await killTree(run.pid);
+    await stopCommand(run);
   }
 
   async stopAll() {
     const running = [...this.runs.values()].filter((r) => r.status === 'running');
-    await Promise.allSettled(running.map((r) => killTree(r.pid)));
+    await Promise.allSettled(running.map(async (r) => {
+      await killTree(r.pid);
+      await stopCommand(r);
+    }));
   }
 
   forProject(projectId) {
@@ -116,9 +120,19 @@ class Runner extends EventEmitter {
   }
 
   public(run) {
-    const { child, lines, ...rest } = run;
+    const { child, lines, stopCommand: _stop, ...rest } = run;
     return rest;
   }
+}
+
+// Some tasks need one more command once their process is gone: `docker compose up` leaves its
+// container running when the CLI is killed, so `docker compose stop <service>` follows.
+function stopCommand(run) {
+  const c = run.stopCommand;
+  if (!c) return Promise.resolve();
+  return new Promise((resolve) => {
+    execFile(c.program, c.args, { cwd: run.cwd, timeout: 60000, windowsHide: true }, () => resolve(undefined));
+  });
 }
 
 const PROGRAM = /^[A-Za-z0-9_.:/\\@+-]{1,300}$/;

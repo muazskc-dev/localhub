@@ -78,9 +78,9 @@ test('parseDockerPs reads published TCP ports per container', () => {
     'not json',
   ].join('\n');
   assert.deepEqual(s.parseDockerPs(text), [
-    { id: 'abc123def456', name: 'db', image: 'postgres:17', ports: [5432] },
-    { id: 'fff000fff000', name: 'cache', image: 'redis', ports: [] },
-    { id: '111222333444', name: 'web', image: 'nginx', ports: [8080, 8443] },
+    { id: 'abc123def456', name: 'db', image: 'postgres:17', ports: [5432], composeDir: null, service: null },
+    { id: 'fff000fff000', name: 'cache', image: 'redis', ports: [], composeDir: null, service: null },
+    { id: '111222333444', name: 'web', image: 'nginx', ports: [8080, 8443], composeDir: null, service: null },
   ]);
   assert.ok(s.isDockerProcess('com.docker.backend.exe') && s.isDockerProcess('docker-proxy') && !s.isDockerProcess('node'));
 });

@@ -10,7 +10,7 @@ import { isAutostart, setAutostart } from './autostart.js';
 import { assignHosts } from './names.js';
 
 const NUMBERS = new Set(['port', 'staleHours', 'logLines']);
-const LISTS = { scanPorts: Number, hiddenScripts: String };
+const LISTS = { scanPorts: Number, hiddenScripts: String, startTogether: String };
 
 /** ["port=3000", "expose=true", "args.dev=--host", "commands.dev=air -c .air.toml", "envFile="] -> a settings patch (values still unvalidated). */
 export function parseSets(list = []) {
@@ -36,7 +36,7 @@ export function parseSets(list = []) {
 const print = (obj) => {
   for (const [k, v] of Object.entries(obj)) if (v !== undefined) console.log(`${k.padEnd(16)} ${typeof v === 'object' && v !== null ? JSON.stringify(v) : v}`);
 };
-const PROJECT_KEYS = ['name', 'path', 'url', 'kind', 'defaultScript', 'args', 'commands', 'pm', 'port', 'expose', 'nodeEnv', 'envFile', 'autoStart', 'restartOnCrash', 'openOnReady', 'notify', 'displayName', 'hiddenScripts'];
+const PROJECT_KEYS = ['name', 'path', 'url', 'kind', 'defaultScript', 'args', 'commands', 'pm', 'port', 'expose', 'nodeEnv', 'envFile', 'autoStart', 'restartOnCrash', 'openOnReady', 'notify', 'displayName', 'hiddenScripts', 'startTogether'];
 // The API's project view names the chosen package manager pmOverride; config.json names it pm.
 const pick = (p) => Object.fromEntries(PROJECT_KEYS.map((k) => [k, k === 'pm' && 'pmOverride' in p ? p.pmOverride : p[k]]).filter(([, v]) => v != null));
 

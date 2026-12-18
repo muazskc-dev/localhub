@@ -5,6 +5,7 @@
 // detect(dir) -> null | { kind, name, framework, tasks: { [name]: Task }, main, install, needsInstall }
 // Task = { kind, program, args, display }: a program and its arguments, never a shell string.
 
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -166,10 +167,79 @@ function rust(dir) {
   };
 }
 
-const ADAPTERS = [python, go, rust];
+// ---------- Docker Compose ----------
+
+const COMPOSE_FILES = ['compose.yaml', 'compose.yml', 'docker-compose.yml', 'docker-compose.yaml'];
+
+// Services from `docker compose config` (Compose reads its own file; LocalHub parses no YAML),
+// ordered so a service comes after the ones it depends on. Cached per file until it changes;
+// a failure (no Docker) is tried again after 30 s.
+const composeCache = new Map();
+function composeServices(dir, file) {
+  const full = path.join(dir, file);
+  const stamp = fs.statSync(full).mtimeMs;
+  const hit = composeCache.get(full);
+  if (hit && hit.stamp === stamp && (!hit.error || Date.now() - hit.at < 30_000)) return hit;
+  let entry;
+  try {
+    const out = execFileSync('docker', ['compose', '-f', file, 'config', '--format', 'json'], { cwd: dir, timeout: 8000, windowsHide: true, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+    entry = { stamp, at: Date.now(), services: orderServices(JSON.parse(out).services || {}), error: null };
+  } catch (err) {
+    const message = err.code === 'ENOENT' ? 'Docker is not installed' : String(err.stderr || err.message).trim().split('\n')[0].slice(0, 300);
+    entry = { stamp, at: Date.now(), services: [], error: message || 'docker compose failed' };
+  }
+  composeCache.set(full, entry);
+  return entry;
+}
+
+// [{ name, ports, dependsOn }] with dependencies first (in file order otherwise).
+function orderServices(services) {
+  const list = Object.entries(services).map(([name, s]) => ({
+    name,
+    ports: [...new Set((s.ports || []).map((p) => Number(p.published)).filter((n) => n > 0))],
+    dependsOn: Array.isArray(s.depends_on) ? s.depends_on : Object.keys(s.depends_on || {}),
+  }));
+  const out = [];
+  const visit = (svc, seen = new Set()) => {
+    if (out.includes(svc) || seen.has(svc)) return;
+    seen.add(svc);
+    for (const d of svc.dependsOn) {
+      const dep = list.find((x) => x.name === d);
+      if (dep) visit(dep, seen);
+    }
+    out.push(svc);
+  };
+  list.forEach((s) => visit(s));
+  return out;
+}
+
+function compose(dir) {
+  const file = COMPOSE_FILES.find((f) => exists(dir, f));
+  if (!file) return null;
+  const { services, error } = composeServices(dir, file);
+  const tasks = {};
+  for (const svc of services) {
+    const t = task('compose', 'docker', ['compose', '-f', file, 'up', svc.name]);
+    const stop = task('compose', 'docker', ['compose', '-f', file, 'stop', svc.name]);
+    if (t && stop) tasks[svc.name] = { ...t, display: `docker compose up ${svc.name}`, service: svc.name, ports: svc.ports, stop };
+  }
+  return {
+    kind: 'compose',
+    name: path.basename(dir),
+    framework: null,
+    tasks,
+    main: null,
+    install: task('compose', 'docker', ['compose', '-f', file, 'pull']),
+    needsInstall: null,
+    composeError: error,
+    services: services.filter((s) => tasks[s.name]).map((s) => s.name),
+  };
+}
+
+const ADAPTERS = [python, go, rust, compose];
 
 // Files that make a folder a project, for scanning and for finding a project from a path.
-const MARKERS = ['package.json', 'pyproject.toml', 'requirements.txt', 'manage.py', 'go.mod', 'Cargo.toml'];
+const MARKERS = ['package.json', 'pyproject.toml', 'requirements.txt', 'manage.py', 'go.mod', 'Cargo.toml', ...COMPOSE_FILES];
 
 function detectAll(dir) {
   return ADAPTERS.map((a) => a(dir)).filter(Boolean);
@@ -181,4 +251,4 @@ function customTask(line) {
   return { kind: 'custom', program, args, display: line };
 }
 
-export { detectAll, customTask, MARKERS, pythonLauncher, fastapiTarget };
+export { detectAll, customTask, MARKERS, pythonLauncher, fastapiTarget, orderServices };

@@ -49,6 +49,12 @@ export const TOOLS = [
     annotations: { destructiveHint: false },
   },
   {
+    name: 'start_project',
+    description: 'Start a project\'s whole stack in order (its "Start together" list: Compose services, then its main task, or the order the user set), waiting for each step to be ready. Says which step failed, if one did.',
+    inputSchema: { type: 'object', properties: { project: projectArg }, required: ['project'] },
+    annotations: { destructiveHint: false },
+  },
+  {
     name: 'stop_script',
     description: 'Stop a running script of a registered project and its child processes.',
     inputSchema: { type: 'object', properties: { project: projectArg, script: { type: 'string' } }, required: ['project', 'script'] },
@@ -161,6 +167,10 @@ export async function callTool(api, name, args = {}) {
         if (c) throw new ToolError(`${err.message}. Call again with force: true to stop ${c.name || 'it'} (PID ${c.pid}) first.`);
         throw err;
       }
+    }
+    case 'start_project': {
+      const project = await findProject(api, args.project);
+      return api.post('/api/projects/start-together', { id: project.id });
     }
     case 'stop_script': {
       const project = await findProject(api, args.project);

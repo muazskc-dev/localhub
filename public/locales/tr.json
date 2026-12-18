@@ -713,5 +713,15 @@
   "projects.runCommand": "{command} çalıştır",
   "projects.noTasks": "Henüz çalıştırılacak bir şey yok. Projenin ayarlarından bir komut ekle.",
   "ps.commands": "Komutlar",
-  "ps.commandsHint": "Her satıra bir tane: bir ad, iki nokta, sonra komut; örneğin dev: air -c .air.toml. Yalnızca harf, rakam ve - _ = . : / @ , +; && ya da | olmaz."
+  "ps.commandsHint": "Her satıra bir tane: bir ad, iki nokta, sonra komut; örneğin dev: air -c .air.toml. Yalnızca harf, rakam ve - _ = . : / @ , +; && ya da | olmaz.",
+  "projects.startTogether": "Hepsini Başlat",
+  "projects.stopAll": "Hepsini Durdur",
+  "projects.starting": "{project} başlatılıyor: {steps}",
+  "projects.stepFailed": "{script} başlamadı: {reason}. Sonraki adımlar başlatılmadı.",
+  "projects.allStarted": "{project} içindeki her şey çalışıyor.",
+  "projects.allStopped": "{project} durduruldu.",
+  "projects.composeError": "Docker Compose servisleri okunamadı: {reason}.",
+  "ps.together": "Birlikte başlat",
+  "ps.togetherHint": "Sırayla başlatılacak görevler, virgülle ayrılmış; her biri bir öncekinin hazır olmasını bekler. Boşsa: önce Compose servisleri, sonra ana görev.",
+  "tui.hint.together": "hepsini başlat"
 }

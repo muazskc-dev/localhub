@@ -78,13 +78,16 @@ function annotate(ports, { procs, runs, projects, labels, containers = [], portS
   for (const run of runs) for (const pid of descendants(run.pid, procs)) owners.set(pid, run);
 
   return ports.map((p) => {
-    const run = owners.get(p.pid);
-    const project = run ? projects.find((x) => x.id === run.projectId) : null;
-    const orphan = !run && isOrphan(p, procs);
     const docker = isDockerProcess(p.name);
     const container = docker ? containers.find((c) => c.ports.includes(p.port)) : null;
-    const source = run ? 'localhub'
-      : docker ? 'docker'
+    // A Compose container belongs to the project in its folder, and to that service's run.
+    const composeProject = container?.composeDir ? projects.find((x) => samePath(x.path, container.composeDir)) : null;
+    const run = owners.get(p.pid) ?? (composeProject ? runs.find((r) => r.projectId === composeProject.id && r.service === container.service) : undefined);
+    const project = run ? projects.find((x) => x.id === run.projectId) : composeProject;
+    const orphan = !run && isOrphan(p, procs);
+    // Docker first: its port proxy is never stopped as a process, even for a service LocalHub runs.
+    const source = docker ? 'docker'
+      : run ? 'localhub'
       : p.protected?.startsWith('LocalHub') ? 'self'
       : p.protected ? 'system'
       : orphan ? 'orphan'
@@ -95,6 +98,7 @@ function annotate(ports, { procs, runs, projects, labels, containers = [], portS
       source,
       run: run ? { projectId: run.projectId, script: run.script } : null,
       project: project ? { id: project.id, name: project.name, path: project.path } : projectFor(p, projects),
+      service: container?.service ?? null,
       stale: source !== 'localhub' && isDevProcess(p) && (p.uptime ?? 0) > staleSeconds,
       label: labels[p.port] || null,
       exposed: isExposed(p),

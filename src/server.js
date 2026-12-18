@@ -285,12 +285,56 @@ function createServer({ port, version, gateway: publicPorts = false, autoStart =
   // What a project's files give, plus the user's own commands from its settings.
   const infoOf = (p) => projects.withCommands(projects.inspect(p.path), p.commands);
 
+  // The tasks "Start together" runs, in order: the project's own list, else its Compose services
+  // (dependencies first) and then its main task.
+  function startList(p, info = infoOf(p)) {
+    const list = p.startTogether?.length ? p.startTogether : [...info.services, ...(info.main && !info.services.includes(info.main) ? [info.main] : [])];
+    return list.filter((s) => Object.hasOwn(info.tasks, s));
+  }
+
+  // Starts the list one by one. A step is ready once LocalHub sees its port, its output prints an
+  // address, it ends with exit code 0 (a migration), or it still runs after 10 s (a worker with
+  // no port); it fails when it exits with an error or cannot start. Already running steps are kept.
+  async function startTogether(p) {
+    const steps = [];
+    for (const script of startList(p)) {
+      const current = runner.forProject(p.id).find((r) => r.script === script && r.status === 'running');
+      if (current) {
+        steps.push({ script, state: 'running' });
+        continue;
+      }
+      let run;
+      try {
+        run = await startScript(p, script);
+      } catch (err) {
+        return { steps, failed: { script, reason: err.message } };
+      }
+      const reason = await waitReady(p, run);
+      if (reason) return { steps, failed: { script, reason } };
+      steps.push({ script, state: 'started' });
+    }
+    return { steps, failed: null };
+  }
+
+  async function waitReady(p, run) {
+    for (let i = 0; i < 10; i++) {
+      await new Promise((r) => setTimeout(r, 1000));
+      const now = runner.forProject(p.id).find((r) => r.id === run.id);
+      if (!now) return 'it was removed';
+      if (now.status !== 'running') return now.exitCode === 0 ? null : `it exited with code ${now.exitCode ?? 'unknown'}`;
+      if (now.logPort) return null;
+      const ports = await portsView().catch(() => []);
+      if (ports.some((x) => x.run?.projectId === p.id && x.run.script === run.script)) return null;
+    }
+    return null;
+  }
+
   function projectView(p) {
     const info = infoOf(p);
     return {
       ...p, ...info, id: p.id, path: p.path, name: p.displayName || info.name, packageName: info.name,
       pm: p.pm || info.pm, pmOverride: p.pm ?? null, pmDetected: info.pm, envFiles: envFiles(p.path), url: addressOf(p.host), runs: runner.forProject(p.id),
-      usage: usage.of(p.id),
+      usage: usage.of(p.id), startList: startList(p, info),
     };
   }
 
@@ -302,7 +346,8 @@ function createServer({ port, version, gateway: publicPorts = false, autoStart =
     const task = script === 'install' ? info.install : Object.hasOwn(info.tasks, script) ? info.tasks[script] : null;
     if (!task) throw new HttpError(400, script === 'install' ? 'Nothing to install for this project' : 'Unknown script');
     const port = p.port ?? p.lastPort;
-    if (script !== 'install' && port) {
+    // Docker reports its own port conflicts for Compose services.
+    if (script !== 'install' && task.kind !== 'compose' && port) {
       const owner = (await portsView()).find((x) => x.port === port && x.source !== 'localhub');
       if (owner && !force) throw new HttpError(409, `Port ${port} is in use by ${owner.name || 'another process'} (PID ${owner.pid})`, { conflict: owner });
       if (owner) {
@@ -482,6 +527,23 @@ function createServer({ port, version, gateway: publicPorts = false, autoStart =
     'POST /api/run': async (req) => {
       const { id, script, force } = await readJson(req);
       return { run: await startScript(getProject(id), script, { force: force === true }) };
+    },
+    'POST /api/projects/start-together': async (req) => {
+      const p = getProject((await readJson(req)).id);
+      const result = await startTogether(p);
+      record('start-together', { project: p.name, projectId: p.id, failed: result.failed?.script ?? null });
+      return result;
+    },
+    // Stops the project's running tasks: others first, then the "Start together" ones in reverse.
+    'POST /api/projects/stop-all': async (req) => {
+      const p = getProject((await readJson(req)).id);
+      const order = startList(p).reverse();
+      const running = runner.forProject(p.id).filter((r) => r.status === 'running').sort((a, b) => order.indexOf(a.script) - order.indexOf(b.script));
+      for (const r of running) {
+        cancelRestart(p.id, r.script);
+        await runner.stop(p.id, r.script).catch(() => {});
+      }
+      return { stopped: running.map((r) => r.script) };
     },
     'POST /api/stop': async (req) => {
       const { id, script } = await readJson(req);
