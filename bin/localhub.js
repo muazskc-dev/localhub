@@ -21,8 +21,8 @@ const HELP = `LocalHub ${version} - run and manage your local dev projects and p
 Usage (localhub works as an alias of lochub):
   lochub [--port <n>]               Open the terminal UI and the web panel (http://127.0.0.1:${DEFAULT_PORT})
   lochub --web [--no-open]          Start only the web panel (also used when not in a terminal)
-  lochub run [<script>] [--force]   Run a script of the project in this folder (default: dev, start,
-                                    serve or preview) through LocalHub; Ctrl+C stops it
+  lochub run [<task>] [--force]     Run a task of the project in this folder (default: its main task,
+                                    such as dev, runserver, go run . or cargo run); Ctrl+C stops it
   lochub ports [--json]             List listening TCP ports and their processes
   lochub kill <port> [--yes]        Stop the process tree listening on <port>
   lochub scan [<cidr>] [--ports a,b] Find open dev ports on your local network (private ranges only)
@@ -255,16 +255,15 @@ async function main() {
   const { values: flags, positionals: [command, arg] } = parsed;
   if (flags.help) return console.log(HELP);
   if (flags.version) return console.log(version);
+  // One check for every command: a bad --port is an error, never silently the default.
+  const port = flags.port === undefined ? DEFAULT_PORT : /^\d+$/.test(flags.port) ? Number(flags.port) : NaN;
+  if (!Number.isInteger(port) || port < 1 || port > 65535) fail('--port must be 1-65535');
   if (command === undefined) {
     if (flags.web || !process.stdin.isTTY || !process.stdout.isTTY) return cmdServe(flags);
-    const port = flags.port === undefined ? DEFAULT_PORT : Number(flags.port);
-    if (!Number.isInteger(port) || port < 1 || port > 65535) fail('--port must be 1-65535');
     const { runTui } = await import('../src/tui/index.js');
     return runTui({ port, version, lang: flags.lang });
   }
   if (command === 'run') {
-    const port = flags.port === undefined ? DEFAULT_PORT : Number(flags.port);
-    if (!Number.isInteger(port) || port < 1 || port > 65535) fail('--port must be 1-65535');
     const { runCommand } = await import('../src/run.js');
     process.exit(await runCommand({ script: arg, port, version, force: flags.force, yes: flags.yes }));
   }
@@ -273,7 +272,6 @@ async function main() {
   if (command === 'scan') return cmdScan(arg, flags);
   if (command === 'trust' || command === 'untrust') return cmdTrust(command);
   if (['share', 'shares', 'unshare', 'tunnel'].includes(command)) {
-    const port = flags.port === undefined ? DEFAULT_PORT : Number(flags.port);
     const cli = await import('../src/cli-share.js');
     if (command === 'shares') return cli.sharesCommand({ port, json: flags.json });
     if (command === 'unshare') return cli.unshareCommand({ port, id: arg });
@@ -282,7 +280,6 @@ async function main() {
     process.exit(await cli.shareCommand({ what: arg, port, version, password, expires: flags.expires, viewOnly: flags['view-only'], domain: flags.domain, yes: flags.yes }));
   }
   if (['project', 'settings', 'port'].includes(command)) {
-    const port = flags.port === undefined ? DEFAULT_PORT : Number(flags.port);
     const cli = await import('../src/cli-settings.js');
     if (command === 'project') return cli.projectCommand({ port, what: arg, sets: flags.set, json: flags.json });
     if (command === 'settings') return cli.settingsCommand({ port, sets: flags.set, json: flags.json });
@@ -290,11 +287,11 @@ async function main() {
   }
   if (command === 'update') {
     const { updateCli } = await import('../src/updates.js');
-    return updateCli({ version, port: flags.port === undefined ? DEFAULT_PORT : Number(flags.port), isRunning: isLocalHub });
+    return updateCli({ version, port: port, isRunning: isLocalHub });
   }
   if (command === 'mcp') {
     const { runMcp } = await import('../src/mcp.js');
-    return runMcp({ port: flags.port === undefined ? DEFAULT_PORT : Number(flags.port), version });
+    return runMcp({ port: port, version });
   }
   fail(`unknown command "${command}"\n\n${HELP}`);
 }

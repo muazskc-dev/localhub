@@ -81,14 +81,18 @@ function readJson(req) {
     }
     let size = 0;
     const chunks = [];
+    // Past the limit the rest is read and dropped, so the 413 answer still reaches the client
+    // (destroying the request would cut the connection before it is sent).
     req.on('data', (c) => {
+      if (size > MAX_BODY) return;
       size += c.length;
       if (size > MAX_BODY) {
+        chunks.length = 0;
         reject(new HttpError(413, 'Request body too large'));
-        req.destroy();
       } else chunks.push(c);
     });
     req.on('end', () => {
+      if (size > MAX_BODY) return;
       try {
         const body = JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}');
         if (!body || typeof body !== 'object' || Array.isArray(body)) throw new Error();

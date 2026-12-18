@@ -668,6 +668,11 @@ dialog::backdrop { background: oklch(0 0 0 / 0.5); }
   .fact { padding: 0 var(--s3); }
   .page-head h2 { font-size: 1.25rem; line-height: 26px; letter-spacing: -0.02em; }
   .dock-tools input { display: none; }
+  /* A project card's actions go under its name, so the name and address keep the full width. */
+  .project-head { flex-wrap: wrap; }
+  .project-head > .grow { flex: 1 1 calc(100% - 40px); min-width: 0; }
+  .project-head > .row { width: 100%; flex-wrap: wrap; justify-content: flex-end; }
+  .project-host { flex-wrap: wrap; }
 }
 
 @media (prefers-reduced-motion: reduce) {

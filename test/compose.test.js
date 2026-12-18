@@ -122,6 +122,10 @@ test('server: Start together runs steps in order, stops at a failing one, and St
     assert.deepEqual(failed.failed, { script: 'bad', reason: 'it exited with code 3' });
 
     assert.deepEqual(await call('/api/projects/stop-all', { id: p.id }), { stopped: ['api'] });
+
+    // An oversized body gets a 413 answer, not a cut connection.
+    const big = await fetch(`http://127.0.0.1:${port}/api/settings`, { method: 'POST', body: JSON.stringify({ x: 'a'.repeat(200_000) }), headers: { origin: `http://127.0.0.1:${port}`, 'content-type': 'application/json', 'x-localhub-token': token } });
+    assert.equal(big.status, 413);
   } finally {
     await server.shutdown();
   }

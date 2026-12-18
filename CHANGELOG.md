@@ -41,6 +41,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - The `lochub run` header kept its right edge when the folder path is longer than the box.
 - When the LocalHub behind an open panel has been stopped, actions such as a network scan now
   say so and how to start it again, instead of "Failed to fetch".
+- On a narrow screen a project's address was broken into one letter per line; a card's actions
+  now go under its name.
+- A request body over the limit gets a 413 answer instead of a cut connection.
+- A wrong `--port` (such as `--port 70000`) is an error for every command, never the default port.
 
 ## [0.9.1] - 2026-12-18
 
