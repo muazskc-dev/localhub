@@ -43,7 +43,7 @@ const STATIC = {
 };
 const LOCALES = ['en', 'tr', 'zh-CN', 'ja', 'es', 'fr', 'ru', 'pt-BR'];
 for (const l of LOCALES) STATIC[`/locales/${l}.json`] = [`locales/${l}.json`, 'application/json; charset=utf-8'];
-const MODULES = ['core', 'overview', 'projects', 'ports', 'network', 'shares', 'updates', 'settings', 'dock', 'palette'];
+const MODULES = ['core', 'sidebar', 'overview', 'projects', 'ports', 'network', 'shares', 'updates', 'settings', 'dock', 'palette'];
 for (const m of MODULES) STATIC[`/js/${m}.js`] = [`js/${m}.js`, 'text/javascript; charset=utf-8'];
 // Read once at start: an update installed in the background replaces these files on disk, and
 // this LocalHub must keep serving the panel of its own version until it restarts.
@@ -269,6 +269,8 @@ function createServer({ port, version, gateway: publicPorts = false, autoStart =
       hostname: os.hostname(), platform: process.platform, arch: process.arch, node: process.version,
       version, pid: process.pid, configDir: config.configDir(),
       history: machine, dev: usage.dev(),
+      // For the Overview's configuration card: are named addresses on ports 80/443, and is HTTPS trusted.
+      addresses: { http: gatewayPorts.http, https: gatewayPorts.https, tls: gatewayPorts.tls, panelPort: port },
     };
   }
 

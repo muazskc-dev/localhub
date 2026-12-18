@@ -21,6 +21,24 @@ export function renderProjects() {
   ]);
   if (state.suggestions === undefined) loadSuggestions();
   keepFocus(body, () => body.replaceChildren(projectsBody()));
+  // Opened from the project list on the left: bring that card into view and mark it for a moment.
+  if (state.scrollToProject) {
+    const card = body.querySelector(`[data-project="${CSS.escape(state.scrollToProject)}"]`);
+    // The suggestions card loads later and pushes the cards down: scroll again once it is there.
+    if (state.suggestions !== null) state.scrollToProject = null;
+    card?.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    card?.classList.add('flash');
+    setTimeout(() => card?.classList.remove('flash'), 1600);
+  }
+}
+
+export async function openInEditor(p) {
+  try {
+    const r = await api('POST', '/api/projects/editor', { id: p.id });
+    toast(t('projects.editorOpened', { project: p.name, editor: t(`settings.editor.${r.editor}`) }));
+  } catch (err) {
+    toast(err.message, 'error');
+  }
 }
 
 // ---------- suggestions ----------
@@ -141,14 +159,16 @@ function projectCard(p) {
           : button(t('action.run'), () => runScript(p, name), { iconName: 'play', label: t('action.runScript', { script: name, project: p.name }) })));
   });
 
-  return el('li', { class: 'card project', 'data-running': String(running) },
+  return el('li', { class: 'card project', 'data-running': String(running), 'data-project': p.id },
     el('div', { class: 'project-head' },
       iconButton(p.favorite ? 'starFill' : 'star', t(p.favorite ? 'projects.unfavorite' : 'projects.favorite', { project: p.name }), () => toggleFavorite(p), { pressed: !!p.favorite }),
       el('div', { class: 'grow' },
         el('div', { class: 'project-title' }, el('h3', { text: p.name }), projectStatus(p),
           ports.map((port) => el('a', { class: 'port-link', href: urlFor(port), target: '_blank', rel: 'noreferrer', text: `:${port}`, 'aria-label': t('action.openPortOf', { project: p.name, port: String(port) }) }))),
         el('div', { class: 'project-meta' },
+          p.framework && badge(p.framework, 'blue'),
           p.pm && badge(p.pm, null, 'mono'),
+          p.branch && el('span', { class: 'branch mono', title: t('projects.branch'), text: p.branch }),
           !running && p.lastPort && el('span', { class: 'mono', title: t('projects.lastPort'), text: `:${p.lastPort}` }),
           el('span', { class: 'project-path', title: p.path, text: p.path })),
         p.url && el('div', { class: 'project-host' },
@@ -159,6 +179,7 @@ function projectCard(p) {
       el('div', { class: 'row nowrap' },
         installRun && iconButton('terminal', t('projects.installOutput'), () => openLog(p.id, 'install')),
         iconButton('gear', t('ps.title', { project: p.name }), () => openProjectSettings(p)),
+        iconButton('code', t('projects.openEditor', { project: p.name }), () => openInEditor(p)),
         iconButton('folderOpen', t('projects.openFolder'), () => openFolder(p)),
         iconButton('trash', t('projects.remove', { project: p.name }), () => removeProject(p), { tone: 'danger' }))),
     p.needsInstall && el('div', { class: 'note' },

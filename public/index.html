@@ -15,7 +15,10 @@
   <a class="skip-link btn" href="#main" data-i18n="skip">Skip to content</a>
 
   <div class="app" id="app">
-    <aside class="sidebar" id="sidebar" aria-label="LocalHub">
+    <!-- Top: brand, the pages as tabs, tools. Left: the projects. Right: the page. -->
+    <header class="appbar">
+      <button class="icon-btn menu-btn" type="button" id="menu"></button>
+      <button class="icon-btn collapse-btn" type="button" id="collapse"></button>
       <div class="brand">
         <svg class="logo" viewBox="0 0 32 32" aria-hidden="true">
           <path d="M2 3.876H30L16 28.124Z" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linejoin="round"/>
@@ -24,42 +27,44 @@
         <span class="brand-name">LocalHub</span>
         <span class="brand-version mono" id="version"></span>
       </div>
+      <nav class="tabs" id="nav" aria-label="Main"></nav>
+      <div class="appbar-tools">
+        <div class="search" id="search-box">
+          <label for="search" class="sr-only" data-i18n="search.label">Search</label>
+          <input id="search" type="search" autocomplete="off" spellcheck="false">
+          <kbd aria-hidden="true">/</kbd>
+        </div>
+        <button class="icon-btn" type="button" id="refresh"></button>
+        <button class="btn palette-btn" data-size="small" type="button" id="palette-open"></button>
+        <button class="icon-btn" type="button" id="theme-toggle"></button>
+      </div>
+    </header>
 
-      <nav class="nav" id="nav" aria-label="Main"></nav>
+    <aside class="sidebar" id="sidebar" aria-labelledby="side-title">
+      <h2 class="sr-only" id="side-title" data-i18n="side.title">Projects</h2>
+      <button class="btn side-add" type="button" id="side-add"></button>
+      <div class="side-search">
+        <label for="side-filter" class="sr-only" data-i18n="side.search">Filter projects</label>
+        <input id="side-filter" type="search" autocomplete="off" spellcheck="false">
+      </div>
+      <div class="side-chips" id="side-chips"></div>
+      <div class="side-list" id="side-list"></div>
 
       <section class="meters" id="meters" aria-labelledby="meters-title">
-        <h2 class="eyebrow" id="meters-title" data-i18n="system.title">This Computer</h2>
+        <h2 class="caps" id="meters-title" data-i18n="system.title">This Computer</h2>
         <div id="meters-body"></div>
       </section>
-
       <div class="sidebar-foot">
         <span class="connection" id="connection" role="status"></span>
-        <div class="row nowrap">
-          <label for="lang-quick" class="sr-only" data-i18n="settings.language">Language</label>
-          <select id="lang-quick" class="select-compact"></select>
-          <button class="icon-btn" type="button" id="theme-toggle"></button>
-          <button class="icon-btn collapse-btn" type="button" id="collapse"></button>
-        </div>
+        <span class="updated caps" id="updated" aria-live="polite"></span>
+        <label for="lang-quick" class="sr-only" data-i18n="settings.language">Language</label>
+        <select id="lang-quick" class="select-compact"></select>
       </div>
     </aside>
     <div class="scrim" id="scrim" hidden></div>
 
     <div class="workspace">
-      <header class="topbar">
-        <button class="icon-btn menu-btn" type="button" id="menu"></button>
-        <h1 class="page-title" id="page-title"></h1>
-        <div class="topbar-tools">
-          <div class="search" id="search-box">
-            <label for="search" class="sr-only" data-i18n="search.label">Search</label>
-            <input id="search" type="search" autocomplete="off" spellcheck="false">
-            <kbd aria-hidden="true">/</kbd>
-          </div>
-          <span class="updated small muted" id="updated" aria-live="polite"></span>
-          <button class="btn" data-size="small" type="button" id="refresh"></button>
-          <button class="btn palette-btn" data-size="small" type="button" id="palette-open"></button>
-        </div>
-      </header>
-
+      <h1 class="sr-only" id="page-title"></h1>
       <div class="body">
         <main id="main" tabindex="-1">
           <section class="page" id="page-overview" hidden></section>

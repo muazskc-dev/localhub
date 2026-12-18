@@ -9,6 +9,7 @@ import { loadUpdates, renderUpdates, updateWaiting } from './js/updates.js';
 import { renderSettings } from './js/settings.js';
 import { MAX_LOG_LINES, logLine, plain, renderDock } from './js/dock.js';
 import { openPalette, palette } from './js/palette.js';
+import { bindSelectPage, renderSidebar } from './js/sidebar.js';
 
 // ---------- navigation ----------
 
@@ -37,8 +38,8 @@ export function renderNav() {
   const orphans = ports.filter((p) => p.source === 'orphan').length;
   const counts = { projects: state.projects?.length, ports: state.ports ? ports.length : null, shares: state.shares?.shares?.length || null };
   $('nav').replaceChildren(...PAGES.map((p, i) => el('button', {
-    type: 'button', class: 'nav-item', 'aria-current': p === state.page ? 'page' : null,
-    title: prefs.collapsed ? t(`nav.${p}`) : null,
+    type: 'button', class: 'tab', 'aria-current': p === state.page ? 'page' : null,
+    title: `${t(`nav.${p}`)} (${i + 1})`,
     on: { click: () => selectPage(p, { focus: true }) },
   },
   icon(PAGE_ICONS[p]),
@@ -46,8 +47,7 @@ export function renderNav() {
   p === 'projects' && running > 0 && el('span', { class: 'dot', 'data-tone': 'green', title: t('nav.runningCount', { count: running }) }),
   p === 'ports' && orphans > 0 && el('span', { class: 'nav-alert', title: t('nav.orphanCount', { count: orphans }) }),
   p === 'updates' && updateWaiting() && el('span', { class: 'badge nav-new', 'data-tone': 'blue', text: t('updates.new') }),
-  counts[p] != null && el('span', { class: 'nav-count', text: fmtNum(counts[p]) }),
-  el('kbd', { class: 'nav-key', 'aria-hidden': 'true', text: String(i + 1) }))));
+  counts[p] != null && el('span', { class: 'nav-count', text: fmtNum(counts[p]) }))));
 }
 
 function renderMeters() {
@@ -79,6 +79,7 @@ function renderChrome() {
   $('connection').replaceChildren(dot(state.connected ? 'green' : 'red'), el('span', { class: 'connection-text', text: t(state.connected ? 'status.connected' : 'status.offline') }));
   $('connection').title = t(state.connected ? 'status.connected' : 'status.offline');
   renderNav();
+  renderSidebar();
   renderMeters();
 }
 
@@ -122,14 +123,17 @@ function renderStatic() {
   $('theme-toggle').replaceChildren(icon(theme === 'auto' ? 'monitor' : theme === 'light' ? 'sun' : 'moon'));
   $('theme-toggle').setAttribute('aria-label', t('theme.toggle', { theme: t(`theme.${theme}`), next: t(`theme.${next}`) }));
   $('theme-toggle').title = $('theme-toggle').getAttribute('aria-label');
-  $('collapse').replaceChildren(icon('chevronLeft'));
+  $('collapse').replaceChildren(icon(prefs.collapsed ? 'chevronRight' : 'chevronLeft'));
   $('collapse').setAttribute('aria-label', t(prefs.collapsed ? 'sidebar.expand' : 'sidebar.collapse'));
   $('collapse').title = $('collapse').getAttribute('aria-label');
   $('collapse').setAttribute('aria-expanded', String(!prefs.collapsed));
   $('menu').replaceChildren(icon('menu'));
   $('menu').setAttribute('aria-label', t('sidebar.menu'));
-  $('refresh').replaceChildren(icon('refresh'), el('span', { class: 'label', text: t('action.refresh') }));
+  $('refresh').replaceChildren(icon('refresh'));
   $('refresh').title = `${t('action.refresh')} (R)`;
+  $('refresh').setAttribute('aria-label', t('action.refresh'));
+  $('side-add').replaceChildren(icon('plus'), t('projects.add'));
+  $('side-filter').placeholder = t('side.search');
   $('palette-open').replaceChildren(icon('command'), el('span', { class: 'label', text: t('palette.open') }), el('kbd', { text: 'Ctrl K' }));
   $('palette-open').setAttribute('aria-label', `${t('palette.open')} (Ctrl+K)`);
 }
@@ -137,10 +141,13 @@ function renderStatic() {
 $('lang-quick').addEventListener('change', (e) => setLang(e.target.value));
 $('theme-toggle').addEventListener('click', () => setTheme({ auto: 'light', light: 'dark', dark: 'auto' }[currentTheme()]));
 $('collapse').addEventListener('click', toggleCollapsed);
-$('menu').addEventListener('click', () => { $('app').dataset.menu = 'open'; $('scrim').hidden = false; $('nav').querySelector('.nav-item')?.focus(); });
+$('menu').addEventListener('click', () => { $('app').dataset.menu = 'open'; $('scrim').hidden = false; $('side-add').focus(); });
 $('scrim').addEventListener('click', () => { $('app').dataset.menu = 'closed'; $('scrim').hidden = true; });
 $('palette-open').addEventListener('click', openPalette);
 $('refresh').addEventListener('click', refreshAll);
+$('side-filter').addEventListener('input', () => renderSidebar());
+$('side-add').addEventListener('click', () => { selectPage('projects'); $('add-path')?.focus(); });
+bindSelectPage(selectPage);
 $('search').addEventListener('input', render);
 
 export function clearSearch() {

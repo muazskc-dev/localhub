@@ -31,8 +31,11 @@ function hubCard(setting, card) {
     saveHub({ autoUpdate: e.target.checked });
   } } }), el('span', { class: 'sr-only', text: t('settings.autoUpdate') }));
   const scanPorts = el('input', { value: h.scanPorts.join(', '), spellcheck: 'false', 'aria-label': t('settings.scanPorts'), on: { change: (e) => saveHub({ scanPorts: e.target.value.split(/[\s,]+/).filter(Boolean).map(Number) }) } });
+  const editor = el('select', { 'aria-label': t('settings.editor'), on: { change: (e) => saveHub({ editor: e.target.value }) } },
+    ['vscode', 'cursor', 'windsurf'].map((v) => el('option', { value: v, selected: h.editor === v, text: t(`settings.editor.${v}`) })));
   return card('settings.localhub',
     setting('settings.autoUpdate', 'settings.autoUpdateHint', autoUpdate),
+    setting('settings.editor', 'settings.editorHint', editor),
     setting('settings.startAtLogin', 'settings.startAtLoginHint', box('startAtLogin', t('settings.startAtLogin'))),
     setting('settings.gatewayPorts', 'settings.gatewayHint', box('gatewayPorts', t('settings.gatewayPorts'))),
     setting('settings.staleHours', 'settings.staleHint', number('staleHours', t('settings.staleHours'), 1, 720)),

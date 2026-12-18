@@ -77,6 +77,8 @@ export function el(tag, props = {}, ...children) {
 // Static icon markup (never contains user data). 24x24, 1.5 stroke.
 const P = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const ICONS = {
+  code: P('<path d="m8 7-5 5 5 5M16 7l5 5-5 5"/>'),
+  chevronRight: P('<path d="m9 6 6 6-6 6"/>'),
   grid: P('<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>'),
   folder: P('<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>'),
   folderOpen: P('<path d="M3 17V7a2 2 0 0 1 2-2h4l2 2h6a2 2 0 0 1 2 2v1"/><path d="M3 17l2.4-6.4A1 1 0 0 1 6.3 10H21l-2.6 7.4a1 1 0 0 1-.9.6H4a1 1 0 0 1-1-1z"/>'),
@@ -119,6 +121,33 @@ export const icon = (name) => { const s = el('span'); s.innerHTML = ICONS[name];
 
 export function button(text, onClick, { variant, size = 'small', label, title, iconName, disabled } = {}) {
   return el('button', { type: 'button', class: 'btn', 'data-variant': variant, 'data-size': size, 'aria-label': label, title, disabled, on: { click: onClick } }, iconName && icon(iconName), text);
+}
+
+// A small chart of values over time: a line with a soft area under it. `max` fixes the top of the
+// scale (100 for percentages), so charts side by side compare; otherwise the largest value is.
+export function spark(values, { width = 120, height = 32, max = 0, label } = {}) {
+  const NS = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(NS, 'svg');
+  svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
+  svg.setAttribute('preserveAspectRatio', 'none');
+  svg.setAttribute('class', 'spark');
+  if (label) {
+    svg.setAttribute('role', 'img');
+    svg.setAttribute('aria-label', label);
+  } else svg.setAttribute('aria-hidden', 'true');
+  const v = values.length ? values.map((x) => x ?? 0) : [0];
+  const top = Math.max(max, ...v, 1);
+  const pts = v.map((y, i) => [v.length === 1 ? width : (i / (v.length - 1)) * width, height - 1 - (y / top) * (height - 2)]);
+  if (pts.length === 1) pts.unshift([0, pts[0][1]]);
+  const line = pts.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(1)} ${y.toFixed(1)}`).join(' ');
+  for (const [cls, d] of [['spark-area', `${line} L${width} ${height} L0 ${height} Z`], ['spark-line', line]]) {
+    const path = document.createElementNS(NS, 'path');
+    path.setAttribute('class', cls);
+    path.setAttribute('d', d);
+    path.setAttribute('vector-effect', 'non-scaling-stroke');
+    svg.append(path);
+  }
+  return svg;
 }
 
 export function iconButton(iconName, label, onClick, { pressed, tone } = {}) {
