@@ -22,7 +22,7 @@ function shown(f) {
 /** @param {Form} form */
 export function formView(form, W, H) {
   const labelW = Math.min(30, Math.max(12, ...form.fields.map((f) => width(f.label) + 2)));
-  const out = ['', `  ${paint('bold', form.title)}`, ''];
+  const out = ['']; // the title is on the pane's frame
   form.fields.forEach((f, i) => {
     const on = i === form.sel;
     out.push(`${on ? paint('yellow', ' ▌') : '  '}${paint(on ? 'bold' : 'reset', fit(f.label, labelW))} ${fit(shown(f), Math.max(8, W - labelW - 6))}`);

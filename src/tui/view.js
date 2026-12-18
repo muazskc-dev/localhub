@@ -225,7 +225,7 @@ function projectSide(s, W, H, t) {
     line('script', `${r.script}  ${run?.status === 'running' ? paint('green', tr('tui.runningCount', { count: 1 })) : failed(run) ? paint('red', tr('tui.exit', { code: run.exitCode })) : ''}`),
     '',
     ` ${paint('gray', fit('cpu', 11))}${paint('cyan', blocks(u.history.map((x) => x.cpu), Math.max(8, W - 24), 5))} ${String(u.cpu).padStart(5)}%`,
-    ` ${paint('gray', fit(tr('tui.detail.memory'), 11))}${paint('cyan', blocks(u.history.map((x) => x.mem), Math.max(8, W - 24)))} ${formatBytes(u.mem).padStart(6)}`,
+    ` ${paint('gray', fit(tr('tui.detail.memory'), 11))}${paint('cyan', blocks(u.history.map((x) => x.mem), Math.max(8, W - 24), Math.max(0, ...u.history.map((x) => x.mem)) * 1.5))} ${formatBytes(u.mem).padStart(6)}`,
   ];
   if (lines.length) out.push('', paint('gray', ` ${tr('tui.tab.logs')}`), ...lines.slice(-(H - out.length - 2)).map((l) => ` ${l.stream === 'err' ? paint('red', fit(l.text, W - 2)) : fit(l.text, W - 2)}`));
   return out;
