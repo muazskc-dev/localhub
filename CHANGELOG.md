@@ -4,7 +4,7 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.10.0] - 2026-12-18
 
 ### Added
 
@@ -15,8 +15,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Changed
 
-- **Panel:** the pages are tabs across the top; the left side lists the projects with their
-  state and port. The Overview says at once whether everything is fine, shows CPU, memory, disk
+- **Panel:** every project is a tab in the top bar, with its state and port; the pages stay in
+  the sidebar. The Overview says at once whether everything is fine, shows CPU, memory, disk
   and the dev servers over 10 minutes, every project in one table, problems, activity and the
   configuration.
 - **Terminal UI:** a one-line status bar, framed panes, and for Ports and Projects the details

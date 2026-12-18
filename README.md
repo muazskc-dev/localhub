@@ -218,8 +218,8 @@ remembers the choice, and `lochub --lang tr` picks one for a single run.
 
 ### Web panel
 
-The pages are tabs across the top. On the left are your projects with their state (UP, DOWN,
-ERR) and port, a filter and status chips; clicking one opens it on the Projects page.
+The pages are in the sidebar. Every project is a tab in the top bar, with its state (a green
+dot when it runs, red when it failed) and port; clicking one opens it on the Projects page.
 
 - **Overview:** one line that says whether everything is fine (running projects, CPU, memory,
   problems); CPU, memory, disk and your dev servers with their last 10 minutes; a table of every
@@ -247,12 +247,12 @@ ERR) and port, a filter and status chips; clicking one opens it on the Projects 
   devices.
 - **Shares:** what is shared, with its address, password, time left and requests.
 - **Output panel:** one tab per script, filter with highlighting, follow, copy, resize.
-- **System meters:** CPU, memory and disk of this computer at the bottom of the project list.
+- **System meters:** CPU, memory and disk of this computer at the bottom of the sidebar.
 - **Settings:** language, theme (system, light, dark), refresh interval, confirmations, editor,
   compact sidebar.
 
-Keyboard: `Ctrl+K` command palette, `/` search, `r` refresh, `1`–`7` pages, `[` hides the
-project list, `Esc` close.
+Keyboard: `Ctrl+K` command palette, `/` search, `r` refresh, `1`–`7` pages, `[` compact
+sidebar, `Esc` close.
 
 ![The ports each project holds, the details of one, then a dev server left behind by a closed terminal, cleaned up from the Overview](docs/media/ports.gif)
 
