@@ -2,7 +2,7 @@
 
 **All your local projects in one panel.**
 
-![LocalHub overview in dark mode: running scripts, listening ports, orphaned and stale counts, the scripts running now and recent activity](docs/screenshots/overview-dark.png)
+![A tour of LocalHub: the overview with running scripts and a failed test, the projects, the ports each project holds, and the release notes](docs/media/tour.gif)
 
 Run `lochub` and it finds the projects on your computer, the ones you have running and the ones in
 your code folders, and adds the ones you pick. From then on you start and stop them, open them,
@@ -66,12 +66,16 @@ lochub run build    # or any script from package.json
 
 ### Projects find you
 
+![LocalHub suggests the projects it found on the computer; picking four and choosing Add Selected lists them with their scripts](docs/media/discover.gif)
+
 LocalHub suggests projects it finds by itself: dev servers already running from a terminal,
 and projects in the usual code folders (your home folder, `~/dev`, `~/code`, `~/projects`,
 Desktop, Documents, Downloads and a few more, two levels deep). The Projects page lists them
 with one button to add them; in the terminal UI, `A` adds them.
 
 ### Named addresses
+
+![Starting the dev scripts of three projects from their cards, with live output below, then opening storefront.localhost](docs/media/run.gif)
 
 Every project gets an address of its own, whatever port its dev server picks:
 
@@ -110,6 +114,8 @@ that only listens on this computer, LocalHub tells you how to expose it (for exa
 
 ### When a script fails
 
+![A test run fails; the Overview shows the error in one line, and Copy for AI copies it for an assistant](docs/media/crash.gif)
+
 When a script exits with an error, the Overview shows it with the line that says what went
 wrong, the output, a rerun button and **Copy for AI**, which copies the command, the error and
 the last lines of output as a ready-to-paste prompt. Coding agents read the same through the
@@ -117,6 +123,8 @@ the last lines of output as a ready-to-paste prompt. Coding agents read the same
 tab is in the background.
 
 ### Project and port settings
+
+![The settings of a project: making it reachable from the network, starting it with LocalHub, restarting it when it crashes; then its QR code for a phone](docs/media/settings.gif)
 
 Every project has a settings dialog (the gear on its card, `s` in the terminal UI, or
 `lochub project`):
@@ -137,6 +145,8 @@ and 443, when a server counts as stale, output lines kept, ports the network sca
 **start LocalHub when I sign in**) are on the Settings page.
 
 ### Updates
+
+![The Updates page with the notes of every version, and the warning shown before automatic updates are turned off](docs/media/updates.gif)
 
 LocalHub keeps itself up to date. It asks npm for the newest version when it starts and every 6
 hours, installs a newer one in the background with the package manager you installed it with
@@ -179,6 +189,8 @@ lochub unshare all
 ```
 
 ### Terminal UI
+
+![The terminal UI: the ports LocalHub started, a port's details, the projects, a project's settings form, live logs, the command palette, the settings tab and switching languages](docs/media/tui.gif)
 
 `lochub` in a terminal opens a keyboard-driven dashboard with six tabs:
 
@@ -231,10 +243,11 @@ remembers the choice, and `lochub --lang tr` picks one for a single run.
 Keyboard: `Ctrl+K` command palette, `/` search, `r` refresh, `1`–`6` pages, `[` compact
 sidebar, `Esc` close.
 
-| Projects and output | Port details |
-|---|---|
-| ![Projects page with two running projects and the output panel](docs/screenshots/projects-dark.png) | ![Ports page with the details panel of port 5173](docs/screenshots/ports-dark.png) |
-| ![Overview in light mode](docs/screenshots/overview-light.png) | ![Ports page in light mode](docs/screenshots/ports-light.png) |
+![The ports each project holds, the details of one, then a dev server left behind by a closed terminal, cleaned up from the Overview](docs/media/ports.gif)
+
+![The command palette runs the build of a project, then the panel switches between Turkish, Japanese, Spanish and English](docs/media/palette.gif)
+
+![A scan of a local network range with the radar view](docs/media/network.gif)
 
 ### CLI
 
