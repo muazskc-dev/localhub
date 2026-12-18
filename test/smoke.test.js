@@ -309,7 +309,8 @@ test('panel assets, system info, activity and favorites', async () => {
   assert.ok(sys.memory.total > 0 && sys.cores > 0);
   assert.equal(sys.configDir, CONFIG_DIR);
 
-  const { activity } = await getJson('/api/activity');
+  assert.equal((await request(hubPort, { path: '/api/activity' })).status, 403, 'activity names share addresses: token only');
+  const { activity } = await json(request(hubPort, { path: '/api/activity', headers: { 'X-LocalHub-Token': token } }));
   const types = activity.map((e) => e.type);
   assert.ok(types.includes('project-add') && types.includes('run') && types.includes('kill'), types.join());
 

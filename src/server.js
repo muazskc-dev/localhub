@@ -259,10 +259,16 @@ function createServer({ port, version, gateway: publicPorts = false, autoStart =
 
   // CPU use since the previous call (the panel polls this), memory, and the disk holding the home folder.
   function systemView() {
-    const now = cpuTimes();
-    const total = now.total - lastCpu.total;
-    const cpu = total > 0 ? Math.round((1 - (now.idle - lastCpu.idle) / total) * 100) : null;
-    lastCpu = now;
+    // The 5-second sample, so several open panels see the same figure; a fresh reading only
+    // until the first sample exists.
+    const latest = machine.at(-1);
+    let cpu = latest?.cpu != null && Date.now() - latest.t < 10_000 ? Math.round(latest.cpu) : null;
+    if (cpu == null) {
+      const now = cpuTimes();
+      const total = now.total - lastCpu.total;
+      cpu = total > 0 ? Math.round((1 - (now.idle - lastCpu.idle) / total) * 100) : null;
+      lastCpu = now;
+    }
     let disk = null;
     try {
       const s = fs.statfsSync(os.homedir());
@@ -628,8 +634,8 @@ function createServer({ port, version, gateway: publicPorts = false, autoStart =
       return { labels: state.labels };
     },
 
-    // Opens the project folder in the editor through its URL scheme: no command line with the path in it.
-    // Opens the project folder in the editor, or one of its files at a line (from a log line).
+    // Opens the project folder in the editor, or one of its files at a line (from a log line),
+    // through the editor's URL scheme: no command line with the path in it.
     'POST /api/projects/editor': async (req) => {
       const body = await readJson(req);
       const p = getProject(body.id);
@@ -842,7 +848,8 @@ function createServer({ port, version, gateway: publicPorts = false, autoStart =
     const route = routes[`${req.method} ${url.pathname}`];
     if (!route) throw new HttpError(404, 'Not found');
     if (req.method !== 'GET') checkWrite(req);
-    else if (['/api/logs', '/api/failures', '/api/shares'].includes(url.pathname) && !tokenOk(req.headers['x-localhub-token'])) throw new HttpError(403, 'Missing or invalid token');
+    // Output, failures, shares and activity (which names share addresses) need the token too.
+    else if (['/api/logs', '/api/failures', '/api/shares', '/api/activity'].includes(url.pathname) && !tokenOk(req.headers['x-localhub-token'])) throw new HttpError(403, 'Missing or invalid token');
     send(res, 200, await route(req, url));
   }
 

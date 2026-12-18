@@ -469,13 +469,20 @@ async function killTree(pid, { graceMs = 3000 } = {}) {
   const accepted = await signal(targets(known), false);
   if (!(await waitForExit(targets(known), accepted ? graceMs : 300))) forced = true;
 
+  // A PID of the tree that has exited may already belong to another, unrelated process: a PID
+  // only counts while the process holding it started when the one LocalHub saw did.
+  const same = (p) => {
+    const was = known.get(p);
+    const now = procs.get(p);
+    if (!now) return false;
+    if (was.start == null || now.uptime == null) return true;
+    return Math.abs(at - now.uptime * 1000 - was.start) < 2500;
+  };
   for (let round = 0; round < 5; round++) {
-    if (round > 0) {
-      at = Date.now();
-      procs = await readProcesses();
-      growTree(known, procs, at, chain);
-    }
-    const alive = targets(known).filter(isAlive);
+    at = Date.now();
+    procs = await readProcesses();
+    if (round > 0) growTree(known, procs, at, chain);
+    const alive = targets(known).filter((p) => isAlive(p) && same(p));
     if (alive.length === 0) {
       if (round > 0) break; // always re-read once: a child may have started meanwhile
       continue;
@@ -485,7 +492,9 @@ async function killTree(pid, { graceMs = 3000 } = {}) {
     await waitForExit(alive, 3000);
   }
   const tree = [...known.keys()];
-  if (targets(known).some(isAlive)) {
+  at = Date.now();
+  procs = await readProcesses();
+  if (targets(known).some((p) => isAlive(p) && same(p))) {
     throw Object.assign(new Error(`PID ${pid} or a child is still running (permission denied?)`), { code: 'STILL_RUNNING' });
   }
   return { pid, tree, forced };

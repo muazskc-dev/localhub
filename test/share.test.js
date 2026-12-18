@@ -83,6 +83,11 @@ test('password, view only and expiry are enforced at the door', async () => {
     assert.equal(ok.status, 200);
     assert.equal(JSON.parse(ok.body).auth, null, 'the door password is not passed to the app');
     assert.equal((await request(port, { method: 'POST', headers: { authorization: basic('pw-123') } })).status, 405);
+    // Brute force: after 30 wrong passwords in a minute even the right one waits.
+    for (let i = 0; i < 10; i++) await request(port, { headers: { authorization: basic('nope') } });
+    const limited = await request(port, { headers: { authorization: basic('pw-123') } });
+    assert.equal(limited.status, 429);
+    assert.equal(limited.headers['retry-after'], '60');
     m.shares.get(share.id).expiresAt = Date.now() - 1;
     assert.equal((await request(port, { headers: { authorization: basic('pw-123') } })).status, 410);
   } finally {

@@ -105,13 +105,27 @@ export function checkBasicAuth(header, password) {
  * @param {(target: any) => Promise<{ port: number, address: string, name: string } | null>} resolve
  */
 function door(share, resolve) {
+  // Wrong passwords are limited per share (visitors' addresses are never kept): after 30 in a
+  // minute every try waits for the minute to end, so a short password cannot be guessed by brute force.
+  const misses = { count: 0, since: 0 };
   const gate = (req) => {
     if (share.expiresAt && Date.now() >= share.expiresAt) return [410, 'This share has expired', 'Ask for a new link.'];
-    if (share.password && !checkBasicAuth(req.headers.authorization, share.password)) return [401];
+    if (share.password) {
+      if (Date.now() - misses.since > 60_000) Object.assign(misses, { count: 0, since: Date.now() });
+      if (misses.count >= 30) return [429];
+      if (!checkBasicAuth(req.headers.authorization, share.password)) {
+        if (req.headers.authorization) misses.count++; // a browser's first request has no password yet
+        return [401];
+      }
+    }
     return null;
   };
   async function handleRequest(req, res) {
     const blocked = gate(req);
+    if (blocked?.[0] === 429) {
+      res.writeHead(429, { 'Retry-After': '60', 'Content-Type': 'text/plain' });
+      return res.end('Too many wrong passwords. Try again in a minute.');
+    }
     if (blocked?.[0] === 401) {
       res.writeHead(401, { 'WWW-Authenticate': 'Basic realm="LocalHub share", charset="UTF-8"', 'Content-Type': 'text/plain' });
       return res.end('This share needs a password.');

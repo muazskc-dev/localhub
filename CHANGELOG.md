@@ -59,6 +59,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   failing every call until the coding agent was restarted.
 - On Linux without `ss` and `lsof`, the ports list says which one to install instead of
   "spawn lsof ENOENT".
+- A password-protected share allows 30 wrong passwords a minute, then asks to wait; a short
+  password can no longer be guessed by trying.
+- Stopping a process tree never touches a process that took the PID of one that had exited.
+- Progress output (lines rewritten with a carriage return) shows the last state, and a line that
+  never ends no longer grows without limit.
+- An address whose browser tab closed mid-answer no longer keeps the connection to the dev
+  server open.
+- Several open panels show the same CPU figure; the activity list needs the panel's token, like
+  logs and shares.
 - Turkish uses one form of address everywhere, and a folder with no project says which project
   files LocalHub looks for.
 - A wrong `--port` (such as `--port 70000`) is an error for every command, never the default port.

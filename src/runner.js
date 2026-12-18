@@ -11,6 +11,12 @@ const MAX_LINE = 4000;
 const URL_PORT = /https?:\/\/(?:localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1?\]):(\d{2,5})/;
 const ANSI = /\x1b\[[0-9;]*m/g;
 
+// "10%\r55%\r100%" -> "100%". keepLast: a \r as the last character is kept (more may follow).
+function overwrite(text, keepLast = false) {
+  const cr = text.lastIndexOf('\r', keepLast ? text.length - 2 : text.length - 1);
+  return cr < 0 ? text : text.slice(cr + 1);
+}
+
 class Runner extends EventEmitter {
   constructor() {
     super();
@@ -55,10 +61,13 @@ class Runner extends EventEmitter {
       stream.setEncoding('utf8');
       stream.on('data', (chunk) => {
         const parts = (partial + chunk).split(/\r?\n/);
-        partial = parts.pop();
-        for (const line of parts) this.log(run, name, line);
+        // A carriage return rewrites the line, as in a terminal (progress bars): only what comes
+        // after the last one counts. A \r at the very end may be the first half of \r\n.
+        partial = overwrite(parts.pop(), true);
+        if (partial.length > 64 * 1024) partial = partial.slice(-MAX_LINE); // a line that never ends
+        for (const line of parts) this.log(run, name, overwrite(line));
       });
-      stream.on('end', () => partial && this.log(run, name, partial));
+      stream.on('end', () => partial.replace(/\r$/, '') && this.log(run, name, overwrite(partial.replace(/\r$/, ''))));
     }
     child.on('error', (err) => this.finish(run, null, err.message));
     child.on('exit', (code, signal) => this.finish(run, code, signal ? `stopped (${signal})` : null));

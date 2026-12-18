@@ -138,3 +138,14 @@ test('server: Start together runs steps in order, stops at a failing one, and St
     await server.shutdown();
   }
 });
+
+test('runner: carriage returns rewrite the line and a line that never ends stays bounded', async () => {
+  const dir = folder('progress', { 'p.js': "process.stdout.write('10%\\r55%\\r100%\\nnext\\r\\n'); process.stdout.write('x'.repeat(200000)); process.stdout.write('\\rdone');" });
+  const runner = new Runner();
+  const node = process.execPath.includes(' ') ? 'node' : process.execPath;
+  runner.start({ id: 'p', path: dir }, 'p', { kind: 'custom', program: node, args: ['p.js'], display: 'p' });
+  await new Promise((r) => runner.on('run', (run) => run.status !== 'running' && r()));
+  await new Promise((r) => setTimeout(r, 100));
+  const texts = runner.lines('p', 'p').map((l) => l.text);
+  assert.deepEqual(texts.slice(1, 4), ['100%', 'next', 'done']);
+});

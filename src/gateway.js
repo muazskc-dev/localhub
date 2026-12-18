@@ -82,6 +82,8 @@ export function forward(req, res, route) {
     if (!res.headersSent) page(res, 502, `${route.name ?? 'The dev server'} did not answer`, `Its dev server on port ${route.port} refused the connection. Is it still starting?`);
     else res.destroy();
   });
+  // A browser that leaves mid-answer (a closed tab on a live stream) ends the upstream request too.
+  res.on('close', () => upstream.destroy());
   req.pipe(upstream);
   return upstream;
 }
