@@ -9,8 +9,8 @@ import { strip } from './tui/term.js';
 const MODERN = ['2026-07-28'];
 const LEGACY = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'];
 const VERSION_KEY = 'io.modelcontextprotocol/protocolVersion';
-const INSTRUCTIONS = 'LocalHub sees every listening TCP port on this computer and the npm/pnpm/yarn/bun scripts of '
-  + 'registered projects. Use list_ports before stopping anything; stop_port refuses system processes and stops '
+const INSTRUCTIONS = 'LocalHub sees every listening TCP port on this computer and the tasks of registered projects '
+  + '(package.json scripts, Python, Go and Rust commands, and the user\'s own commands). Use list_ports before stopping anything; stop_port refuses system processes and stops '
   + 'Docker containers instead of Docker itself. Scripts started here stop when LocalHub exits, unless a LocalHub '
   + 'panel or terminal UI was already running.';
 
@@ -38,14 +38,14 @@ export const TOOLS = [
   },
   {
     name: 'list_projects',
-    description: 'List projects registered in LocalHub with their package manager, scripts and which scripts are running (with PID and port).',
+    description: 'List projects registered in LocalHub with their kind (node, python, go, rust), tasks (name -> command) and which are running (with PID and port).',
     inputSchema: { type: 'object', properties: {} },
     annotations: { readOnlyHint: true },
   },
   {
     name: 'run_script',
-    description: 'Start a package.json script of a registered project (like "npm run dev"). If the port the project used last time is held by another process, fails unless force is true, which stops that process first.',
-    inputSchema: { type: 'object', properties: { project: projectArg, script: { type: 'string', description: 'Script name from package.json, or "install"' }, force: { type: 'boolean' } }, required: ['project', 'script'] },
+    description: 'Start a task of a registered project (a package.json script, a Python, Go or Rust command, or one the user defined). If the port the project used last time is held by another process, fails unless force is true, which stops that process first.',
+    inputSchema: { type: 'object', properties: { project: projectArg, script: { type: 'string', description: 'Task name from list_projects, or "install"' }, force: { type: 'boolean' } }, required: ['project', 'script'] },
     annotations: { destructiveHint: false },
   },
   {
@@ -133,7 +133,7 @@ export async function callTool(api, name, args = {}) {
       const { projects } = await api.get('/api/projects');
       return {
         projects: projects.map((p) => ({
-          id: p.id, name: p.name, url: p.url, path: p.path, packageManager: p.pm, scripts: p.scripts, needsInstall: p.needsInstall,
+          id: p.id, name: p.name, url: p.url, path: p.path, kind: p.kind, framework: p.framework, packageManager: p.kinds?.includes('node') ? p.pm : null, scripts: p.scripts, mainScript: p.main ?? null, needsInstall: p.needsInstall,
           defaultScript: p.defaultScript ?? null, port: p.port ?? p.lastPort ?? null,
           running: p.runs.filter((r) => r.status === 'running').map((r) => ({ script: r.script, pid: r.pid, port: r.logPort ?? p.lastPort, startedAt: new Date(r.startedAt).toISOString() })),
         })),

@@ -1,5 +1,6 @@
-// Runs package.json scripts for registered projects, keeps their output, and stops their
-// whole process tree. Only script names that exist in package.json can be run.
+// Runs project tasks (package.json scripts, Python/Go/Rust commands, the user's own commands),
+// keeps their output, and stops their whole process tree. A task is a program and its
+// arguments, never a shell string.
 
 import { spawn } from 'node:child_process';
 import { EventEmitter } from 'node:events';
@@ -22,18 +23,20 @@ class Runner extends EventEmitter {
     return `${projectId}:${script}`;
   }
 
-  // pm: npm | pnpm | yarn | bun; script: a key of package.json "scripts" or the special "install".
-  // args (already validated by settings.splitArgs) go to the script; env is added to LocalHub's own.
-  start(project, pm, script, { args: extra = [], env = {} } = {}) {
-    if (!SCRIPT_NAME.test(script) || !/^(npm|pnpm|yarn|bun)$/.test(pm)) throw new Error('Invalid script or package manager');
+  // script: the task's name ("install" for installing); task: from projects.inspect. pm is used
+  // for Node tasks. extra (validated by settings.splitArgs) goes after the task's own arguments;
+  // env is added to LocalHub's own.
+  start(project, script, task, { pm = 'npm', args: extra = [], env = {} } = {}) {
+    if (!SCRIPT_NAME.test(script) || !task) throw new Error('Invalid script');
+    const [program, ...args] = programFor(task, pm, extra);
+    if (!PROGRAM.test(program) || !args.every((a) => SAFE_ARG.test(a))) throw new Error('Invalid command');
     const key = this.key(project.id, script);
     if (this.runs.get(key)?.status === 'running') throw new Error(`"${script}" is already running`);
 
-    const args = commandFor(pm, script, extra);
-    // Windows needs a shell to launch npm.cmd/pnpm.cmd. pm and script are validated above
-    // (no spaces or shell metacharacters), so joining them into one command line is safe.
+    // Windows needs a shell to launch .cmd launchers (npm.cmd, poetry.cmd). Every part is checked
+    // above (no spaces or shell metacharacters), so joining them into one command line is safe.
     const isWin = process.platform === 'win32';
-    const child = spawn(isWin ? [pm, ...args].join(' ') : pm, isWin ? [] : args, {
+    const child = spawn(isWin ? [program, ...args].join(' ') : program, isWin ? [] : args, {
       cwd: project.path,
       shell: isWin,
       windowsHide: true,
@@ -45,7 +48,7 @@ class Runner extends EventEmitter {
       startedAt: Date.now(), exitCode: null, lines: [], lineCount: 0, logPort: null, child,
     };
     this.runs.set(key, run);
-    this.log(run, 'system', `$ ${pm} ${args.join(' ')}`);
+    this.log(run, 'system', `$ ${[program, ...args].join(' ')}`);
 
     for (const [stream, name] of /** @type {const} */ ([[child.stdout, 'out'], [child.stderr, 'err']])) {
       let partial = '';
@@ -116,6 +119,18 @@ class Runner extends EventEmitter {
     const { child, lines, ...rest } = run;
     return rest;
   }
+}
+
+const PROGRAM = /^[A-Za-z0-9_.:/\\@+-]{1,300}$/;
+const SAFE_ARG = /^[A-Za-z0-9_=.:/\\@,+-]{1,500}$/;
+
+// The command line of a task: Node scripts through the package manager, others as they are.
+export function programFor(task, pm, extra = []) {
+  if (task.kind === 'node') {
+    if (!/^(npm|pnpm|yarn|bun)$/.test(pm)) throw new Error('Invalid package manager');
+    return [pm, ...commandFor(pm, task.script, extra)];
+  }
+  return [task.program, ...task.args, ...extra];
 }
 
 // npm needs `--` before arguments meant for the script; pnpm, yarn and bun pass them on.

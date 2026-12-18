@@ -200,7 +200,7 @@ function createServer({ port, version, gateway: publicPorts = false, autoStart =
     const project = state.projects.find((p) => p.id === run.projectId);
     record('run', { project: project?.name || null, projectId: run.projectId, script: run.script, status: run.status, exitCode: run.exitCode, stopped: !!run.stopped });
     if (project && run.status !== 'running') {
-      const command = projects.inspect(project.path).scripts[run.script] ?? run.script;
+      const command = infoOf(project).scripts[run.script] ?? run.script;
       const failure = failures.add(run, { name: project.name, path: project.path }, command, runner.lines(run.projectId, run.script));
       if (failure) broadcast('failure', { ...failure, notify: project.notify !== false });
       if (failure && project.restartOnCrash) scheduleRestart(project, run.script);
@@ -282,8 +282,11 @@ function createServer({ port, version, gateway: publicPorts = false, autoStart =
 
   const addressOf = (host) => urlFor(host, { ...gatewayPorts, panelPort: port });
 
+  // What a project's files give, plus the user's own commands from its settings.
+  const infoOf = (p) => projects.withCommands(projects.inspect(p.path), p.commands);
+
   function projectView(p) {
-    const info = projects.inspect(p.path);
+    const info = infoOf(p);
     return {
       ...p, ...info, id: p.id, path: p.path, name: p.displayName || info.name, packageName: info.name,
       pm: p.pm || info.pm, pmOverride: p.pm ?? null, pmDetected: info.pm, envFiles: envFiles(p.path), url: addressOf(p.host), runs: runner.forProject(p.id),
@@ -295,8 +298,9 @@ function createServer({ port, version, gateway: publicPorts = false, autoStart =
   // uses is held by a process LocalHub did not start, answers 409 with the owner; force stops
   // that owner first, unless the user protected the port.
   async function startScript(p, script, { force = false } = {}) {
-    const info = projects.inspect(p.path);
-    if (script !== 'install' && !Object.hasOwn(info.scripts, script)) throw new HttpError(400, 'Unknown script');
+    const info = infoOf(p);
+    const task = script === 'install' ? info.install : Object.hasOwn(info.tasks, script) ? info.tasks[script] : null;
+    if (!task) throw new HttpError(400, script === 'install' ? 'Nothing to install for this project' : 'Unknown script');
     const port = p.port ?? p.lastPort;
     if (script !== 'install' && port) {
       const owner = (await portsView()).find((x) => x.port === port && x.source !== 'localhub');
@@ -312,7 +316,7 @@ function createServer({ port, version, gateway: publicPorts = false, autoStart =
     const args = script === 'install' ? [] : validated(() => argsFor(p, script, info.scripts[script]));
     let run;
     try {
-      run = runner.start(p, p.pm || info.pm || 'npm', script, { args, env });
+      run = runner.start(p, script, task, { pm: p.pm || info.pm || 'npm', args, env });
     } catch (err) {
       throw new HttpError(409, err.message);
     }
@@ -371,7 +375,7 @@ function createServer({ port, version, gateway: publicPorts = false, autoStart =
   function addProject(input) {
     const dir = projects.normalizePath(input);
     if (!dir || !fs.existsSync(dir) || !fs.statSync(dir).isDirectory()) throw new HttpError(400, 'Folder not found');
-    if (!fs.existsSync(path.join(dir, 'package.json'))) throw new HttpError(400, 'No package.json in this folder');
+    // Any folder the user picks: one without a known project file runs the commands they add to it.
     const existing = state.projects.find((p) => projects.samePath(p.path, dir));
     if (existing) return existing;
     const project = { id: crypto.randomUUID(), path: dir, name: projects.inspect(dir).name, lastPort: null };
@@ -805,8 +809,8 @@ function createServer({ port, version, gateway: publicPorts = false, autoStart =
       }
       for (const p of state.projects) {
         if (!p.autoStart || resumed.has(p.id)) continue;
-        const scripts = projects.inspect(p.path).scripts;
-        const script = p.defaultScript && Object.hasOwn(scripts, p.defaultScript) ? p.defaultScript : projects.mainScript(scripts);
+        const info = infoOf(p);
+        const script = p.defaultScript && Object.hasOwn(info.tasks, p.defaultScript) ? p.defaultScript : info.main;
         if (script) startScript(p, script).catch((err) => record('autostart-failed', { project: p.name, projectId: p.id, script, error: err.message }));
       }
     });

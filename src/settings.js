@@ -54,6 +54,17 @@ const PROJECT = {
   openOnReady: (v) => bool(v, 'openOnReady'),
   notify: (v) => bool(v, 'notify'),
   displayName: (v) => text(v, 'displayName', 80) || null,
+  // The user's own commands: a name and a command line ("air -c .air.toml"), checked like
+  // arguments. An empty line removes the command.
+  commands: (v) => {
+    if (!v || typeof v !== 'object' || Array.isArray(v) || Object.keys(v).length > 30) fail('commands must map up to 30 names to command lines');
+    const out = {};
+    for (const [k, line] of Object.entries(v)) {
+      if (script(k, 'commands') === 'install') fail('"install" is kept for installing dependencies');
+      out[k] = splitArgs(text(line, `commands.${k}`, 500)).join(' ');
+    }
+    return out;
+  },
   hiddenScripts: (v) => (Array.isArray(v) && v.length <= 200 ? [...new Set(v.map((s) => script(s, 'hiddenScripts')))] : fail('hiddenScripts must be a list of script names')),
 };
 
@@ -96,10 +107,10 @@ export const globalSettings = (input) => validate(GLOBAL, input);
 export function applyPatch(target, patch) {
   for (const [k, v] of Object.entries(patch)) {
     if (v === null) delete target[k];
-    else if (k === 'args') {
-      target.args = { ...target.args, ...v };
-      for (const [s, a] of Object.entries(target.args)) if (!a) delete target.args[s];
-      if (!Object.keys(target.args).length) delete target.args;
+    else if (k === 'args' || k === 'commands') {
+      target[k] = { ...target[k], ...v };
+      for (const [s, a] of Object.entries(target[k])) if (!a) delete target[k][s];
+      if (!Object.keys(target[k]).length) delete target[k];
     } else target[k] = v;
   }
   return target;

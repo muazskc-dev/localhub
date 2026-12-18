@@ -92,7 +92,7 @@
   "activity.projectRemoved": "Projeto {project} removido",
 
   "projects.title": "Projetos",
-  "projects.lede": "Execute qualquer script do package.json, acompanhe a saída e pare-o junto com os processos filhos.",
+  "projects.lede": "Execute qualquer projeto (Node, Python, Go, Rust ou seus próprios comandos), acompanhe a saída e pare-o junto com os processos filhos.",
   "projects.folder": "Pasta",
   "projects.folderPlaceholder": "C:\\dev\\meu-app, ou uma pasta de projetos como ~/dev",
   "projects.add": "Adicionar projeto",
@@ -119,8 +119,6 @@
   "projects.lastPort": "Porta usada da última vez",
   "projects.installOutput": "Saída da instalação",
   "projects.installNeeded": "Instalação necessária: {reason}.",
-  "projects.runInstall": "Executar {pm} install",
-  "projects.noScripts": "Não há scripts no package.json.",
   "projects.scanNone": "Nenhum package.json encontrado em {root} (até dois níveis).",
   "projects.scanFound": { "one": "{count} projeto encontrado", "other": "{count} projetos encontrados" },
   "projects.scanAdded": "{path} (já adicionado)",
@@ -450,7 +448,7 @@
   "action.save": "Salvar",
   "ps.title": "Configurações de {project}",
   "ps.defaultBadge": "padrão",
-  "ps.auto": "Automático (dev, start, serve ou preview)",
+  "ps.auto": "Automático (a tarefa principal)",
   "ps.pmDetected": "Automático ({pm})",
   "ps.argsOf": "Argumentos de {script}",
   "ps.showOf": "Mostrar {script} na lista",
@@ -711,5 +709,9 @@
   "tui.detail.uptime": "ativo",
   "tui.detail.memory": "memória",
   "tui.detail.manager": "gerenciador",
-  "tui.detail.script": "script"
+  "tui.detail.script": "script",
+  "projects.runCommand": "Executar {command}",
+  "projects.noTasks": "Ainda não há nada para executar. Adicione um comando nas configurações deste projeto.",
+  "ps.commands": "Comandos",
+  "ps.commandsHint": "Um por linha: um nome, dois-pontos e o comando, como dev: air -c .air.toml. Apenas letras, dígitos e - _ = . : / @ , +; sem && nem |."
 }

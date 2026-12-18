@@ -92,7 +92,7 @@
   "activity.projectRemoved": "Projet {project} retiré",
 
   "projects.title": "Projets",
-  "projects.lede": "Lancez n’importe quel script de package.json, suivez sa sortie et arrêtez-le avec ses processus enfants.",
+  "projects.lede": "Lancez n’importe quel projet (Node, Python, Go, Rust ou vos propres commandes), suivez sa sortie et arrêtez-le avec ses processus enfants.",
   "projects.folder": "Dossier",
   "projects.folderPlaceholder": "C:\\dev\\mon-app, ou un dossier de projets comme ~/dev",
   "projects.add": "Ajouter un projet",
@@ -119,8 +119,6 @@
   "projects.lastPort": "Port utilisé la dernière fois",
   "projects.installOutput": "Sortie de l’installation",
   "projects.installNeeded": "Installation nécessaire : {reason}.",
-  "projects.runInstall": "Lancer {pm} install",
-  "projects.noScripts": "Aucun script dans package.json.",
   "projects.scanNone": "Aucun package.json trouvé dans {root} (sur deux niveaux).",
   "projects.scanFound": { "one": "{count} projet trouvé", "other": "{count} projets trouvés" },
   "projects.scanAdded": "{path} (déjà ajouté)",
@@ -450,7 +448,7 @@
   "action.save": "Enregistrer",
   "ps.title": "Réglages de {project}",
   "ps.defaultBadge": "par défaut",
-  "ps.auto": "Automatique (dev, start, serve ou preview)",
+  "ps.auto": "Automatique (la tâche principale)",
   "ps.pmDetected": "Automatique ({pm})",
   "ps.argsOf": "Arguments de {script}",
   "ps.showOf": "Afficher {script} dans la liste",
@@ -711,5 +709,9 @@
   "tui.detail.uptime": "durée",
   "tui.detail.memory": "mémoire",
   "tui.detail.manager": "gestionnaire",
-  "tui.detail.script": "script"
+  "tui.detail.script": "script",
+  "projects.runCommand": "Lancer {command}",
+  "projects.noTasks": "Rien à lancer pour l'instant. Ajoutez une commande dans les réglages de ce projet.",
+  "ps.commands": "Commandes",
+  "ps.commandsHint": "Une par ligne : un nom, deux-points, puis la commande, par exemple dev: air -c .air.toml. Lettres, chiffres et - _ = . : / @ , + uniquement ; pas de && ni de |."
 }

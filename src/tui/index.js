@@ -255,7 +255,7 @@ export async function runTui({ port, version, lang }) {
       title: t('ps.title', { project: pr.name }), sel: 0,
       fields: [
         { key: 'defaultScript', label: t('ps.defaultScript'), type: 'choice', value: pr.defaultScript ?? '', options: [['', t('ps.auto')], ...opt(names)], hint: t('ps.defaultHint') },
-        { key: 'pm', label: t('ps.pm'), type: 'choice', value: pr.pmOverride ?? '', options: [['', t('ps.pmDetected', { pm: pr.pmDetected || 'npm' })], ...opt(['npm', 'pnpm', 'yarn', 'bun'])] },
+        pr.kinds?.includes('node') && { key: 'pm', label: t('ps.pm'), type: 'choice', value: pr.pmOverride ?? '', options: [['', t('ps.pmDetected', { pm: pr.pmDetected || 'npm' })], ...opt(['npm', 'pnpm', 'yarn', 'bun'])] },
         { key: 'port', label: t('ps.port'), type: 'number', value: pr.port ?? '', hint: t('ps.portHint') },
         { key: 'expose', label: t('ps.expose'), type: 'bool', value: !!pr.expose, hint: t('ps.exposeHint') },
         { key: 'nodeEnv', label: 'NODE_ENV', type: 'choice', value: pr.nodeEnv ?? '', options: [['', t('ps.unset')], ...opt(['development', 'production', 'test'])] },
@@ -265,7 +265,7 @@ export async function runTui({ port, version, lang }) {
         { key: 'openOnReady', label: t('ps.openOnReady'), type: 'bool', value: !!pr.openOnReady },
         { key: 'notify', label: t('ps.notify'), type: 'bool', value: pr.notify !== false },
         { key: 'displayName', label: t('ps.displayName'), type: 'text', value: pr.displayName ?? '' },
-      ],
+      ].filter(Boolean),
       onSave: async (v) => {
         await client.post('/api/projects/settings', {
           id: pr.id, defaultScript: v.defaultScript || null, pm: v.pm || null, port: v.port === '' ? null : Number(v.port), expose: v.expose,

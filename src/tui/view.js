@@ -221,7 +221,7 @@ function projectSide(s, W, H, t) {
   const lines = s.logs.get(run?.key) || [];
   const out = [
     ` ${paint('bold', p.name)}  ${[p.framework, p.branch && `⎇ ${p.branch}`].filter(Boolean).map((x) => paint('gray', x)).join('  ')}`, '',
-    line('project', p.path), line('address', p.url), line('manager', p.pm),
+    line('project', p.path), line('address', p.url), line('manager', (p.kinds?.includes('node') && p.pm) || p.kind),
     line('script', `${r.script}  ${run?.status === 'running' ? paint('green', tr('tui.runningCount', { count: 1 })) : failed(run) ? paint('red', tr('tui.exit', { code: run.exitCode })) : ''}`),
     '',
     ` ${paint('gray', fit('cpu', 11))}${paint('cyan', blocks(u.history.map((x) => x.cpu), Math.max(8, W - 24), 5))} ${String(u.cpu).padStart(5)}%`,
@@ -265,7 +265,7 @@ function projectsView(s, W, H, t) {
       const warn = p.needsInstall ? paint('yellow', `  ⚠ ${p.needsInstall} (${tr('tui.installHint')})`) : '';
       const missing = p.exists === false ? paint('red', `  ${tr('tui.folderMissing')}`) : '';
       const url = p.url ? `${paint('cyan', p.url)}  ` : '';
-      return ` ${paint('bold', p.name)}  ${url}${paint('gray', `${p.pm || '-'}  ${p.path}`)}${warn}${missing}`;
+      return ` ${paint('bold', p.name)}  ${url}${paint('gray', `${(p.kinds?.includes('node') && p.pm) || p.kind || '-'}  ${p.path}`)}${warn}${missing}`;
     }
     const run = r.run;
     const port = run?.status === 'running' && (run.logPort || r.project.lastPort);

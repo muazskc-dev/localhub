@@ -3,6 +3,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { MARKERS, customTask, detectAll } from './adapters.js';
 
 const LOCKFILES = [
   ['pnpm-lock.yaml', 'pnpm'],
@@ -84,31 +85,81 @@ function gitBranch(dir) {
   }
 }
 
-function inspect(dir) {
+// The Node part of a project: package.json scripts, run through the package manager.
+function node(dir) {
   const pkg = readPackage(dir);
-  if (!pkg) return { exists: fs.existsSync(dir), name: path.basename(dir), pm: null, scripts: {}, needsInstall: null, framework: null, branch: gitBranch(dir) };
-  const scripts = {};
-  for (const [k, v] of Object.entries(pkg.scripts || {})) if (SCRIPT_NAME.test(k) && typeof v === 'string') scripts[k] = v;
+  if (!pkg) return null;
+  const pm = packageManager(dir, pkg);
+  const tasks = {};
+  for (const [k, v] of Object.entries(pkg.scripts || {})) if (SCRIPT_NAME.test(k) && typeof v === 'string') tasks[k] = { kind: 'node', script: k, display: v };
   return {
-    exists: true,
+    kind: 'node',
     name: typeof pkg.name === 'string' && pkg.name ? pkg.name : path.basename(dir),
-    pm: packageManager(dir, pkg),
-    scripts,
-    needsInstall: installState(dir, pkg),
+    pm,
     framework: framework(pkg),
+    tasks,
+    main: mainScript(tasks),
+    install: { kind: 'node', script: 'install', display: `${pm} install` },
+    needsInstall: installState(dir, pkg),
+  };
+}
+
+// Everything a folder holds: Node, Python, Go and Rust parts merged into one list of tasks.
+// A name taken by an earlier part gets its kind in front ("go:test"). `scripts` maps each task
+// to the command shown for it.
+function inspect(dir) {
+  const parts = [node(dir), ...detectAll(dir)].filter(Boolean);
+  const tasks = {};
+  let main = null;
+  for (const part of parts) {
+    for (const [name, t] of Object.entries(part.tasks)) {
+      const key = Object.hasOwn(tasks, name) ? `${part.kind}:${name}` : name;
+      if (Object.hasOwn(tasks, key)) continue;
+      tasks[key] = t;
+      if (part.main === name) main ??= key;
+    }
+  }
+  const first = parts[0];
+  return {
+    exists: fs.existsSync(dir),
+    name: first?.name ?? path.basename(dir),
+    kind: first?.kind ?? null,
+    kinds: parts.map((p) => p.kind),
+    pm: parts.find((p) => p.kind === 'node')?.pm ?? null,
+    tasks,
+    scripts: Object.fromEntries(Object.entries(tasks).map(([k, t]) => [k, t.display])),
+    main,
+    install: first?.install ?? null,
+    needsInstall: parts.map((p) => p.needsInstall).find(Boolean) ?? null,
+    framework: parts.map((p) => p.framework).find(Boolean) ?? null,
     branch: gitBranch(dir),
   };
 }
 
-// Never projects, and large: app data, caches, installed packages.
-const SKIP_DIRS = new Set(['node_modules', 'AppData', 'Application Data', 'Local Settings', 'Library', 'vendor', 'target', 'dist', 'build']);
+// A project's own commands (settings) on top of what its files give; they win on a name clash.
+function withCommands(info, commands) {
+  if (!commands || !Object.keys(commands).length) return info;
+  const tasks = { ...info.tasks };
+  for (const [k, line] of Object.entries(commands)) tasks[k] = customTask(line);
+  return {
+    ...info,
+    tasks,
+    scripts: Object.fromEntries(Object.entries(tasks).map(([k, t]) => [k, t.display])),
+    main: info.main ?? Object.keys(commands)[0],
+  };
+}
 
-// Folders under `root` (root itself, children and grandchildren) that contain a package.json.
+const isProject = (dir) => MARKERS.some((f) => fs.existsSync(path.join(dir, f)));
+
+// Never projects, and large: app data, caches, installed packages.
+const SKIP_DIRS = new Set(['node_modules', 'venv', '__pycache__', 'AppData', 'Application Data', 'Local Settings', 'Library', 'vendor', 'target', 'dist', 'build']);
+
+// Folders under `root` (root itself, children and grandchildren) that hold a project.
 function scanRoot(root, limit = 300) {
   const found = [];
   const visit = (dir, depth) => {
     if (found.length >= limit) return;
-    if (fs.existsSync(path.join(dir, 'package.json'))) {
+    if (isProject(dir)) {
       found.push(dir);
       if (depth > 0) return; // do not descend into a project
     }
@@ -127,7 +178,7 @@ function scanRoot(root, limit = 300) {
   return found;
 }
 
-// Nearest folder at or above `file` that has a package.json, ignoring anything inside node_modules.
+// Nearest project folder at or above `file`, ignoring anything inside node_modules.
 const rootCache = new Map();
 function findProjectRoot(file) {
   let dir = path.resolve(file);
@@ -137,7 +188,7 @@ function findProjectRoot(file) {
   let cur = dir;
   let result = null;
   for (let i = 0; i < 12; i++) {
-    if (fs.existsSync(path.join(cur, 'package.json'))) {
+    if (isProject(cur)) {
       result = cur;
       break;
     }
@@ -189,4 +240,4 @@ function discover({ exclude = [], home = os.homedir(), limit = 100 } = {}) {
 // The script a project is usually started with.
 const mainScript = (scripts) => ['dev', 'start', 'serve', 'preview'].find((s) => Object.hasOwn(scripts, s)) ?? null;
 
-export { framework, gitBranch, inspect, scanRoot, normalizePath, findProjectRoot, readPackage, discover, samePath, mainScript, SCRIPT_NAME };
+export { framework, gitBranch, inspect, withCommands, scanRoot, normalizePath, findProjectRoot, readPackage, discover, samePath, mainScript, SCRIPT_NAME };

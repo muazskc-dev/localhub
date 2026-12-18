@@ -92,7 +92,7 @@
   "activity.projectRemoved": "已移除项目 {project}",
 
   "projects.title": "项目",
-  "projects.lede": "运行任意 package.json 脚本，查看其输出，并连同其子进程一起停止。",
+  "projects.lede": "运行任何项目（Node、Python、Go、Rust 或你自己的命令），查看输出，并连同子进程一起停止。",
   "projects.folder": "文件夹",
   "projects.folderPlaceholder": "C:\\dev\\my-app，或包含多个项目的文件夹，例如 ~/dev",
   "projects.add": "添加项目",
@@ -119,8 +119,6 @@
   "projects.lastPort": "上次使用的端口",
   "projects.installOutput": "安装输出",
   "projects.installNeeded": "需要安装：{reason}。",
-  "projects.runInstall": "运行 {pm} install",
-  "projects.noScripts": "package.json 中没有脚本。",
   "projects.scanNone": "在 {root} 中（向下两层）没有找到 package.json。",
   "projects.scanFound": { "other": "找到 {count} 个项目" },
   "projects.scanAdded": "{path}（已添加）",
@@ -450,7 +448,7 @@
   "action.save": "保存",
   "ps.title": "{project} 的设置",
   "ps.defaultBadge": "默认",
-  "ps.auto": "自动（dev、start、serve 或 preview）",
+  "ps.auto": "自动（主任务）",
   "ps.pmDetected": "自动（{pm}）",
   "ps.argsOf": "{script} 的参数",
   "ps.showOf": "在列表中显示 {script}",
@@ -711,5 +709,9 @@
   "tui.detail.uptime": "运行时间",
   "tui.detail.memory": "内存",
   "tui.detail.manager": "包管理器",
-  "tui.detail.script": "脚本"
+  "tui.detail.script": "脚本",
+  "projects.runCommand": "运行 {command}",
+  "projects.noTasks": "还没有可运行的内容。请在项目设置中添加命令。",
+  "ps.commands": "命令",
+  "ps.commandsHint": "每行一个：名称、冒号，然后是命令，例如 dev: air -c .air.toml。只能使用字母、数字和 - _ = . : / @ , +；不能用 && 或 |。"
 }

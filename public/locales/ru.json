@@ -92,7 +92,7 @@
   "activity.projectRemoved": "Удалён проект {project}",
 
   "projects.title": "Проекты",
-  "projects.lede": "Запускайте любой скрипт из package.json, следите за выводом и останавливайте его вместе с дочерними процессами.",
+  "projects.lede": "Запускайте любой проект (Node, Python, Go, Rust или свои команды), следите за выводом и останавливайте его вместе с дочерними процессами.",
   "projects.folder": "Папка",
   "projects.folderPlaceholder": "C:\\dev\\my-app или папка с проектами, например ~/dev",
   "projects.add": "Добавить проект",
@@ -119,8 +119,6 @@
   "projects.lastPort": "Порт, использованный в прошлый раз",
   "projects.installOutput": "Вывод установки",
   "projects.installNeeded": "Нужна установка: {reason}.",
-  "projects.runInstall": "Запустить {pm} install",
-  "projects.noScripts": "В package.json нет скриптов.",
   "projects.scanNone": "В {root} (на два уровня вглубь) не найден package.json.",
   "projects.scanFound": { "one": "Найден {count} проект", "few": "Найдено {count} проекта", "many": "Найдено {count} проектов", "other": "Найдено {count} проекта" },
   "projects.scanAdded": "{path} (уже добавлен)",
@@ -450,7 +448,7 @@
   "action.save": "Сохранить",
   "ps.title": "Настройки {project}",
   "ps.defaultBadge": "по умолчанию",
-  "ps.auto": "Автоматически (dev, start, serve или preview)",
+  "ps.auto": "Автоматически (основная задача)",
   "ps.pmDetected": "Автоматически ({pm})",
   "ps.argsOf": "Аргументы для {script}",
   "ps.showOf": "Показывать {script} в списке",
@@ -711,5 +709,9 @@
   "tui.detail.uptime": "работает",
   "tui.detail.memory": "память",
   "tui.detail.manager": "менеджер",
-  "tui.detail.script": "скрипт"
+  "tui.detail.script": "скрипт",
+  "projects.runCommand": "Запустить {command}",
+  "projects.noTasks": "Пока нечего запускать. Добавьте команду в настройках проекта.",
+  "ps.commands": "Команды",
+  "ps.commandsHint": "По одной на строку: имя, двоеточие, затем команда, например dev: air -c .air.toml. Только буквы, цифры и - _ = . : / @ , +; без && и |."
 }

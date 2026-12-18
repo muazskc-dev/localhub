@@ -37,7 +37,7 @@ async function targetFor(client, what) {
   let project;
   if (!what || what === '.') {
     const dir = findProjectRoot(process.cwd());
-    if (!dir) throw new Error('no package.json here: name a project or a port, such as lochub share storefront');
+    if (!dir) throw new Error('no project here: name a project or a port, such as lochub share storefront');
     project = projects.find((p) => samePath(p.path, dir)) ?? (await client.post('/api/projects', { path: dir })).projects[0];
   } else {
     const q = what.toLowerCase();

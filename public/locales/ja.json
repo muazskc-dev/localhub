@@ -92,7 +92,7 @@
   "activity.projectRemoved": "プロジェクト {project} を削除",
 
   "projects.title": "プロジェクト",
-  "projects.lede": "package.json のスクリプトを実行し、出力を追い、子プロセスごと停止できます。",
+  "projects.lede": "あらゆるプロジェクト（Node、Python、Go、Rust、または独自のコマンド）を実行し、出力を確認し、子プロセスごと停止します。",
   "projects.folder": "フォルダー",
   "projects.folderPlaceholder": "C:\\dev\\my-app、または ~/dev のようなプロジェクトをまとめたフォルダー",
   "projects.add": "プロジェクトを追加",
@@ -119,8 +119,6 @@
   "projects.lastPort": "前回使ったポート",
   "projects.installOutput": "インストールの出力",
   "projects.installNeeded": "インストールが必要です: {reason}。",
-  "projects.runInstall": "{pm} install を実行",
-  "projects.noScripts": "package.json にスクリプトがありません。",
   "projects.scanNone": "{root} に package.json が見つかりません (2 階層まで)。",
   "projects.scanFound": { "other": "{count} 個のプロジェクトが見つかりました" },
   "projects.scanAdded": "{path} (追加済み)",
@@ -450,7 +448,7 @@
   "action.save": "保存",
   "ps.title": "{project} の設定",
   "ps.defaultBadge": "既定",
-  "ps.auto": "自動 (dev、start、serve、preview)",
+  "ps.auto": "自動（メインのタスク）",
   "ps.pmDetected": "自動 ({pm})",
   "ps.argsOf": "{script} の引数",
   "ps.showOf": "{script} を一覧に表示",
@@ -711,5 +709,9 @@
   "tui.detail.uptime": "稼働時間",
   "tui.detail.memory": "メモリ",
   "tui.detail.manager": "マネージャー",
-  "tui.detail.script": "スクリプト"
+  "tui.detail.script": "スクリプト",
+  "projects.runCommand": "{command} を実行",
+  "projects.noTasks": "まだ実行できるものがありません。プロジェクトの設定でコマンドを追加してください。",
+  "ps.commands": "コマンド",
+  "ps.commandsHint": "1 行に 1 つ：名前、コロン、コマンドの順に書きます（例: dev: air -c .air.toml）。使えるのは英数字と - _ = . : / @ , + だけで、&& や | は使えません。"
 }

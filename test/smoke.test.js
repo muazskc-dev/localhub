@@ -389,7 +389,7 @@ test('CLI: run registers the project, streams its output and returns its exit co
 
   const unknown = await lochubRun(['nope', '--port', port]);
   assert.equal(unknown.code, 1);
-  assert.match(unknown.stderr, /no "nope" script.*fail, busy/);
+  assert.match(unknown.stderr, /no "nope" task.*fail, busy/);
 });
 
 test('CLI: run frees a port the script reports as taken and tries again', async () => {

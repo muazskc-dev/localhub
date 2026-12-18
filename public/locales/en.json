@@ -92,7 +92,7 @@
   "activity.projectRemoved": "Removed project {project}",
 
   "projects.title": "Projects",
-  "projects.lede": "Run any package.json script, follow its output, and stop it together with its child processes.",
+  "projects.lede": "Run any project (Node, Python, Go, Rust or your own commands), follow its output, and stop it together with its child processes.",
   "projects.folder": "Folder",
   "projects.folderPlaceholder": "C:\\dev\\my-app, or a folder of projects such as ~/dev",
   "projects.add": "Add Project",
@@ -119,8 +119,6 @@
   "projects.lastPort": "Port used last time",
   "projects.installOutput": "Install output",
   "projects.installNeeded": "Install needed: {reason}.",
-  "projects.runInstall": "Run {pm} install",
-  "projects.noScripts": "No scripts in package.json.",
   "projects.scanNone": "No package.json found in {root} (two levels deep).",
   "projects.scanFound": { "one": "{count} Project Found", "other": "{count} Projects Found" },
   "projects.scanAdded": "{path} (already added)",
@@ -450,7 +448,7 @@
   "action.save": "Save",
   "ps.title": "Settings for {project}",
   "ps.defaultBadge": "default",
-  "ps.auto": "Automatic (dev, start, serve or preview)",
+  "ps.auto": "Automatic (the main task)",
   "ps.pmDetected": "Automatic ({pm})",
   "ps.argsOf": "Arguments for {script}",
   "ps.showOf": "Show {script} in the list",
@@ -711,5 +709,9 @@
   "tui.detail.uptime": "uptime",
   "tui.detail.memory": "memory",
   "tui.detail.manager": "manager",
-  "tui.detail.script": "script"
+  "tui.detail.script": "script",
+  "projects.runCommand": "Run {command}",
+  "projects.noTasks": "Nothing to run yet. Add a command in this project's settings.",
+  "ps.commands": "Commands",
+  "ps.commandsHint": "One per line: a name, a colon, then the command, such as dev: air -c .air.toml. Letters, digits and - _ = . : / @ , + only; no && or |."
 }

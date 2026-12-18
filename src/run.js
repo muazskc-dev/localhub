@@ -1,19 +1,20 @@
-// `lochub run [script]`: runs a package.json script of the project in the current folder, like
-// `npm run`, but through LocalHub, so it also shows up in the web panel and the terminal UI.
+// `lochub run [task]`: runs a task of the project in the current folder (a package.json script,
+// a Python, Go or Rust command, or the user's own), like `npm run`, but through LocalHub, so it also shows up in the web panel and the terminal UI.
 // The project is registered on first use; a dev server already holding its port is found and
 // can be stopped with one key.
 import path from 'node:path';
 import readline from 'node:readline/promises';
 import { styleText } from 'node:util';
-import { findProjectRoot, inspect } from './projects.js';
+import { findProjectRoot, inspect, mainScript } from './projects.js';
 import { connect, oldHubMessage, otherVersion, startOrAttach } from './tui/client.js';
-import { width } from './tui/term.js';
+import { fit, width } from './tui/term.js';
 
 // The header of a run: a box with the project, where it runs and where the panel is.
 function box(title, rows) {
   const st = (style, text) => styleText(style, text, { stream: process.stderr });
   const inner = Math.min(Math.max(...rows.map((r) => width(r)), width(title) + 2, 40), Math.max(40, (process.stderr.columns || 80) - 4));
-  const pad = (r) => r + ' '.repeat(Math.max(0, inner - width(r)));
+  // A row wider than the box (a long folder path) is cut, so the right edge stays straight.
+  const pad = (r) => (width(r) > inner ? fit(r, inner) : r + ' '.repeat(inner - width(r)));
   return [
     st('gray', '╭─ ') + st('bold', title) + st('gray', ` ${'─'.repeat(Math.max(0, inner - width(title) - 1))}╮`),
     ...rows.map((r) => `${st('gray', '│')} ${pad(r)} ${st('gray', '│')}`),
@@ -21,7 +22,6 @@ function box(title, rows) {
   ].join('\n');
 }
 
-const MAIN_SCRIPTS = ['dev', 'start', 'serve', 'preview'];
 const dim = (text) => styleText('gray', text, { stream: process.stderr });
 const note = (text) => process.stderr.write(`${styleText('yellow', '▽', { stream: process.stderr })} ${text}\n`);
 
@@ -37,32 +37,31 @@ async function confirm(question, likely) {
   }
 }
 
-// The script to run: the one named, else the project's main script.
-export function pickScript(scripts, name, preferred = null) {
+// The task to run: the one named, else the preferred (the project's default), else the main one.
+export function pickScript(scripts, name, preferred = null, main = null) {
   const list = Object.keys(scripts).join(', ') || 'none';
   if (name == null) {
-    const main = (preferred && Object.hasOwn(scripts, preferred) ? preferred : null) ?? MAIN_SCRIPTS.find((s) => Object.hasOwn(scripts, s));
-    if (!main) throw new Error(`no dev, start, serve or preview script; name one: lochub run <script> (scripts: ${list})`);
-    return main;
+    const pick = (preferred && Object.hasOwn(scripts, preferred) ? preferred : null) ?? (main && Object.hasOwn(scripts, main) ? main : mainScript(scripts));
+    if (!pick) throw new Error(`no task to start on its own; name one: lochub run <task> (tasks: ${list})`);
+    return pick;
   }
-  if (name !== 'install' && !Object.hasOwn(scripts, name)) throw new Error(`no "${name}" script in package.json (scripts: ${list})`);
+  if (name !== 'install' && !Object.hasOwn(scripts, name)) throw new Error(`no "${name}" task in this project (tasks: ${list})`);
   return name;
 }
 
 export async function runCommand({ script, port, version, force = false, yes = false, cwd = process.cwd() }) {
   const dir = findProjectRoot(cwd);
-  if (!dir) throw new Error('no package.json in this folder or above');
-  pickScript(inspect(dir).scripts, script); // fail before starting anything when there is nothing to run
+  if (!dir) throw new Error('no project in this folder or above (package.json, pyproject.toml, go.mod, Cargo.toml...)');
 
   const server = await startOrAttach(port, version);
   const other = server ? null : await otherVersion(port, version);
   if (other) note(styleText('yellow', oldHubMessage(other, version, port), { stream: process.stderr }));
   const client = await connect(port);
   const [project] = (await client.post('/api/projects', { path: dir })).projects;
-  const name = pickScript(inspect(dir).scripts, script, project.defaultScript); // the project's default script, if set
+  const view = (await client.get('/api/projects')).projects.find((p) => p.id === project.id) ?? project;
+  const name = pickScript(view.scripts ?? inspect(dir).scripts, script, project.defaultScript, view.main ?? inspect(dir).main);
   const where = path.relative(process.cwd(), dir) || '.';
   const label = (k) => dim(k.padEnd(8));
-  const view = (await client.get('/api/projects')).projects.find((p) => p.id === project.id) ?? project;
   const tags = [view.framework, view.branch && `⎇ ${view.branch}`].filter(Boolean).map((x) => `  ${dim(x)}`).join('');
   process.stderr.write(`${box(`LocalHub ${version}`, [
     `${styleText('bold', `${view.name}  ${name}`, { stream: process.stderr })}${tags}`,

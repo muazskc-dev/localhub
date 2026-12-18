@@ -1,5 +1,5 @@
 /* global LANGS, i18n, detectLang, loadLang, t, fmtNum, fmtBytes, fmtDuration, fmtRelative, fmtTime */
-import { $, MAIN_SCRIPTS, api, badge, button, confirmStop, el, emptyState, icon, iconButton, keepFocus, matches, openDialog, pageHead, pageShell, prefs, projectPorts, query, runningRuns, segmented, setPref, state, toast, urlFor } from './core.js';
+import { $, api, badge, button, confirmStop, el, emptyState, icon, iconButton, keepFocus, matches, openDialog, pageHead, pageShell, prefs, projectPorts, query, runningRuns, segmented, setPref, state, toast, urlFor } from './core.js';
 import { check, openOnPhone } from './ports.js';
 import { openShareDialog } from './shares.js';
 import { closeLog, openLog } from './dock.js';
@@ -167,7 +167,8 @@ function projectCard(p) {
           ports.map((port) => el('a', { class: 'port-link', href: urlFor(port), target: '_blank', rel: 'noreferrer', text: `:${port}`, 'aria-label': t('action.openPortOf', { project: p.name, port: String(port) }) }))),
         el('div', { class: 'project-meta' },
           p.framework && badge(p.framework, 'blue'),
-          p.pm && badge(p.pm, null, 'mono'),
+          (p.kinds || []).filter((k) => KINDS[k]).map((k) => badge(KINDS[k])),
+          p.kinds?.includes('node') && p.pm && badge(p.pm, null, 'mono'),
           p.branch && el('span', { class: 'branch mono', title: t('projects.branch'), text: p.branch }),
           !running && p.lastPort && el('span', { class: 'mono', title: t('projects.lastPort'), text: `:${p.lastPort}` }),
           el('span', { class: 'project-path', title: p.path, text: p.path })),
@@ -185,11 +186,14 @@ function projectCard(p) {
     p.needsInstall && el('div', { class: 'note' },
       el('span', { text: t('projects.installNeeded', { reason: p.needsInstall }) }),
       installRun?.status === 'running' ? badge(t('status.installing'), 'amber')
-        : button(t('projects.runInstall', { pm: p.pm }), () => runScript(p, 'install'))),
+        : p.install && button(t('projects.runCommand', { command: p.install.display }), () => runScript(p, 'install'))),
     Object.keys(p.scripts).length
       ? el('ul', { class: 'scripts' }, scripts)
-      : el('p', { class: 'muted small card-body', text: t('projects.noScripts') }));
+      : el('p', { class: 'muted small card-body', text: t('projects.noTasks') }));
 }
+
+// Ecosystems shown as a badge; Node projects show their package manager instead.
+const KINDS = { python: 'Python', go: 'Go', rust: 'Rust' };
 
 function projectTable(list) {
   return el('div', { class: 'table-wrap' }, el('table', {},
@@ -199,7 +203,7 @@ function projectTable(list) {
       ['projects.col.name', 'projects.col.status', 'projects.col.ports', 'projects.col.pm', 'projects.col.path'].map((k) => el('th', { scope: 'col', text: t(k) })),
       el('th', {}, el('span', { class: 'sr-only', text: t('common.actions') })))),
     el('tbody', {}, list.map((p) => {
-      const main = (p.defaultScript && p.scripts[p.defaultScript] ? p.defaultScript : null) ?? MAIN_SCRIPTS.find((s) => p.scripts[s]) ?? Object.keys(p.scripts)[0];
+      const main = (p.defaultScript && p.scripts[p.defaultScript] ? p.defaultScript : null) ?? p.main ?? Object.keys(p.scripts)[0];
       const r = main && p.runs.find((x) => x.script === main);
       const on = r?.status === 'running';
       return el('tr', {},
@@ -207,7 +211,7 @@ function projectTable(list) {
         el('td', {}, el('strong', { text: p.name })),
         el('td', {}, projectStatus(p)),
         el('td', {}, el('span', { class: 'row nowrap' }, projectPorts(p.id).map((port) => el('a', { class: 'port-link', href: urlFor(port), target: '_blank', rel: 'noreferrer', text: `:${port}` })))),
-        el('td', { class: 'mono small', text: p.pm || '—' }),
+        el('td', { class: 'mono small', text: (p.kinds?.includes('node') && p.pm) || KINDS[p.kind] || '—' }),
         el('td', { class: 'project-path muted', title: p.path, text: p.path }),
         el('td', { class: 'actions' }, el('div', { class: 'row' },
           r && iconButton('terminal', t('action.outputOf', { script: main, project: p.name }), () => openLog(p.id, main)),
@@ -291,6 +295,8 @@ const select = (value, options) => el('select', {}, options.map(([v, text]) => e
 // Every setting of a project in one dialog; saved together.
 export async function openProjectSettings(p) {
   const names = Object.keys(p.scripts);
+  const commands = el('textarea', { rows: 3, spellcheck: 'false', placeholder: 'dev: air -c .air.toml',
+    value: Object.entries(p.commands || {}).map(([k, v]) => `${k}: ${v}`).join('\n') });
   const defaultScript = select(p.defaultScript, [['', t('ps.auto')], ...names.map((n) => [n, n])]);
   const pm = select(p.pmOverride, [['', t('ps.pmDetected', { pm: p.pmDetected || 'npm' })], ...['npm', 'pnpm', 'yarn', 'bun'].map((x) => [x, x])]);
   const rows = names.map((n) => ({
@@ -312,7 +318,8 @@ export async function openProjectSettings(p) {
   const content = el('div', { class: 'settings-form' },
     el('h4', { text: t('ps.run') }),
     field(t('ps.defaultScript'), defaultScript, t('ps.defaultHint')),
-    field(t('ps.pm'), pm),
+    p.kinds?.includes('node') && field(t('ps.pm'), pm),
+    field(t('ps.commands'), commands, t('ps.commandsHint')),
     names.length > 0 && el('div', { class: 'form-field' }, el('span', { class: 'form-label', text: t('ps.scripts') }),
       el('table', { class: 'script-settings' },
         el('thead', {}, el('tr', {}, el('th', { text: t('ps.script') }), el('th', { text: t('ps.args') }), el('th', { text: t('ps.show') }))),
@@ -330,7 +337,10 @@ export async function openProjectSettings(p) {
     field(t('ps.displayName'), displayName));
 
   if (!(await openDialog({ title: t('ps.title', { project: p.name }), content, ok: t('action.save') }))) return;
+  // "name: command" lines; a command that is gone is sent empty, which removes it.
+  const lines = Object.fromEntries(commands.value.split('\n').map((l) => /^\s*([^:\s]+)\s*:\s*(.+?)\s*$/.exec(l)).filter(Boolean).map((m) => [m[1], m[2]]));
   const settings = {
+    commands: { ...Object.fromEntries(Object.keys(p.commands || {}).map((k) => [k, ''])), ...lines },
     id: p.id,
     defaultScript: defaultScript.value || null,
     pm: pm.value || null,

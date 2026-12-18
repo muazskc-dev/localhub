@@ -92,7 +92,7 @@
   "activity.projectRemoved": "{project} projesi kaldırıldı",
 
   "projects.title": "Projeler",
-  "projects.lede": "package.json içindeki herhangi bir scripti çalıştırın, çıktısını izleyin ve alt süreçleriyle birlikte durdurun.",
+  "projects.lede": "Her projeyi çalıştır (Node, Python, Go, Rust ya da kendi komutların), çıktısını izle ve alt süreçleriyle birlikte durdur.",
   "projects.folder": "Klasör",
   "projects.folderPlaceholder": "C:\\dev\\uygulamam ya da ~/dev gibi projeleri içeren bir klasör",
   "projects.add": "Proje Ekle",
@@ -119,8 +119,6 @@
   "projects.lastPort": "Son kullanılan port",
   "projects.installOutput": "Kurulum çıktısı",
   "projects.installNeeded": "Kurulum gerekli: {reason}.",
-  "projects.runInstall": "{pm} install çalıştır",
-  "projects.noScripts": "package.json içinde script yok.",
   "projects.scanNone": "{root} içinde (iki seviye derinliğe kadar) package.json bulunamadı.",
   "projects.scanFound": { "other": "{count} Proje Bulundu" },
   "projects.scanAdded": "{path} (zaten ekli)",
@@ -450,7 +448,7 @@
   "action.save": "Kaydet",
   "ps.title": "{project} ayarları",
   "ps.defaultBadge": "varsayılan",
-  "ps.auto": "Otomatik (dev, start, serve veya preview)",
+  "ps.auto": "Otomatik (ana görev)",
   "ps.pmDetected": "Otomatik ({pm})",
   "ps.argsOf": "{script} için argümanlar",
   "ps.showOf": "{script} listede görünsün",
@@ -711,5 +709,9 @@
   "tui.detail.uptime": "çalışma",
   "tui.detail.memory": "bellek",
   "tui.detail.manager": "yönetici",
-  "tui.detail.script": "script"
+  "tui.detail.script": "script",
+  "projects.runCommand": "{command} çalıştır",
+  "projects.noTasks": "Henüz çalıştırılacak bir şey yok. Projenin ayarlarından bir komut ekle.",
+  "ps.commands": "Komutlar",
+  "ps.commandsHint": "Her satıra bir tane: bir ad, iki nokta, sonra komut; örneğin dev: air -c .air.toml. Yalnızca harf, rakam ve - _ = . : / @ , +; && ya da | olmaz."
 }

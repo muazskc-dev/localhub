@@ -249,7 +249,7 @@ test('lochub run: picks the main script and reads "port in use" errors', async (
   assert.equal(pickScript({ build: 'x' }, 'build'), 'build');
   assert.equal(pickScript({}, 'install'), 'install');
   assert.throws(() => pickScript({ build: 'x' }), /name one.*build/);
-  assert.throws(() => pickScript({ build: 'x' }, 'dev'), /no "dev" script/);
+  assert.throws(() => pickScript({ build: 'x' }, 'dev'), /no "dev" task/);
 
   assert.equal(portInUse('Error: listen EADDRINUSE: address already in use :::3000'), 3000);
   assert.equal(portInUse('\x1b[31mError: listen EADDRINUSE: address already in use 127.0.0.1:5173\x1b[39m'), 5173);
