@@ -82,6 +82,9 @@
 :root[data-theme="dark"] { color-scheme: dark; }
 
 *, *::before, *::after { box-sizing: border-box; }
+/* No visible scrollbars; everything still scrolls with the wheel, touchpad and keyboard. */
+* { scrollbar-width: none; }
+*::-webkit-scrollbar { display: none; }
 
 html { background: var(--bg-100); }
 body {
@@ -185,7 +188,7 @@ body { overflow: hidden; }
   padding: 0 var(--s4); border-bottom: 1px solid var(--border); background: var(--bg-100);
 }
 .ptabs { flex: 1; min-width: 0; align-self: stretch; display: flex; }
-.ptabs-list { display: flex; align-items: stretch; gap: 2px; min-width: 0; overflow-x: auto; scrollbar-width: thin; }
+.ptabs-list { display: flex; align-items: stretch; gap: 2px; min-width: 0; overflow-x: auto; }
 .ptab {
   position: relative; display: flex; align-items: center; gap: var(--s2); flex: none;
   padding: 0 var(--s3); border: 0; background: transparent; color: var(--text-2);
