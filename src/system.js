@@ -151,6 +151,12 @@ async function readListening() {
     return parseLsof(await run('lsof', ['-nP', '-iTCP', '-sTCP:LISTEN', '-F', 'pn']));
   } catch (err) {
     if (err.code === 1 && !err.stderr) return []; // lsof exits 1 when nothing matches
+    // Neither tool is there (a slim container or distribution): say which one to install.
+    if (err.code === 'ENOENT') {
+      throw new Error(process.platform === 'linux'
+        ? 'Listing ports needs ss or lsof, and neither is installed. Install one, for example: sudo apt install iproute2 (or lsof)'
+        : 'Listing ports needs lsof, which is not installed');
+    }
     throw err;
   }
 }

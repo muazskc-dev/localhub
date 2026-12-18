@@ -57,6 +57,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   failing with an error from inside.
 - The MCP server connects again by itself when LocalHub restarted (after an update), instead of
   failing every call until the coding agent was restarted.
+- On Linux without `ss` and `lsof`, the ports list says which one to install instead of
+  "spawn lsof ENOENT".
 - Turkish uses one form of address everywhere, and a folder with no project says which project
   files LocalHub looks for.
 - A wrong `--port` (such as `--port 70000`) is an error for every command, never the default port.
